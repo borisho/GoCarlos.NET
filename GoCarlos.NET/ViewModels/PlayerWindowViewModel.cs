@@ -44,7 +44,7 @@ public partial class PlayerWindowViewModel : ObservableRecipient, IRecipient<EGD
     public partial EGD_Data Data { get; set; } = new();
 
     [ObservableProperty]
-    public partial int NumberOfRounds { get; set; }
+    public partial sbyte NumberOfRounds { get; set; }
 
     [ObservableProperty]
     public partial Group GroupType { get; set; } = Group.Default;
@@ -82,7 +82,7 @@ public partial class PlayerWindowViewModel : ObservableRecipient, IRecipient<EGD
     [ObservableProperty]
     public partial bool AddOneMore { get; set; }
 
-    public PlayerWindowViewModel(PlayerViewModel? pvm, int numberOfRounds, bool addOneMore)
+    public PlayerWindowViewModel(PlayerViewModel? pvm, sbyte numberOfRounds, bool addOneMore)
     {
         AddOneMore = addOneMore;
 

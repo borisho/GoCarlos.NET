@@ -25,9 +25,9 @@ using static GoCarlos.NET.Models.Utils;
 
 namespace GoCarlos.NET.Models;
 
-public class Round(int roundNumber) : IEquatable<Round?>
+public class Round(sbyte roundNumber) : IEquatable<Round?>
 {
-    [JsonProperty] public int RoundNumber { get => roundNumber; }
+    [JsonProperty] public sbyte RoundNumber { get => roundNumber; }
     public HashSet<Player> Players { get; set; } = [];
     public HashSet<Player> UnpairedPlayers { get; set; } = [];
     public List<Pairing> Pairings { get; set; } = [];
@@ -84,7 +84,7 @@ public class Round(int roundNumber) : IEquatable<Round?>
         return pairing;
     }
 
-    private static void AdjustPairingBalancer(Player p1, Player p2, int roundNumber)
+    private static void AdjustPairingBalancer(Player p1, Player p2, sbyte roundNumber)
     {
         if (p1.Score > p2.Score)
         {
