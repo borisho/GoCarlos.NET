@@ -112,7 +112,7 @@ public partial class MainViewModel : ObservableObject
     }
     public bool CanGoNextRound { get => tournament.CurrentRound < tournament.NumberOfRounds - 1; }
     public bool CanGoPreviousRound { get => tournament.CurrentRound > 0; }
-    public int CurrentRoundNumber
+    public sbyte CurrentRoundNumber
     {
         get => tournament.CurrentRound;
         set
@@ -289,7 +289,7 @@ public partial class MainViewModel : ObservableObject
 
     private void AddPlayer(Player player)
     {
-        foreach (int i in player.RoundsPlaying)
+        foreach (sbyte i in player.RoundsPlaying)
         {
             tournament.Rounds[i].AddPlayer(player);
         }
@@ -945,13 +945,13 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void IncreaseRound() { GoToAndRefreshRound(CurrentRoundNumber + 1); }
+    private void IncreaseRound() { GoToAndRefreshRound((sbyte)(CurrentRoundNumber + 1)); }
 
     [RelayCommand]
-    private void DecreaseRound() { GoToAndRefreshRound(CurrentRoundNumber - 1); }
+    private void DecreaseRound() { GoToAndRefreshRound((sbyte)(CurrentRoundNumber - 1)); }
 
     [RelayCommand]
-    public void GoToAndRefreshRound(int round)
+    public void GoToAndRefreshRound(sbyte round)
     {
         CurrentRoundNumber = round;
         CalculateCriteria();
@@ -1019,7 +1019,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (tournament.CountCurrentRound)
         {
-            tournament.CalculateCriteria(CurrentRoundNumber + 1);
+            tournament.CalculateCriteria((sbyte)(CurrentRoundNumber + 1));
         }
         else
         {

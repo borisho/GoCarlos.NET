@@ -27,7 +27,7 @@ public class Pairing() : IEquatable<Pairing?>
     private readonly Guid uuid = Guid.NewGuid();
 
     [JsonProperty]
-    private readonly int roundNumber;
+    private readonly sbyte roundNumber;
 
     private DateTime timeStamp = DateTime.Now;
 
@@ -41,12 +41,12 @@ public class Pairing() : IEquatable<Pairing?>
     private bool resultByReferee = false;
     private string comment = "";
 
-    public Pairing(int roundNumber) : this()
+    public Pairing(sbyte roundNumber) : this()
     {
         this.roundNumber = roundNumber;
     }
 
-    public Pairing(Player black, Player bye, int roundNumber) : this(roundNumber)
+    public Pairing(Player black, Player bye, sbyte roundNumber) : this(roundNumber)
     {
         result = Result.BLACK_WON;
 
@@ -55,7 +55,7 @@ public class Pairing() : IEquatable<Pairing?>
         comment = "free";
     }
 
-    public Pairing(Player black, Player white, int handicap, string comment, int roundNumber) : this(roundNumber)
+    public Pairing(Player black, Player white, int handicap, string comment, sbyte roundNumber) : this(roundNumber)
     {
         this.black = black;
         this.white = white;
@@ -72,7 +72,7 @@ public class Pairing() : IEquatable<Pairing?>
     public Result Result { get => result; set => result = value; }
     public bool ResultByReferee { get => resultByReferee; set => resultByReferee = value; }
     public string Comment { get => comment; set => comment = value; }
-    public int RoundNumber { get => roundNumber; }
+    public sbyte RoundNumber { get => roundNumber; }
 
     public decimal GetPairingResult(Player player)
     {

@@ -32,7 +32,7 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
         nameof(R1), nameof(R2), nameof(R3), nameof(R4), nameof(R5), nameof(R6), nameof(R7), nameof(R8), nameof(R9), nameof(R10), nameof(Points),
         nameof(Score), nameof(ScoreX), nameof(SOS), nameof(SOSOS), nameof(SODOS), nameof(EGDPoints), nameof(EGDScore), nameof(EGDSOS),
         nameof(EGDSOSOS), nameof(EGDSODOS))]
-    public partial int CurrentRound { get; set; } = tournament.CurrentRound;
+    public partial sbyte CurrentRound { get; set; } = tournament.CurrentRound;
 
     public Player Player { get => player; }
 
@@ -66,18 +66,18 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
     {
         get
         {
-            int roundNumber = CurrentRound;
+            sbyte roundNumber = CurrentRound;
 
             if (!tournament.CountCurrentRound) roundNumber--;
             
-            return player.CalculateColorBalancer(roundNumber);
+            return player.CalculateTotalPlayedWhite(roundNumber);
         }
     }
     public int PairingBalancer
     {
         get
         {
-            int roundNumber = CurrentRound;
+            sbyte roundNumber = CurrentRound;
 
             if (!tournament.CountCurrentRound) roundNumber--;
 
@@ -103,7 +103,7 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
         ? Math.Floor(value).ToString() + Utils.EQUALS
         : Math.Floor(value).ToString();
 
-    private string GetRoundResult(int roundNumber)
+    private string GetRoundResult(sbyte roundNumber)
     {
         if (player.RoundsPlaying.Contains(roundNumber))
         {

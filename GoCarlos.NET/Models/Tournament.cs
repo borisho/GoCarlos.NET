@@ -28,7 +28,7 @@ public class Tournament()
     [JsonProperty]
     public Player ByePlayer { get; private set; } = new() { Group = Group.Bye };
 
-    public Tournament(int numberOfRounds) : this()
+    public Tournament(sbyte numberOfRounds) : this()
     {
         NumberOfRounds = numberOfRounds;
     }
@@ -55,8 +55,8 @@ public class Tournament()
     public int HandicapReduction { get; set; } = 2;
 
     public bool CountCurrentRound { get; set; } = false;
-    public int CurrentRound { get; set; } = 0;
-    public int NumberOfRounds
+    public sbyte CurrentRound { get; set; } = 0;
+    public sbyte NumberOfRounds
     {
         get;
         set
@@ -82,7 +82,7 @@ public class Tournament()
 
     public void UpdatePlayerPlayingRounds(Player player)
     {
-        for (int i = 0; i < Rounds.Count; i++)
+        for (sbyte i = 0; i < Rounds.Count; i++)
         {
             if (player.RoundsPlaying.Contains(i))
             {
@@ -114,7 +114,7 @@ public class Tournament()
     {
         if (Rounds.Count > NumberOfRounds)
         {
-            for (int i = Rounds.Count - 1; i > NumberOfRounds - 1; i--)
+            for (sbyte i = (sbyte)(Rounds.Count - 1); i > NumberOfRounds - 1; i--)
             {
                 Round round = Rounds[i];
 
@@ -128,7 +128,7 @@ public class Tournament()
         }
         else
         {
-            for (int i = Rounds.Count; i < NumberOfRounds; i++)
+            for (sbyte i = (sbyte)Rounds.Count; i < NumberOfRounds; i++)
             {
                 Rounds.Add(new(i));
 
@@ -140,7 +140,7 @@ public class Tournament()
         }
     }
 
-    public void CalculateCriteria(int roundNumber)
+    public void CalculateCriteria(sbyte roundNumber)
     {
         if (AutomaticTopGroupBar)
         {
@@ -176,7 +176,7 @@ public class Tournament()
 
             foreach (Player player in Players)
             {
-                for (int i = 0; i < roundNumber; i++)
+                for (sbyte i = 0; i < roundNumber; i++)
                 {
                     if (player.Opponents.TryGetValue(i, out Player? opponent))
                     {
@@ -198,7 +198,7 @@ public class Tournament()
 
             foreach (Player player in Players)
             {
-                for (int i = 0; i < roundNumber; i++)
+                for (sbyte i = 0; i < roundNumber; i++)
                 {
                     if (player.Opponents.TryGetValue(i, out Player? opponent))
                     {
@@ -243,11 +243,11 @@ public class Tournament()
                     .Max();
     }
 
-    private static decimal GetPoints(Player player, int roundNumber)
+    private static decimal GetPoints(Player player, sbyte roundNumber)
     {
         decimal points = 0M;
 
-        for (int i = 0; i < roundNumber; i++)
+        for (sbyte i = 0; i < roundNumber; i++)
         {
             if (player.Pairings.TryGetValue(i, out Pairing? pairing))
             {
@@ -258,11 +258,11 @@ public class Tournament()
         return points;
     }
 
-    private static decimal GetResults(Player player, int roundNumber)
+    private static decimal GetResults(Player player, sbyte roundNumber)
     {
         decimal points = 0M;
 
-        for (int i = 0; i < roundNumber; i++)
+        for (sbyte i = 0; i < roundNumber; i++)
         {
             if (player.Pairings.TryGetValue(i, out Pairing? pairing))
             {

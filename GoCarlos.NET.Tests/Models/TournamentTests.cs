@@ -223,7 +223,7 @@ public class TournamentTests
     [InlineData(-100)]
     [InlineData(-10)]
     [InlineData(0)]
-    public void AddOrRemoveRounds_ZeroAndLess_ThrowsError(int expectedRounds)
+    public void AddOrRemoveRounds_ZeroAndLess_ThrowsError(sbyte expectedRounds)
     {
         void act() => tournament.NumberOfRounds = expectedRounds;
         ArgumentException exception = Assert.Throws<ArgumentException>(act);
@@ -234,7 +234,7 @@ public class TournamentTests
     [InlineData(11)]
     [InlineData(55)]
     [InlineData(100)]
-    public void AddOrRemoveRounds_ElevenAndMore_ThrowsError(int expectedRounds)
+    public void AddOrRemoveRounds_ElevenAndMore_ThrowsError(sbyte expectedRounds)
     {
         void act() => tournament.NumberOfRounds = expectedRounds;
         ArgumentException exception = Assert.Throws<ArgumentException>(act);
@@ -245,7 +245,7 @@ public class TournamentTests
     [InlineData(1)]
     [InlineData(5)]
     [InlineData(10)]
-    public void AddOrRemoveRounds_ExpectedNumberOfRoundsIsPresent(int expectedRounds)
+    public void AddOrRemoveRounds_ExpectedNumberOfRoundsIsPresent(sbyte expectedRounds)
     {
         tournament.NumberOfRounds = expectedRounds;
         Assert.Equal(expectedRounds, tournament.Rounds.Count);
@@ -254,7 +254,7 @@ public class TournamentTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void CalculateCriteria_RoundLessThanOne_ResetsPlayerCriteria(int roundNumber)
+    public void CalculateCriteria_RoundLessThanOne_ResetsPlayerCriteria(sbyte roundNumber)
     {
         player.Points = 12m;
         player.Score = 13m;

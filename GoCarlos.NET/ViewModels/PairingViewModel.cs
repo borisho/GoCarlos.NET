@@ -233,7 +233,7 @@ public partial class PairingViewModel : ObservableObject, IEquatable<PairingView
     [RelayCommand]
     private void SwapColors()
     {
-        int roundNumber = pairing.RoundNumber;
+        sbyte roundNumber = pairing.RoundNumber;
 
         Player black = pairing.Black;
         Player white = pairing.White;

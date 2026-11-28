@@ -23,13 +23,13 @@ namespace GoCarlos.NET.Models;
 
 public class Player()
 {
-    public Player(EGD_Data data, int numberOfRounds) : this(data)
+    public Player(EGD_Data data, sbyte numberOfRounds) : this(data)
     {
-        for (int i = 0; i < numberOfRounds; i++)
+        for (sbyte i = 0; i < numberOfRounds; i++)
             RoundsPlaying.Add(i);
     }
 
-    public Player(EGD_Data data, HashSet<int> roundsPlaying) : this(data)
+    public Player(EGD_Data data, HashSet<sbyte> roundsPlaying) : this(data)
     {
         RoundsPlaying = roundsPlaying;
     }
@@ -54,12 +54,12 @@ public class Player()
     }
 
     [JsonProperty] public Guid Guid { get; private set; } = Guid.NewGuid();
-    [JsonProperty] public HashSet<int> RoundsPlaying { get; } = [];
-    [JsonProperty] public Dictionary<int, Player> Opponents { get; } = [];
-    [JsonProperty] public Dictionary<int, Pairing> Pairings { get; } = [];
-    [JsonProperty] public Dictionary<int, sbyte> ColorBalancer { get; } = [];
-    [JsonProperty] public Dictionary<int, int> PairingBalancer { get; } = [];
-    
+    [JsonProperty] public HashSet<sbyte> RoundsPlaying { get; } = [];
+    [JsonProperty] public Dictionary<sbyte, Player> Opponents { get; } = [];
+    [JsonProperty] public Dictionary<sbyte, Pairing> Pairings { get; } = [];
+    [JsonProperty] public Dictionary<sbyte, sbyte> ColorBalancer { get; } = [];
+    [JsonProperty] public Dictionary<sbyte, sbyte> PairingBalancer { get; } = [];
+
     public EGD_Data Data { get; set; } = new();
     [JsonIgnore] public string FullName { get => $"{Data.Last_Name} {Data.Name}"; }
 
@@ -95,12 +95,12 @@ public class Player()
     public decimal SOSOS { get; set; } = 0M;
     public decimal SODOS { get; set; } = 0M;
 
-    private sbyte PlayedWhite(int roundNumber) => ColorBalancer.TryGetValue(roundNumber, out sbyte w) ? w : (sbyte)0;
+    private sbyte PlayedWhite(sbyte roundNumber) => ColorBalancer.TryGetValue(roundNumber, out sbyte w) ? w : (sbyte)0;
 
-    public sbyte CalculateColorBalancer(int roundNumber)
+    public sbyte CalculateTotalPlayedWhite(sbyte roundNumber)
     {
         sbyte cb = 0;
-        for (int i = 0; i <= roundNumber; i++)
+        for (sbyte i = 0; i <= roundNumber; i++)
         {
             if (PlayedWhite(i) == 1)
             {
@@ -110,12 +110,12 @@ public class Player()
         return cb;
     }
 
-    private int GetPairingBalancer(int roundNumber) => PairingBalancer.GetValueOrDefault(roundNumber);
+    private sbyte GetPairingBalancer(sbyte roundNumber) => PairingBalancer.GetValueOrDefault(roundNumber);
 
-    public int CalculatePairingBalancer(int roundNumber)
+    public sbyte CalculatePairingBalancer(sbyte roundNumber)
     {
-        int pb = 0;
-        for (int i = 0; i <= roundNumber; i++)
+        sbyte pb = 0;
+        for (sbyte i = 0; i <= roundNumber; i++)
         {
             pb += GetPairingBalancer(i);
         }

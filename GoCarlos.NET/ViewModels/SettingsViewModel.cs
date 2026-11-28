@@ -174,10 +174,10 @@ public partial class SettingsViewModel(MainViewModel mvm) : ObservableObject
 
                 if (mvm.Tournament.CurrentRound > nr - 1)
                 {
-                    mvm.GoToAndRefreshRound(nr - 1);
+                    mvm.GoToAndRefreshRound((sbyte)(nr - 1));
                 }
 
-                mvm.Tournament.NumberOfRounds = nr;
+                mvm.Tournament.NumberOfRounds = (sbyte)nr;
             }
             else
             {
