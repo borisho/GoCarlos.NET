@@ -83,7 +83,7 @@ internal static class Utils
 
     public static int GetValue(string grade)
     {
-        return grade switch
+        return grade.ToLowerInvariant() switch
         {
             "9p" => 47,
             "8p" => 46,
@@ -193,7 +193,7 @@ internal static class Utils
     }
     public static int GetRating(string grade)
     {
-        return grade switch
+        return grade.ToLowerInvariant() switch
         {
             "9p" => 2940,
             "8p" => 2910,

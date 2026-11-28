@@ -168,11 +168,13 @@ public class UtilsTests
         {
             int value = 47 - i;
             Assert.Equal(value, Utils.GetValue(Grades[i]));
+            Assert.Equal(value, Utils.GetValue(Grades[i].ToUpperInvariant()));
+            Assert.Equal(value, Utils.GetValue(InvertCase(Grades[i])));
             Assert.Equal(Grades[i], Utils.GetGrade(value));
         }
 
         Assert.Equal(0, Utils.GetValue("unknown"));
-        Assert.Equal(0, Utils.GetValue("1D"));
+        Assert.Equal(30, Utils.GetValue("1D"));
         Assert.Equal("30k", Utils.GetGrade(-1));
         Assert.Equal("30k", Utils.GetGrade(48));
     }
@@ -181,8 +183,15 @@ public class UtilsTests
     public void GetRating_MapsEveryRankAndUsesFallback()
     {
         for (int i = 0; i < Grades.Length; i++)
+        {
             Assert.Equal(Ratings[i], Utils.GetRating(Grades[i]));
+            Assert.Equal(Ratings[i], Utils.GetRating(Grades[i].ToUpperInvariant()));
+            Assert.Equal(Ratings[i], Utils.GetRating(InvertCase(Grades[i])));
+        }
+
         Assert.Equal(-900, Utils.GetRating("unknown"));
+        Assert.Equal(2100, Utils.GetRating("1D"));
+        Assert.Equal(-900, Utils.GetRating(null!));
     }
 
     [Fact]
@@ -362,6 +371,13 @@ public class UtilsTests
 
         pairing.Result = Result.BOTH_WON;
         Assert.True(Utils.IsPlayerPlaceShared(settings, black, white, false));
+    }
+
+    private static string InvertCase(string value)
+    {
+        return string.Concat(value.Select(character => char.IsUpper(character)
+            ? char.ToLowerInvariant(character)
+            : char.ToUpperInvariant(character)));
     }
 
     private static Player CreatePlayer(string grade) => new()
