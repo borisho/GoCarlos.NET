@@ -81,9 +81,9 @@ internal static class Utils
         return (array.Length == index) ? array[0] : array[index];
     }
 
-    public static int GetValue(string grade)
+    public static int GetValue(string? grade)
     {
-        return grade switch
+        return grade?.ToLowerInvariant() switch
         {
             "9p" => 47,
             "8p" => 46,
@@ -191,9 +191,9 @@ internal static class Utils
             _ => "30k",
         };
     }
-    public static int GetRating(string grade)
+    public static int GetRating(string? grade)
     {
-        return grade switch
+        return grade?.ToLowerInvariant() switch
         {
             "9p" => 2940,
             "8p" => 2910,

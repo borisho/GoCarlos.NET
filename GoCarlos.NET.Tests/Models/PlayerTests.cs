@@ -89,7 +89,7 @@ public class PlayerTests
     [Theory]
     [InlineData("")]
     [InlineData("unknown")]
-    [InlineData("1D")]
+    [InlineData("1DD")]
     public void Constructor_WithUnknownGradeFallsBackTo30k(string grade)
     {
         var data = new EGD_Data
