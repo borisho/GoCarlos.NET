@@ -76,7 +76,7 @@ public class Pairing() : IEquatable<Pairing?>
 
     public decimal GetPairingResult(Player player)
     {
-        if (Result.Equals(Result.BOTH_WON) ||
+        if ((Result.Equals(Result.BOTH_WON) && (Black.Equals(player) || White.Equals(player))) ||
             (Black.Equals(player) && Result.Equals(Result.BLACK_WON)) ||
             (White.Equals(player) && Result.Equals(Result.WHITE_WON)))
         {
