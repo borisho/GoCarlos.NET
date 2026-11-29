@@ -17,6 +17,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GoCarlos.NET.Events;
+using GoCarlos.NET.Export;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
@@ -656,183 +657,11 @@ public partial class MainViewModel : ObservableObject
             Filter = "Text documents (.txt)|*.txt"
         };
 
-        int scoreLength = Math.Max(2, playerViewModel.Max(p => p.Score.ToString().Length));
-        int scoreXLength = Math.Max(3, playerViewModel.Max(p => p.ScoreX.ToString().Length));
-        int sosLength = Math.Max(3, playerViewModel.Max(p => p.SOS.ToString().Length));
-        int sososLength = Math.Max(5, playerViewModel.Max(p => p.SOSOS.ToString().Length));
-        int sodosLength = Math.Max(5, playerViewModel.Max(p => p.SODOS.ToString().Length));
-
         if (sfd.ShowDialog() == true)
         {
             using Stream myStream = sfd.OpenFile();
-            using StreamWriter wText = new(myStream);
-
-            int nameLength = Math.Max(4, playerViewModel.Max(p => p.FullName.Length));
-            int clubLenght = Math.Max(4, playerViewModel.Max(p => p.Club.Length));
-            int r1Length = Math.Max(2, playerViewModel.Max(p => p.R1.Length));
-            int r2Length = Math.Max(2, playerViewModel.Max(p => p.R2.Length));
-            int r3Length = Math.Max(2, playerViewModel.Max(p => p.R3.Length));
-            int r4Length = Math.Max(2, playerViewModel.Max(p => p.R4.Length));
-            int r5Length = Math.Max(2, playerViewModel.Max(p => p.R5.Length));
-            int r6Length = Math.Max(2, playerViewModel.Max(p => p.R6.Length));
-            int r7Length = Math.Max(2, playerViewModel.Max(p => p.R7.Length));
-            int r8Length = Math.Max(2, playerViewModel.Max(p => p.R8.Length));
-            int r9Length = Math.Max(2, playerViewModel.Max(p => p.R9.Length));
-            int r10Length = Math.Max(2, playerViewModel.Max(p => p.R10.Length));
-
-            if (tournament.CountCurrentRound)
-            {
-                wText.WriteLine("Wallist - Po " + (tournament.CurrentRound + 1) + ". kole - " + tournament.Name);
-                wText.Write("\n");
-            }
-
-            else
-            {
-                wText.WriteLine("Wallist - Pred " + (tournament.CurrentRound + 1) + ". kolom - " + tournament.Name);
-                wText.Write("\n");
-            }
-
-            wText.Write("{0, -2} {1, -" + nameLength + "} {2, -" + clubLenght + "} {3, -3} {4, -4} ", "Po", "Meno", "Klub", "Tr", "Rt");
-
-            for (int i = 0; i <= tournament.CurrentRound; i++)
-            {
-                int rLength = 2;
-                string rString = "";
-                switch (i)
-                {
-                    case 0:
-                        rLength = r1Length;
-                        rString = "1.";
-                        break;
-                    case 1:
-                        rLength = r2Length;
-                        rString = "2.";
-                        break;
-                    case 2:
-                        rLength = r3Length;
-                        rString = "3.";
-                        break;
-                    case 3:
-                        rLength = r4Length;
-                        rString = "4.";
-                        break;
-                    case 4:
-                        rLength = r5Length;
-                        rString = "5.";
-                        break;
-                    case 5:
-                        rLength = r6Length;
-                        rString = "6.";
-                        break;
-                    case 6:
-                        rLength = r7Length;
-                        rString = "7.";
-                        break;
-                    case 7:
-                        rLength = r8Length;
-                        rString = "8.";
-                        break;
-                    case 8:
-                        rLength = r9Length;
-                        rString = "9.";
-                        break;
-                    case 9:
-                        rLength = r10Length;
-                        rString = "10.";
-                        break;
-                    default:
-                        break;
-                }
-                wText.Write("{0, -" + rLength + "} ", rString);
-            }
-            wText.Write("{0, -3} ", "Bi");
-            wText.Write("{0, -3} ", "Pb");
-            wText.Write("{0, -4} ", "Body");
-            PrintSelectedCriteria(wText, null);
-            wText.Write("\n");
-
-            PlayerViewModel? temp = null;
-
-            foreach (PlayerViewModel p in PlayerData)
-            {
-                string place = temp is not null && p.Player.SharedPlace ? "" : p.Place.ToString();
-
-                wText.Write("{0, -2} {1, -" + nameLength + "} {2, -" + clubLenght + "} {3, -3} {4, -4} ", place, p.FullName, p.Club, p.Grade, p.Gor);
-
-                temp = p;
-
-                for (int i = 0; i <= tournament.CurrentRound; i++)
-                {
-                    switch (i)
-                    {
-                        case 0:
-                            wText.Write("{0, -" + r1Length + "} ", p.R1);
-                            break;
-                        case 1:
-                            wText.Write("{0, -" + r2Length + "} ", p.R2);
-                            break;
-                        case 2:
-                            wText.Write("{0, -" + r3Length + "} ", p.R3);
-                            break;
-                        case 3:
-                            wText.Write("{0, -" + r4Length + "} ", p.R4);
-                            break;
-                        case 4:
-                            wText.Write("{0, -" + r5Length + "} ", p.R5);
-                            break;
-                        case 5:
-                            wText.Write("{0, -" + r6Length + "} ", p.R6);
-                            break;
-                        case 6:
-                            wText.Write("{0, -" + r7Length + "} ", p.R7);
-                            break;
-                        case 7:
-                            wText.Write("{0, -" + r8Length + "} ", p.R8);
-                            break;
-                        case 8:
-                            wText.Write("{0, -" + r9Length + "} ", p.R9);
-                            break;
-                        case 9:
-                            wText.Write("{0, -" + r10Length + "} ", p.R10);
-                            break;
-                        default:
-                            break;
-                    }
-                }
-
-                wText.Write("{0, -3} ", p.NrW);
-                wText.Write("{0, -3} ", p.PairingBalancer);
-                wText.Write("{0, -4} ", p.Points);
-                PrintSelectedCriteria(wText, p);
-                wText.Write("\n");
-            }
-
-            wText.WriteLine("\nDátum a čas výpisu: {0:F}", DateTime.Now.ToString());
-        }
-
-        void PrintSelectedCriteria(StreamWriter wText, PlayerViewModel? p)
-        {
-            foreach (Criteria c in tournament.CriteriaSettings.Criterias)
-            {
-                switch (c.Type)
-                {
-                    case CriteriaType.MMS:
-                        wText.Write("{0, -" + scoreXLength + "} ", p is not null ? p.ScoreX : "MMX");
-                        wText.Write("{0, -" + scoreLength + "} ", p is not null ? p.Score : "MM");
-                        break;
-                    case CriteriaType.SOS:
-                        wText.Write("{0, -" + sosLength + "} ", p is not null ? p.SOS : "SOS");
-                        break;
-                    case CriteriaType.SDS:
-                        wText.Write("{0, -" + sodosLength + "} ", p is not null ? p.SODOS : "SODOS");
-                        break;
-                    case CriteriaType.SSS:
-                        wText.Write("{0, -" + sososLength + "} ", p is not null ? p.SOSOS : "SOSOS");
-                        break;
-                    default:
-                        break;
-                }
-            }
+            using StreamWriter writer = new(myStream);
+            TournamentExportWriter.WriteWallist(writer, tournament, PlayerData.Cast<PlayerViewModel>());
         }
     }
 
@@ -855,21 +684,8 @@ public partial class MainViewModel : ObservableObject
         if (sfd.ShowDialog() == true)
         {
             using Stream myStream = sfd.OpenFile();
-            using StreamWriter wText = new(myStream);
-
-            int blackLength = Math.Max(6, pairingViewModel.Max(p => p.Black.Length));
-            int whiteLenght = Math.Max(5, pairingViewModel.Max(p => p.White.Length));
-
-            wText.WriteLine("Párovanie - " + (tournament.CurrentRound + 1) + ". kolo - " + tournament.Name);
-            wText.WriteLine("\n{0, -2} {1, -" + blackLength + "} {2, -" + whiteLenght + "} {3, -8} {4, -2} ", "Po", "Čierny", "Biely", "Výsledok", "He");
-
-            foreach (PairingViewModel p in PairingData)
-            {
-                wText.WriteLine();
-                wText.WriteLine("{0, -2} {1, -" + blackLength + "} {2, -" + whiteLenght + "} {3, -8} {4, -2} ", p.Board, p.Black, p.White, p.Results, p.Handicap);
-            }
-
-            wText.WriteLine("\nDátum a čas výpisu: {0:F}", DateTime.Now.ToString());
+            using StreamWriter writer = new(myStream);
+            TournamentExportWriter.WritePairings(writer, tournament, PairingData.Cast<PairingViewModel>());
         }
     }
 
@@ -892,98 +708,8 @@ public partial class MainViewModel : ObservableObject
         if (sfd.ShowDialog() == true)
         {
             using Stream myStream = sfd.OpenFile();
-            using StreamWriter wText = new(myStream);
-
-            int nameLength = Math.Max(4, playerViewModel.Max(p => p.FullName.Length));
-            int clubLenght = Math.Max(4, playerViewModel.Max(p => p.Club.Length));
-            int r1Length = playerViewModel.Max(p => p.R1.Length);
-            int r2Length = playerViewModel.Max(p => p.R2.Length);
-            int r3Length = playerViewModel.Max(p => p.R3.Length);
-            int r4Length = playerViewModel.Max(p => p.R4.Length);
-            int r5Length = playerViewModel.Max(p => p.R5.Length);
-            int r6Length = playerViewModel.Max(p => p.R6.Length);
-            int r7Length = playerViewModel.Max(p => p.R7.Length);
-            int r8Length = playerViewModel.Max(p => p.R8.Length);
-            int r9Length = playerViewModel.Max(p => p.R9.Length);
-            int r10Length = playerViewModel.Max(p => p.R10.Length);
-            int pointsLength = playerViewModel.Max(p => p.EGDPoints.Length);
-            int scoreLength = playerViewModel.Max(p => p.EGDScore.Length);
-            int scoreXLength = playerViewModel.Max(p => p.EGDScoreX.Length);
-            int sosLength = playerViewModel.Max(p => p.EGDSOS.Length);
-            int sososLength = playerViewModel.Max(p => p.EGDSOSOS.Length);
-            int sodosLength = playerViewModel.Max(p => p.EGDSODOS.Length);
-
-            wText.WriteLine("; EV[" + tournament.Name + "]");
-
-            foreach (PlayerViewModel p in PlayerData)
-            {
-                wText.Write("{0, -2} {1, -" + nameLength + "} {2, -3} {3, -2} {4, -" + clubLenght + "} ", p.Place, p.FullName, p.Grade, p.State, p.Club);
-
-                foreach (Criteria c in tournament.CriteriaSettings.Criterias)
-                {
-                    switch (c.Type)
-                    {
-                        case CriteriaType.POV:
-                            wText.Write("{0, -" + pointsLength + "} ", p.EGDPoints);
-                            break;
-                        case CriteriaType.MMS:
-                            wText.Write("{0, -" + scoreXLength + "} ", p.EGDScoreX);
-                            wText.Write("{0, -" + scoreLength + "} ", p.EGDScore);
-                            break;
-                        case CriteriaType.SOS:
-                            wText.Write("{0, -" + sosLength + "} ", p.EGDSOS);
-                            break;
-                        case CriteriaType.SDS:
-                            wText.Write("{0, -" + sodosLength + "} ", p.EGDSODOS);
-                            break;
-                        case CriteriaType.SSS:
-                            wText.Write("{0, -" + sososLength + "} ", p.EGDSOSOS);
-                            break;
-                        default:
-                            break;
-                    }
-                }
-
-                for (int i = 1; i <= tournament.NumberOfRounds; i++)
-                {
-                    switch (i)
-                    {
-                        case 1:
-                            wText.Write("{0, -" + r1Length + "} ", p.R1);
-                            break;
-                        case 2:
-                            wText.Write("{0, -" + r2Length + "} ", p.R2);
-                            break;
-                        case 3:
-                            wText.Write("{0, -" + r3Length + "} ", p.R3);
-                            break;
-                        case 4:
-                            wText.Write("{0, -" + r4Length + "} ", p.R4);
-                            break;
-                        case 5:
-                            wText.Write("{0, -" + r5Length + "} ", p.R5);
-                            break;
-                        case 6:
-                            wText.Write("{0, -" + r6Length + "} ", p.R6);
-                            break;
-                        case 7:
-                            wText.Write("{0, -" + r7Length + "} ", p.R7);
-                            break;
-                        case 8:
-                            wText.Write("{0, -" + r8Length + "} ", p.R8);
-                            break;
-                        case 9:
-                            wText.Write("{0, -" + r9Length + "} ", p.R9);
-                            break;
-                        case 10:
-                            wText.Write("{0, -" + r10Length + "} ", p.R10);
-                            break;
-                        default:
-                            break;
-                    }
-                }
-                wText.Write("\n");
-            }
+            using StreamWriter writer = new(myStream);
+            TournamentExportWriter.WriteEgd(writer, tournament, PlayerData.Cast<PlayerViewModel>());
         }
     }
 
