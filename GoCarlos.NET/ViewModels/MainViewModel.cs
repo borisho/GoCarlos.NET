@@ -195,55 +195,73 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void LoadTournament()
     {
+        LoadedTournamentState loadedState;
         try
         {
             string? json = readTournamentJson();
             if (json is null) return;
 
-            Tournament loadedTournament = JsonConvert.DeserializeObject<Tournament>(json, Utils.JsonSerializerSettings)
-                ?? throw new JsonSerializationException("The selected file does not contain a tournament.");
-            ValidateLoadedTournament(loadedTournament);
-
-            sbyte criteriaRound = loadedTournament.CountCurrentRound
-                ? (sbyte)(loadedTournament.CurrentRound + 1)
-                : loadedTournament.CurrentRound;
-            loadedTournament.CalculateCriteria(criteriaRound);
-
-            Round currentRound = loadedTournament.Rounds[loadedTournament.CurrentRound];
-            List<PlayerViewModel> loadedPlayers = [.. loadedTournament.Players
-                .Select(player => new PlayerViewModel(loadedTournament, player))];
-            List<PairingViewModel> loadedPairings = [.. currentRound.Pairings
-                .Select(pairing => new PairingViewModel(pairing))];
-            List<PlayerViewModel> loadedUnpairedPlayers = [.. currentRound.UnpairedPlayers
-                .Select(player => new PlayerViewModel(loadedTournament, player))];
-
-            SelectedPlayer = null;
-            SelectedPairing = null;
-            SetTournament(loadedTournament);
-            ClearObservables();
-
-            foreach (PlayerViewModel player in loadedPlayers)
-            {
-                playerViewModel.Add(player);
-            }
-
-            foreach (PairingViewModel pairing in loadedPairings)
-            {
-                pairing.DeletePairingRequested += OnSelectedPairingDelete;
-                pairingViewModel.Add(pairing);
-            }
-
-            foreach (PlayerViewModel player in loadedUnpairedPlayers)
-            {
-                unpairedPlayers.Add(player);
-            }
-
-            CallPropertyChangedEvent();
+            loadedState = PrepareLoadedTournament(json);
         }
         catch (Exception ex)
         {
             showLoadError("Nepodarilo sa načítať turnaj zo súboru!\n\n" + ex.Message);
+            return;
         }
+
+        CommitLoadedTournament(loadedState);
+    }
+
+    private LoadedTournamentState PrepareLoadedTournament(string json)
+    {
+        Tournament loadedTournament = JsonConvert.DeserializeObject<Tournament>(json, Utils.JsonSerializerSettings)
+            ?? throw new JsonSerializationException("The selected file does not contain a tournament.");
+        ValidateLoadedTournament(loadedTournament);
+
+        sbyte criteriaRound = loadedTournament.CountCurrentRound
+            ? (sbyte)(loadedTournament.CurrentRound + 1)
+            : loadedTournament.CurrentRound;
+        loadedTournament.CalculateCriteria(criteriaRound);
+
+        Round currentRound = loadedTournament.Rounds[loadedTournament.CurrentRound];
+        List<PlayerViewModel> loadedPlayers = [.. loadedTournament.Players
+            .Select(player => new PlayerViewModel(loadedTournament, player))];
+        List<PairingViewModel> loadedPairings = [.. currentRound.Pairings
+            .Select(pairing => new PairingViewModel(pairing))];
+        List<PlayerViewModel> loadedUnpairedPlayers = [.. currentRound.UnpairedPlayers
+            .Select(player => new PlayerViewModel(loadedTournament, player))];
+
+        foreach (PairingViewModel pairing in loadedPairings)
+        {
+            pairing.DeletePairingRequested += OnSelectedPairingDelete;
+        }
+
+        return new(loadedTournament, loadedPlayers, loadedPairings, loadedUnpairedPlayers);
+    }
+
+    private void CommitLoadedTournament(LoadedTournamentState loadedState)
+    {
+        SelectedPlayer = null;
+        SelectedPairing = null;
+        ClearObservables();
+        SetTournament(loadedState.Tournament);
+
+        foreach (PlayerViewModel player in loadedState.Players)
+        {
+            playerViewModel.Add(player);
+        }
+
+        foreach (PairingViewModel pairing in loadedState.Pairings)
+        {
+            pairingViewModel.Add(pairing);
+        }
+
+        foreach (PlayerViewModel player in loadedState.UnpairedPlayers)
+        {
+            unpairedPlayers.Add(player);
+        }
+
+        CallPropertyChangedEvent();
     }
 
     private static void ValidateLoadedTournament(Tournament loadedTournament)
@@ -252,14 +270,25 @@ public partial class MainViewModel : ObservableObject
             || loadedTournament.CurrentRound >= loadedTournament.NumberOfRounds
             || loadedTournament.Rounds.Count != loadedTournament.NumberOfRounds
             || loadedTournament.Players is null
+            || loadedTournament.Players.Any(player => player is null)
             || loadedTournament.CriteriaSettings?.Criterias is null
             || loadedTournament.Rounds.Any(round => round is null
+                || round.Players is null
+                || round.Players.Any(player => player is null)
                 || round.Pairings is null
-                || round.UnpairedPlayers is null))
+                || round.Pairings.Any(pairing => pairing is null || pairing.Black is null || pairing.White is null)
+                || round.UnpairedPlayers is null
+                || round.UnpairedPlayers.Any(player => player is null)))
         {
             throw new JsonSerializationException("The tournament file contains invalid tournament or round data.");
         }
     }
+
+    private sealed record LoadedTournamentState(
+        Tournament Tournament,
+        List<PlayerViewModel> Players,
+        List<PairingViewModel> Pairings,
+        List<PlayerViewModel> UnpairedPlayers);
 
     private static string? ReadTournamentJson()
     {
