@@ -16,6 +16,7 @@
 
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using Newtonsoft.Json;
 
 namespace GoCarlos.NET.Tests.Models;
 
@@ -33,19 +34,49 @@ public class CriteriaTests
     }
 
     [Fact]
-    public void Properties_CanBeUpdatedIndependently()
+    public void WithExpression_CreatesChangedRecordWithoutMutatingOriginal()
     {
-        var criteria = new Criteria(CriteriaType.MMS, "McMahon", "Tournament score")
+        var original = new Criteria(CriteriaType.MMS, "McMahon", "Tournament score");
+
+        var changed = original with
         {
             Type = CriteriaType.SOS,
             Name = "Opponent score",
-            Description = "Sum of opponent scores",
-            Abbreviation = "SOS*"
+            Description = "Sum of opponent scores"
         };
 
-        Assert.Equal(CriteriaType.SOS, criteria.Type);
-        Assert.Equal("Opponent score", criteria.Name);
-        Assert.Equal("Sum of opponent scores", criteria.Description);
-        Assert.Equal("SOS*", criteria.Abbreviation);
+        Assert.Equal(CriteriaType.MMS, original.Type);
+        Assert.Equal("McMahon", original.Name);
+        Assert.Equal("Tournament score", original.Description);
+        Assert.Equal(CriteriaType.SOS, changed.Type);
+        Assert.Equal("Opponent score", changed.Name);
+        Assert.Equal("Sum of opponent scores", changed.Description);
+        Assert.Equal("SOS", changed.Abbreviation);
+    }
+
+    [Fact]
+    public void RecordEquality_ComparesTypeNameAndDescription()
+    {
+        var first = new Criteria(CriteriaType.MMS, "McMahon", "Tournament score");
+        var sameValues = new Criteria(CriteriaType.MMS, "McMahon", "Tournament score");
+        var different = first with { Description = "Different" };
+
+        Assert.Equal(first, sameValues);
+        Assert.Equal(first.GetHashCode(), sameValues.GetHashCode());
+        Assert.NotEqual(first, different);
+    }
+
+    [Fact]
+    public void JsonRoundTrip_PreservesRecordPropertiesButIgnoresAbbreviation()
+    {
+        var original = new Criteria(CriteriaType.MMS, "McMahon", "Tournament score");
+
+        string json = JsonConvert.SerializeObject(original);
+        var restored = JsonConvert.DeserializeObject<Criteria>(json);
+
+        Assert.NotNull(restored);
+        Assert.Equal(original, restored);
+        Assert.Equal("MMS", restored.Abbreviation);
+        Assert.DoesNotContain("Abbreviation", json);
     }
 }

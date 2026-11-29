@@ -15,7 +15,6 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using CommunityToolkit.Mvvm.ComponentModel;
-using GoCarlos.NET.Models.Converters;
 using GoCarlos.NET.Models.Enums;
 using Newtonsoft.Json;
 using System.Collections.Generic;
@@ -46,7 +45,6 @@ public partial class CriteriaSettings() : ObservableObject
 
     [ObservableProperty]
     [JsonProperty]
-    [JsonConverter(typeof(CriteriaConverter))]
     public partial ObservableCollection<Criteria> Criterias { get; private set; } = [];
 
     public static Dictionary<CriteriaType, Criteria> AllCriteriaDict => allCriterias;
