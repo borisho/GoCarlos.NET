@@ -174,6 +174,7 @@ public class UtilsTests
         }
 
         Assert.Equal(0, Utils.GetValue("unknown"));
+        Assert.Equal(0, Utils.GetValue(null));
         Assert.Equal(30, Utils.GetValue("1D"));
         Assert.Equal("30k", Utils.GetGrade(-1));
         Assert.Equal("30k", Utils.GetGrade(48));
@@ -271,6 +272,38 @@ public class UtilsTests
 
         Assert.Equal(currentRoundLeader, Utils.GetOrderedPlayerList(settings, [pairingLeader, currentRoundLeader], true).First());
         Assert.Equal(pairingLeader, Utils.GetOrderedPlayerList(settings, [pairingLeader, currentRoundLeader], false).First());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GetOrderedPlayerList_MmSecondaryUsesRequestedRoundMode(bool countCurrentRound)
+    {
+        var first = CreatePlayer(1m);
+        var second = CreatePlayer(2m);
+        first.ScoreX = 4m;
+        second.ScoreX = 3m;
+        CriteriaSettings settings = CreateSettings(CriteriaType.NUL, CriteriaType.MMS);
+
+        var ordered = Utils.GetOrderedPlayerList(settings, [first, second], countCurrentRound).ToList();
+
+        Assert.Equal(countCurrentRound ? first : second, ordered[0]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GetOrderedPlayerList_NulPrimaryAndSecondaryPreservesRatingFallback(bool countCurrentRound)
+    {
+        var first = CreatePlayer("1d");
+        var second = CreatePlayer("5k");
+        first.Rating = 2100;
+        second.Rating = 1600;
+        CriteriaSettings settings = CreateSettings(CriteriaType.NUL, CriteriaType.NUL);
+
+        var ordered = Utils.GetOrderedPlayerList(settings, [second, first], countCurrentRound).ToList();
+
+        Assert.Equal([first, second], ordered);
     }
 
     [Theory]

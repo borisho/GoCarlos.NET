@@ -39,15 +39,7 @@ public class Player()
         Data = data;
         Grade = Data.Grade;
 
-        if (data.Gor == "")
-        {
-            data.Gor = Utils.GetRating(Grade).ToString();
-            Rating = Utils.GetRating(Grade);
-        }
-        else
-        {
-            Rating = int.TryParse(data.Gor, out int parsedRating) ? parsedRating : Utils.GetRating(Grade);
-        }
+        Rating = int.TryParse(data.Gor, out int parsedRating) ? parsedRating : Utils.GetRating(Grade);
         StartScore = Utils.GetValue(Grade);
 
         Score = StartScore;

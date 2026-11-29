@@ -210,13 +210,14 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
 
     private bool RemovePairingAndRefreshBoard(Pairing pairing)
     {
-        (bool B, int I) = RemovePairing(pairing);
+        (bool removed, int removedBoardNumber) = RemovePairing(pairing);
 
-        if (B)
+        if (removed)
         {
-            foreach (Pairing p in Pairings)
+            foreach (Pairing remainingPairing in Pairings)
             {
-                if (p.BoardNumber > I) p.BoardNumber--;
+                if (remainingPairing.BoardNumber > removedBoardNumber)
+                    remainingPairing.BoardNumber--;
             }
 
             return true;

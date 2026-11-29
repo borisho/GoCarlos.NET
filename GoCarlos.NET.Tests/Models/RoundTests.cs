@@ -386,6 +386,31 @@ public class RoundTests
         Assert.Same(opponent, pairing.White);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AddPairing_ColorBalanceBranches_DeterministicallyCoverBothSides(bool playerHasHigherBalance)
+    {
+        player.ColorBalancer[0] = (sbyte)(playerHasHigherBalance ? 2 : -2);
+        opponent.ColorBalancer[0] = (sbyte)(playerHasHigherBalance ? -2 : 2);
+        player.Score = opponent.Score;
+        var round = new Round(1) { Players = [player, opponent], UnpairedPlayers = [player, opponent] };
+
+        Pairing? pairing = round.AddPairing(player, opponent, 9, true, false);
+
+        Assert.NotNull(pairing);
+        if (playerHasHigherBalance)
+        {
+            Assert.Same(player, pairing.Black);
+            Assert.Same(opponent, pairing.White);
+        }
+        else
+        {
+            Assert.Same(opponent, pairing.Black);
+            Assert.Same(player, pairing.White);
+        }
+    }
+
     [Fact]
     public void AddPairing_EqualColorBalances_UsesBothRandomColorBranches()
     {
