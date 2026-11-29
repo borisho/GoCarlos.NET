@@ -165,20 +165,20 @@ public class MainViewModelTests
         Tournament invalidTournament = new(2);
         invalidTournament.Rounds[1].Pairings.Add(null!);
         string json = JsonConvert.SerializeObject(invalidTournament, Utils.JsonSerializerSettings);
-        
+
         MainViewModel viewModel = CreateViewModel(json, message => error = message);
         Player black = CreatePlayer("Open", "Black");
         Player white = CreatePlayer("Open", "White");
         viewModel.Tournament.Players.Add(black);
         viewModel.Tournament.Players.Add(white);
-        
+
         Round activeRound = viewModel.Tournament.Rounds[0];
         activeRound.AddPlayer(black);
         activeRound.AddPlayer(white);
         activeRound.AddPairing(black, white, 0, true, false);
-        
+
         viewModel.GoToAndRefreshRound(0);
-        
+
         PairingViewModel selectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
         viewModel.SelectedPairing = selectedPairing;
         Tournament originalTournament = viewModel.Tournament;
@@ -199,17 +199,17 @@ public class MainViewModelTests
         Tournament loadedTournament = CreateTournamentWithPairing();
         string json = JsonConvert.SerializeObject(loadedTournament, Utils.JsonSerializerSettings);
         MainViewModel viewModel = CreateViewModel(json, errors.Add);
-        
+
         Player oldBlack = CreatePlayer("Old", "Black");
         Player oldWhite = CreatePlayer("Old", "White");
         viewModel.Tournament.Players.Add(oldBlack);
         viewModel.Tournament.Players.Add(oldWhite);
-        
+
         Round oldRound = viewModel.Tournament.Rounds[0];
         oldRound.AddPlayer(oldBlack);
         oldRound.AddPlayer(oldWhite);
         oldRound.AddPairing(oldBlack, oldWhite, 0, true, false);
-        
+
         viewModel.GoToAndRefreshRound(0);
         viewModel.SelectedPlayer = new PlayerViewModel(viewModel.Tournament, oldBlack);
         viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
@@ -241,7 +241,7 @@ public class MainViewModelTests
             Name = "Cup",
             CurrentRound = 1,
         };
-        
+
         Player black = CreatePlayer("Alice", "Black");
         Player white = CreatePlayer("Bob", "White");
         tournament.Players.Add(black);
