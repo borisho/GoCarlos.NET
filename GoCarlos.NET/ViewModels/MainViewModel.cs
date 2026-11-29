@@ -22,8 +22,8 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
+using GoCarlos.NET.Persistence;
 using Microsoft.Win32;
-using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -215,9 +215,7 @@ public partial class MainViewModel : ObservableObject
 
     private LoadedTournamentState PrepareLoadedTournament(string json)
     {
-        Tournament loadedTournament = JsonConvert.DeserializeObject<Tournament>(json, Utils.JsonSerializerSettings)
-            ?? throw new JsonSerializationException("The selected file does not contain a tournament.");
-        ValidateLoadedTournament(loadedTournament);
+        Tournament loadedTournament = TournamentPersistence.Deserialize(json);
 
         sbyte criteriaRound = loadedTournament.CountCurrentRound
             ? (sbyte)(loadedTournament.CurrentRound + 1)
@@ -265,26 +263,6 @@ public partial class MainViewModel : ObservableObject
         CallPropertyChangedEvent();
     }
 
-    private static void ValidateLoadedTournament(Tournament loadedTournament)
-    {
-        if (loadedTournament.CurrentRound < 0
-            || loadedTournament.CurrentRound >= loadedTournament.NumberOfRounds
-            || loadedTournament.Rounds.Count != loadedTournament.NumberOfRounds
-            || loadedTournament.Players is null
-            || loadedTournament.Players.Any(player => player is null)
-            || loadedTournament.CriteriaSettings?.Criterias is null
-            || loadedTournament.Rounds.Any(round => round is null
-                || round.Players is null
-                || round.Players.Any(player => player is null)
-                || round.Pairings is null
-                || round.Pairings.Any(pairing => pairing is null || pairing.Black is null || pairing.White is null)
-                || round.UnpairedPlayers is null
-                || round.UnpairedPlayers.Any(player => player is null)))
-        {
-            throw new JsonSerializationException("The tournament file contains invalid tournament or round data.");
-        }
-    }
-
     private sealed record LoadedTournamentState(
         Tournament Tournament,
         List<PlayerViewModel> Players,
@@ -327,8 +305,7 @@ public partial class MainViewModel : ObservableObject
             using Stream myStream = sfd.OpenFile();
             using StreamWriter wText = new(myStream);
 
-            string json = JsonConvert.SerializeObject(tournament, Utils.JsonSerializerSettings);
-            wText.Write(json);
+            wText.Write(TournamentPersistence.Serialize(tournament));
         }
     }
 
