@@ -216,9 +216,7 @@ public partial class MainViewModel : ObservableObject
 
                     SetTournament(t);
 
-                    playerViewModel.Clear();
-                    pairingViewModel.Clear();
-                    unpairedPlayers.Clear();
+                    ClearObservables();
 
                     foreach (Player p in tournament.Players)
                     {
@@ -467,7 +465,10 @@ public partial class MainViewModel : ObservableObject
     }
     private void OnSelectedPairingDelete(object? sender, EventArgs args)
     {
-        DeleteSelectedPairing();
+        if (sender is PairingViewModel pairing)
+        {
+            DeletePairingViewModel(pairing);
+        }
     }
 
     [RelayCommand]
@@ -519,12 +520,31 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void DeleteSelectedPairing()
     {
-        if (SelectedPairing is not null && DeletePairing(SelectedPairing.Pairing))
+        if (SelectedPairing is not null)
         {
-            pairingViewModel.Remove(SelectedPairing);
-            GoToAndRefreshRound(CurrentRoundNumber);
+            DeletePairingViewModel(SelectedPairing);
         }
     }
+
+    private void DeletePairingViewModel(PairingViewModel pairing)
+    {
+        int pairingIndex = -1;
+        for (int i = 0; i < pairingViewModel.Count; i++)
+        {
+            if (ReferenceEquals(pairingViewModel[i], pairing))
+            {
+                pairingIndex = i;
+                break;
+            }
+        }
+
+        if (pairingIndex < 0 || !DeletePairing(pairing.Pairing)) return;
+
+        pairing.DeletePairingRequested -= OnSelectedPairingDelete;
+        pairingViewModel.RemoveAt(pairingIndex);
+        GoToAndRefreshRound(CurrentRoundNumber);
+    }
+
     private bool DeletePairing(Pairing pairing)
     {
         (bool B, _) = tournament.Rounds[tournament.CurrentRound].RemovePairing(pairing);
@@ -995,23 +1015,33 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private void ClearPairingViewModels()
+    {
+        foreach (PairingViewModel pairing in pairingViewModel)
+        {
+            pairing.DeletePairingRequested -= OnSelectedPairingDelete;
+        }
+
+        pairingViewModel.Clear();
+    }
+
     private void ClearObservables()
     {
         playerViewModel.Clear();
-        pairingViewModel.Clear();
+        ClearPairingViewModels();
         unpairedPlayers.Clear();
     }
 
     private void ClearAndFillPairings(Round round)
     {
-        pairingViewModel.Clear();
+        ClearPairingViewModels();
         unpairedPlayers.Clear();
 
         foreach (Pairing p in round.Pairings)
         {
             PairingViewModel pvm = new(p);
 
-            pvm.DeleteSelectedPlayerEvent += OnSelectedPairingDelete;
+            pvm.DeletePairingRequested += OnSelectedPairingDelete;
 
             pairingViewModel.Add(pvm);
         }
