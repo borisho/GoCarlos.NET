@@ -16,7 +16,9 @@
 
 using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.ViewModels;
+using Newtonsoft.Json;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
@@ -66,6 +68,104 @@ public class MainViewModelTests
 
         Assert.DoesNotContain(senderPairing, round.Pairings);
         Assert.Contains(selectedPairing, round.Pairings);
+    }
+
+    [Fact]
+    public void LoadTournament_MalformedJson_ShowsErrorAndKeepsCurrentTournament()
+    {
+        string? error = null;
+        MainViewModel viewModel = CreateViewModel("{", message => error = message);
+        Tournament originalTournament = viewModel.Tournament;
+        viewModel.GoToAndRefreshRound(2);
+
+        viewModel.LoadTournamentCommand.Execute(null);
+
+        Assert.Same(originalTournament, viewModel.Tournament);
+        Assert.Equal(2, viewModel.CurrentRoundNumber);
+        Assert.Contains("Nepodarilo sa načítať turnaj zo súboru!", error);
+    }
+
+    [Fact]
+    public void LoadTournament_OutOfRangeRound_ShowsErrorAndKeepsCurrentTournament()
+    {
+        string? error = null;
+        Tournament invalidTournament = new(2) { CurrentRound = 2 };
+        string json = JsonConvert.SerializeObject(invalidTournament, Utils.JsonSerializerSettings);
+        MainViewModel viewModel = CreateViewModel(json, message => error = message);
+        Tournament originalTournament = viewModel.Tournament;
+        viewModel.GoToAndRefreshRound(1);
+
+        viewModel.LoadTournamentCommand.Execute(null);
+
+        Assert.Same(originalTournament, viewModel.Tournament);
+        Assert.Equal(1, viewModel.CurrentRoundNumber);
+        Assert.Contains("Nepodarilo sa načítať turnaj zo súboru!", error);
+    }
+
+    [Fact]
+    public void LoadTournament_ValidFile_RestoresPlayersPairingAndSelectedRound()
+    {
+        List<string> errors = [];
+        Tournament loadedTournament = CreateTournamentWithPairing();
+        string json = JsonConvert.SerializeObject(loadedTournament, Utils.JsonSerializerSettings);
+        MainViewModel viewModel = CreateViewModel(json, errors.Add);
+        
+        Player oldBlack = CreatePlayer("Old", "Black");
+        Player oldWhite = CreatePlayer("Old", "White");
+        viewModel.Tournament.Players.Add(oldBlack);
+        viewModel.Tournament.Players.Add(oldWhite);
+        
+        Round oldRound = viewModel.Tournament.Rounds[0];
+        oldRound.AddPlayer(oldBlack);
+        oldRound.AddPlayer(oldWhite);
+        oldRound.AddPairing(oldBlack, oldWhite, 0, true, false);
+        
+        viewModel.GoToAndRefreshRound(0);
+        viewModel.SelectedPlayer = new PlayerViewModel(viewModel.Tournament, oldBlack);
+        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+
+        viewModel.LoadTournamentCommand.Execute(null);
+
+        Assert.Empty(errors);
+        Assert.Null(viewModel.SelectedPlayer);
+        Assert.Null(viewModel.SelectedPairing);
+        Assert.False(viewModel.SelectedPairingIsNull);
+        Assert.Equal("Cup", viewModel.Tournament.Name);
+        Assert.Equal(1, viewModel.CurrentRoundNumber);
+        Assert.Equal(2, viewModel.PlayerData.Cast<PlayerViewModel>().Count());
+        Assert.All(viewModel.PlayerData.Cast<PlayerViewModel>(), player => Assert.Equal(1, player.CurrentRound));
+
+        Pairing restoredPairing = Assert.Single(viewModel.Tournament.Rounds[1].Pairings);
+        PairingViewModel restoredPairingViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.Same(restoredPairing, restoredPairingViewModel.Pairing);
+        Assert.Empty(viewModel.UnpairedPlayers.Cast<PlayerViewModel>());
+    }
+
+    private static MainViewModel CreateViewModel(string json, Action<string> showError) =>
+        new(() => json, showError);
+
+    private static Tournament CreateTournamentWithPairing()
+    {
+        Tournament tournament = new(3)
+        {
+            Name = "Cup",
+            CurrentRound = 1,
+        };
+        
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        tournament.Players.Add(black);
+        tournament.Players.Add(white);
+
+        foreach (Round round in tournament.Rounds)
+        {
+            round.AddPlayer(black);
+            round.AddPlayer(white);
+        }
+
+        Pairing pairing = Assert.IsType<Pairing>(tournament.Rounds[1].AddPairing(black, white, 0, true, false));
+        pairing.Result = Result.BLACK_WON;
+        return tournament;
     }
 
     private static Player CreatePlayer(string name, string lastName) => new(new EGD_Data
