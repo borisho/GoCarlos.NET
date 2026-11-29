@@ -19,6 +19,7 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.ViewModels;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
@@ -92,6 +93,36 @@ public class MainViewModelTests
         Tournament invalidTournament = new(2) { CurrentRound = 2 };
         string json = JsonConvert.SerializeObject(invalidTournament, Utils.JsonSerializerSettings);
         MainViewModel viewModel = CreateViewModel(json, message => error = message);
+        Tournament originalTournament = viewModel.Tournament;
+        viewModel.GoToAndRefreshRound(1);
+
+        viewModel.LoadTournamentCommand.Execute(null);
+
+        Assert.Same(originalTournament, viewModel.Tournament);
+        Assert.Equal(1, viewModel.CurrentRoundNumber);
+        Assert.Contains("Nepodarilo sa načítať turnaj zo súboru!", error);
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(6)]
+    public void LoadTournament_InvalidCriteriaCount_ShowsErrorAndKeepsCurrentTournament(int count)
+    {
+        string? error = null;
+        JObject tournamentJson = JObject.Parse(JsonConvert.SerializeObject(new Tournament(2), Utils.JsonSerializerSettings));
+        JArray criteriaJson = (JArray)tournamentJson["CriteriaSettings"]!["Criterias"]!;
+
+        while (criteriaJson.Count > count)
+        {
+            criteriaJson.RemoveAt(criteriaJson.Count - 1);
+        }
+
+        while (criteriaJson.Count < count)
+        {
+            criteriaJson.Add(criteriaJson[criteriaJson.Count - 1].DeepClone());
+        }
+
+        MainViewModel viewModel = CreateViewModel(tournamentJson.ToString(), message => error = message);
         Tournament originalTournament = viewModel.Tournament;
         viewModel.GoToAndRefreshRound(1);
 
