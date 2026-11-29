@@ -15,8 +15,10 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Collections;
 using GoCarlos.NET.Models.Enums;
-using System.Collections.ObjectModel;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System.Collections.Specialized;
 
 namespace GoCarlos.NET.Tests.Models;
@@ -24,47 +26,85 @@ namespace GoCarlos.NET.Tests.Models;
 public class CriteriaSettingsTests
 {
     [Fact]
-    public void DefaultConstructor_InitializesEmptyObservableCollection()
+    public void DefaultConstructor_InitializesFiveCriteriaSlots()
     {
-        var settings = new CriteriaSettings();
+        CriteriaSettings settings = new();
 
-        Assert.NotNull(settings.Criterias);
-        Assert.IsType<ObservableCollection<Criteria>>(settings.Criterias);
-        Assert.Empty(settings.Criterias);
+        Assert.Equal(5, settings.Criterias.Count);
+        Assert.IsType<FixedCriteriaCollection>(settings.Criterias);
     }
 
     [Fact]
-    public void EnumerableConstructor_CopiesItemsIntoObservableCollection()
+    public void EnumerableConstructor_CopiesExactlyFiveItems()
     {
-        var first = new Criteria(CriteriaType.POV, "Points", "Points won");
-        var second = new Criteria(CriteriaType.MMS, "McMahon", "Tournament score");
-        Criteria[] source = [first, second];
+        Criteria[] source = GetFiveCriteria();
 
-        var settings = new CriteriaSettings(source);
+        CriteriaSettings settings = new(source);
 
-        Assert.Equal(2, settings.Criterias.Count);
-        Assert.Same(first, settings.Criterias[0]);
-        Assert.Same(second, settings.Criterias[1]);
+        Assert.Equal(5, settings.Criterias.Count);
+        Assert.Equal(source, settings.Criterias);
         Assert.NotSame(source, settings.Criterias);
     }
 
-    [Fact]
-    public void Criterias_NotifyCollectionChanges()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(6)]
+    public void EnumerableConstructor_RejectsIncorrectItemCount(int count)
     {
-        var settings = new CriteriaSettings();
-        var changes = new List<NotifyCollectionChangedAction>();
-        settings.Criterias.CollectionChanged += (_, eventArgs) => changes.Add(eventArgs.Action);
-        var criterion = new Criteria(CriteriaType.RAT, "Rating", "Player rating");
+        Criteria[] criteria = [.. Enumerable.Range(0, count)
+            .Select(index => GetFiveCriteria()[index % FixedCriteriaCollection.RequiredCount])];
 
-        settings.Criterias.Add(criterion);
-        settings.Criterias[0] = new Criteria(CriteriaType.TRD, "Grade", "Player grade");
-        settings.Criterias.RemoveAt(0);
-
-        Assert.Equal(
-            [NotifyCollectionChangedAction.Add, NotifyCollectionChangedAction.Replace, NotifyCollectionChangedAction.Remove],
-            changes);
-        Assert.Empty(settings.Criterias);
+        Assert.Throws<ArgumentException>(() => new CriteriaSettings(criteria));
     }
+
+    [Fact]
+    public void CriteriaSlots_AllowReplacementButRejectSizeChanges()
+    {
+        CriteriaSettings settings = new();
+        List<NotifyCollectionChangedAction> changes = [];
+        settings.Criterias.CollectionChanged += (_, eventArgs) => changes.Add(eventArgs.Action);
+
+        settings.Criterias[0] = CriteriaSettings.AllCriteriaDict[CriteriaType.TRD];
+
+        Assert.Equal([NotifyCollectionChangedAction.Replace], changes);
+        Assert.Throws<NotSupportedException>(() => settings.Criterias.Add(CriteriaSettings.AllCriteriaDict[CriteriaType.RAT]));
+        Assert.Throws<NotSupportedException>(() => settings.Criterias.RemoveAt(0));
+        Assert.Throws<NotSupportedException>(() => settings.Criterias.Clear());
+        Assert.Equal(5, settings.Criterias.Count);
+    }
+
+    [Fact]
+    public void JsonSerialization_WritesExactlyFiveCriteriaTypes()
+    {
+        CriteriaSettings settings = new(GetFiveCriteria());
+
+        string json = JsonConvert.SerializeObject(settings, Utils.JsonSerializerSettings);
+        JArray serializedCriteria = (JArray)JObject.Parse(json)["Criterias"]!;
+
+        Assert.Equal(5, serializedCriteria.Count);
+        Assert.Equal([2, 6, 0, 8, 0], serializedCriteria.Select(item => (int)item["Type"]!));
+    }
+
+    [Theory]
+    [InlineData("[{\"Type\":2}]")]
+    [InlineData("[{\"Type\":2},{\"Type\":6},{\"Type\":0},{\"Type\":8},{\"Type\":1},{\"Type\":3}]")]
+    public void JsonDeserialization_RejectsIncorrectCriteriaCount(string criteriaJson)
+    {
+        string json = "{\"Criterias\":" + criteriaJson + "}";
+
+        Assert.Throws<JsonSerializationException>(() =>
+            JsonConvert.DeserializeObject<CriteriaSettings>(json, Utils.JsonSerializerSettings));
+    }
+
+    private static Criteria[] GetFiveCriteria() =>
+    [
+        CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
+        CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
+        CriteriaSettings.AllCriteriaDict[CriteriaType.NUL],
+        CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
+        CriteriaSettings.AllCriteriaDict[CriteriaType.NUL],
+    ];
 
     [Fact]
     public void AllCriteriaDictionary_ContainsExpectedMetadataForEveryType()

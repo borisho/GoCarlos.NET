@@ -67,16 +67,26 @@ public class CriteriaTests
     }
 
     [Fact]
-    public void JsonRoundTrip_PreservesRecordPropertiesButIgnoresAbbreviation()
+    public void JsonRoundTrip_SerializesOnlyTypeAndRestoresCanonicalMetadata()
     {
-        var original = new Criteria(CriteriaType.MMS, "McMahon", "Tournament score");
+        var original = new Criteria(CriteriaType.MMS, "Custom name", "Custom description");
 
         string json = JsonConvert.SerializeObject(original);
         var restored = JsonConvert.DeserializeObject<Criteria>(json);
 
         Assert.NotNull(restored);
-        Assert.Equal(original, restored);
+        Assert.Equal("{\"Type\":2}", json);
+        Assert.Equal(CriteriaSettings.AllCriteriaDict[CriteriaType.MMS], restored);
         Assert.Equal("MMS", restored.Abbreviation);
-        Assert.DoesNotContain("Abbreviation", json);
+    }
+
+    [Fact]
+    public void JsonRoundTrip_IgnoresLegacyDisplayMetadata()
+    {
+        const string json = "{\"Type\":2,\"Name\":\"Old name\",\"Description\":\"Old description\"}";
+
+        Criteria? restored = JsonConvert.DeserializeObject<Criteria>(json);
+
+        Assert.Equal(CriteriaSettings.AllCriteriaDict[CriteriaType.MMS], restored);
     }
 }

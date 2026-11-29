@@ -208,13 +208,6 @@ public partial class MainViewModel : ObservableObject
                 ?? throw new JsonSerializationException("The selected file does not contain a tournament.");
             ValidateLoadedTournament(loadedTournament);
 
-            // TODO follow up with change to serializing Criterias
-            for (int i = 0; i < loadedTournament.CriteriaSettings.Criterias.Count; i++)
-            {
-                loadedTournament.CriteriaSettings.Criterias[i] = CriteriaSettings
-                    .AllCriteriaDict[loadedTournament.CriteriaSettings.Criterias[i].Type];
-            }
-
             sbyte criteriaRound = loadedTournament.CountCurrentRound
                 ? (sbyte)(loadedTournament.CurrentRound + 1)
                 : loadedTournament.CurrentRound;

@@ -15,6 +15,8 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using GoCarlos.NET.Models.Collections;
+using GoCarlos.NET.Models.Converters;
 using GoCarlos.NET.Models.Enums;
 using Newtonsoft.Json;
 using System.Collections.Generic;
@@ -22,8 +24,7 @@ using System.Collections.ObjectModel;
 
 namespace GoCarlos.NET.Models;
 
-[method: JsonConstructor]
-public partial class CriteriaSettings() : ObservableObject
+public partial class CriteriaSettings : ObservableObject
 {
     private static readonly Dictionary<CriteriaType, Criteria> allCriterias = new()
     {
@@ -38,14 +39,27 @@ public partial class CriteriaSettings() : ObservableObject
         { CriteriaType.VZP, new Criteria(CriteriaType.VZP, "Vzájomná partia", "Víťaz vzájomnej partie berie lepšiu priečku") }
     };
 
-    public CriteriaSettings(IEnumerable<Criteria> criterias) : this()
+    [JsonConstructor]
+    public CriteriaSettings()
     {
-        Criterias = [.. criterias];
+    }
+
+    public CriteriaSettings(IEnumerable<Criteria> criterias)
+    {
+        Criterias = new FixedCriteriaCollection(criterias);
     }
 
     [ObservableProperty]
     [JsonProperty]
-    public partial ObservableCollection<Criteria> Criterias { get; private set; } = [];
+    [JsonConverter(typeof(CriteriaCollectionConverter))]
+    public partial ObservableCollection<Criteria> Criterias { get; private set; } = new FixedCriteriaCollection(
+    [
+        AllCriteriaDict[CriteriaType.MMS],
+        AllCriteriaDict[CriteriaType.SDS],
+        AllCriteriaDict[CriteriaType.SOS],
+        AllCriteriaDict[CriteriaType.VZP],
+        AllCriteriaDict[CriteriaType.NUL]
+    ]);
 
     public static Dictionary<CriteriaType, Criteria> AllCriteriaDict => allCriterias;
 
