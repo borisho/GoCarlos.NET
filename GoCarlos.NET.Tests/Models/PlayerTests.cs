@@ -74,6 +74,44 @@ public class PlayerTests
         Assert.Contains<sbyte>(7, player.RoundsPlaying);
     }
 
+    [Theory]
+    [InlineData("2147483648")]
+    [InlineData("999999999999999999999999")]
+    [InlineData("NaN")]
+    public void Constructor_GorOverflowOrInvalidNumberFallsBackToGradeRating(string gor)
+    {
+        var data = new EGD_Data
+        {
+            Grade = "5k",
+            Gor = gor
+        };
+
+        var player = new Player(data, 0);
+
+        Assert.Equal(1600, player.Rating);
+        Assert.Equal(gor, player.Data.Gor);
+        Assert.Equal(25, player.StartScore);
+    }
+
+    [Theory]
+    [InlineData("-900", -900)]
+    [InlineData("2100", 2100)]
+    [InlineData("999999", 999999)]
+    public void Constructor_GorValidIntegerUsesParsedRating(string gor, int expectedRating)
+    {
+        var data = new EGD_Data
+        {
+            Grade = "1d",
+            Gor = gor
+        };
+
+        var player = new Player(data, 0);
+
+        Assert.Equal(expectedRating, player.Rating);
+        Assert.Equal(gor, player.Data.Gor);
+        Assert.Equal(30, player.StartScore);
+    }
+
     [Fact]
     public void Constructor_WithMultipleRoundsAddsEachRoundWithoutDuplicates()
     {
