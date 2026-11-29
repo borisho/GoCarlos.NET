@@ -42,6 +42,7 @@ public class TournamentTests
 
         tournament = new Tournament(3);
         tournament.Players.Add(player);
+        tournament.Rounds[0].AddPlayer(player);
     }
 
     [Fact]
@@ -80,6 +81,7 @@ public class TournamentTests
             },
             Score = 0m
         };
+        tournament.Rounds[0].AddPlayer(opponent);
 
         Pairing? pairing = tournament.Rounds[0]
             .AddPairing(player, opponent, 0, true, false);
@@ -121,6 +123,7 @@ public class TournamentTests
             },
             Score = 0m
         };
+        tournament.Rounds[0].AddPlayer(opponent);
 
         Pairing? pairing = tournament.Rounds[0]
             .AddPairing(player, opponent, 0, true, true);
@@ -162,6 +165,7 @@ public class TournamentTests
             },
             Grade = "30k"
         };
+        tournament.Rounds[0].AddPlayer(opponent);
 
         Pairing? pairing = tournament.Rounds[0]
             .AddPairing(player, opponent, 0, false, false);
@@ -203,6 +207,7 @@ public class TournamentTests
             },
             Grade = "30k"
         };
+        tournament.Rounds[0].AddPlayer(opponent);
 
         Pairing? pairing = tournament.Rounds[0]
             .AddPairing(player, opponent, 0, false, true);
@@ -295,6 +300,7 @@ public class TournamentTests
             Grade = "1d"
         };
         tournament.Players.Add(opponent);
+        tournament.Rounds[0].AddPlayer(opponent);
 
         var pairing = tournament.Rounds[0]
             .AddPairing(player, opponent, 0, false, false);
