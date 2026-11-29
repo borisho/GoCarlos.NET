@@ -132,6 +132,8 @@ public class PairingViewModelTests
     [Theory]
     [InlineData("5", 5)]
     [InlineData("invalid", 0)]
+    [InlineData("-1", 0)]
+    [InlineData("-999", 0)]
     public void Handicap_SetValueUpdatesPairing(string value, int expected)
     {
         Pairing pairing = CreatePairing(handicap: 2);
