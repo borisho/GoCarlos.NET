@@ -42,6 +42,8 @@ public partial class MainViewModel : ObservableObject
     private readonly ObservableCollection<PlayerViewModel> playerViewModel;
     private readonly ObservableCollection<PairingViewModel> pairingViewModel;
     private readonly ObservableCollection<PlayerViewModel> unpairedPlayers;
+    private readonly Func<string?> readTournamentJson;
+    private readonly Action<string> showLoadError;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectedPairingIsNull), nameof(SelectedPairingIsBye))]
@@ -53,8 +55,15 @@ public partial class MainViewModel : ObservableObject
 
     private Tournament tournament;
 
-    public MainViewModel()
+    public MainViewModel() : this(ReadTournamentJson, ShowLoadError)
     {
+    }
+
+    internal MainViewModel(Func<string?> readTournamentJson, Action<string> showLoadError)
+    {
+        this.readTournamentJson = readTournamentJson;
+        this.showLoadError = showLoadError;
+
         SetTournament(new(5));
 
         playerViewModel = [];
@@ -190,6 +199,81 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void LoadTournament()
     {
+        try
+        {
+            string? json = readTournamentJson();
+            if (json is null) return;
+
+            Tournament loadedTournament = JsonConvert.DeserializeObject<Tournament>(json, Utils.JsonSerializerSettings)
+                ?? throw new JsonSerializationException("The selected file does not contain a tournament.");
+            ValidateLoadedTournament(loadedTournament);
+
+            // TODO follow up with change to serializing Criterias
+            for (int i = 0; i < loadedTournament.CriteriaSettings.Criterias.Count; i++)
+            {
+                loadedTournament.CriteriaSettings.Criterias[i] = CriteriaSettings
+                    .AllCriteriaDict[loadedTournament.CriteriaSettings.Criterias[i].Type];
+            }
+
+            sbyte criteriaRound = loadedTournament.CountCurrentRound
+                ? (sbyte)(loadedTournament.CurrentRound + 1)
+                : loadedTournament.CurrentRound;
+            loadedTournament.CalculateCriteria(criteriaRound);
+
+            Round currentRound = loadedTournament.Rounds[loadedTournament.CurrentRound];
+            List<PlayerViewModel> loadedPlayers = [.. loadedTournament.Players
+                .Select(player => new PlayerViewModel(loadedTournament, player))];
+            List<PairingViewModel> loadedPairings = [.. currentRound.Pairings
+                .Select(pairing => new PairingViewModel(pairing))];
+            List<PlayerViewModel> loadedUnpairedPlayers = [.. currentRound.UnpairedPlayers
+                .Select(player => new PlayerViewModel(loadedTournament, player))];
+
+            SelectedPlayer = null;
+            SelectedPairing = null;
+            SetTournament(loadedTournament);
+            ClearObservables();
+
+            foreach (PlayerViewModel player in loadedPlayers)
+            {
+                playerViewModel.Add(player);
+            }
+
+            foreach (PairingViewModel pairing in loadedPairings)
+            {
+                pairing.DeletePairingRequested += OnSelectedPairingDelete;
+                pairingViewModel.Add(pairing);
+            }
+
+            foreach (PlayerViewModel player in loadedUnpairedPlayers)
+            {
+                unpairedPlayers.Add(player);
+            }
+
+            CallPropertyChangedEvent();
+        }
+        catch (Exception ex)
+        {
+            showLoadError("Nepodarilo sa načítať turnaj zo súboru!\n\n" + ex.Message);
+        }
+    }
+
+    private static void ValidateLoadedTournament(Tournament loadedTournament)
+    {
+        if (loadedTournament.CurrentRound < 0
+            || loadedTournament.CurrentRound >= loadedTournament.NumberOfRounds
+            || loadedTournament.Rounds.Count != loadedTournament.NumberOfRounds
+            || loadedTournament.Players is null
+            || loadedTournament.CriteriaSettings?.Criterias is null
+            || loadedTournament.Rounds.Any(round => round is null
+                || round.Pairings is null
+                || round.UnpairedPlayers is null))
+        {
+            throw new JsonSerializationException("The tournament file contains invalid tournament or round data.");
+        }
+    }
+
+    private static string? ReadTournamentJson()
+    {
         OpenFileDialog ofd = new()
         {
             Title = "Načítať turnaj z",
@@ -197,45 +281,17 @@ public partial class MainViewModel : ObservableObject
             Filter = "JsonFiles (*.json)|*.json"
         };
 
-        if (ofd.ShowDialog() == true)
-        {
-            try
-            {
-                var fileStream = ofd.OpenFile();
-                using StreamReader reader = new(fileStream);
+        if (ofd.ShowDialog() != true) return null;
 
-                Tournament? t = JsonConvert.DeserializeObject<Tournament>(reader.ReadToEnd(), Utils.JsonSerializerSettings);
-
-
-                if (t is not null)
-                {
-                    for (int i = 0; i < t.CriteriaSettings.Criterias.Count; i++)
-                    {
-                        t.CriteriaSettings.Criterias[i] = CriteriaSettings.AllCriteriaDict[t.CriteriaSettings.Criterias[i].Type];
-                    }
-
-                    SetTournament(t);
-
-                    ClearObservables();
-
-                    foreach (Player p in tournament.Players)
-                    {
-                        playerViewModel.Add(new(tournament, p));
-                    }
-
-                    GoToAndRefreshRound(t.CurrentRound);
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Nepodarilo sa načítať turnaj zo súboru!\n\n" + ex.Message,
-                    "Chyba!",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-                return;
-            }
-        }
+        using Stream fileStream = ofd.OpenFile();
+        using StreamReader reader = new(fileStream);
+        return reader.ReadToEnd();
     }
+
+    private static void ShowLoadError(string message) => MessageBox.Show(message,
+        "Chyba!",
+        MessageBoxButton.OK,
+        MessageBoxImage.Error);
 
     [RelayCommand]
     private void SaveTournament()
