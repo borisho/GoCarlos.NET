@@ -293,6 +293,24 @@ public class RoundTests
     }
 
 
+    [Fact]
+    public void AddPairing_PlayerAlreadyPairedInRound_ReturnsNullAndDoesNotDuplicatePairing()
+    {
+        Round round = new(1)
+        {
+            Players = [player, opponent],
+            UnpairedPlayers = [player, opponent]
+        };
+
+        Pairing? firstPairing = round.AddPairing(player, opponent, 9, true, false);
+        Pairing? duplicatePairing = round.AddPairing(opponent, player, 9, true, false);
+
+        Assert.NotNull(firstPairing);
+        Assert.Null(duplicatePairing);
+        Assert.Single(round.Pairings);
+        Assert.Empty(round.UnpairedPlayers);
+    }
+
     [Theory]
     [InlineData(true, 30, 20, "1d", "5k", 8, false)]
     [InlineData(true, 20, 30, "1d", "5k", 8, true)]
