@@ -170,7 +170,7 @@ public partial class PairingViewModel(Pairing pairing) : ObservableObject, IEqua
         get => pairing.Handicap.ToString();
         set
         {
-            if (int.TryParse(value, out int handicap) || handicap < 0)
+            if (int.TryParse(value, out int handicap) && handicap >= 0)
             {
                 pairing.Handicap = handicap;
             }
