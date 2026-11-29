@@ -15,8 +15,8 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using System;
-using System.Diagnostics;
 using System.Net.Http;
+using System.Threading.Tasks;
 
 namespace GoCarlos.NET.Services;
 
@@ -34,27 +34,26 @@ public static class EGDService
         client = new HttpClient(socketsHandler);
     }
 
-    public static string SearchByPin(string pin)
+    public static Task<string> SearchByPinAsync(string pin)
     {
-        string url = "https://www.europeangodatabase.eu/EGD/GetPlayerDataByPIN.php?pin=" + pin;
-        return GetJson(url);
+        string url = "https://www.europeangodatabase.eu/EGD/GetPlayerDataByPIN.php?pin="
+            + Uri.EscapeDataString(pin);
+        return GetJsonAsync(url);
     }
 
-    public static string SearchByData(string lastName, string name)
+    public static Task<string> SearchByDataAsync(string lastName, string name)
     {
-        string url = $"https://www.europeangodatabase.eu/EGD/GetPlayerDataByData.php?lastname={lastName}&name={name}";
-        return GetJson(url);
+        string url = "https://www.europeangodatabase.eu/EGD/GetPlayerDataByData.php?lastname="
+            + Uri.EscapeDataString(lastName)
+            + "&name="
+            + Uri.EscapeDataString(name);
+        return GetJsonAsync(url);
     }
 
-    private static string GetJson(string url)
+    private static async Task<string> GetJsonAsync(string url)
     {
-        Debug.WriteLine(url);
-
-        using HttpResponseMessage response = client.GetAsync(url).Result;
-        using HttpContent content = response.Content;
-
-        string json = content.ReadAsStringAsync().Result;
-
-        return json;
+        using HttpResponseMessage response = await client.GetAsync(url).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
     }
 }
