@@ -28,6 +28,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -953,6 +954,12 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void GoToAndRefreshRound(sbyte round)
     {
+        if (round < 0 || round >= tournament.Rounds.Count)
+        {
+            Debug.WriteLine($"Ignoring invalid round number {round}.");
+            return;
+        }
+
         CurrentRoundNumber = round;
         CalculateCriteria();
 
