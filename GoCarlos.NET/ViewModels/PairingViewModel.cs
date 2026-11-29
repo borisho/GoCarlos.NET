@@ -217,7 +217,15 @@ public partial class PairingViewModel(Pairing pairing) : ObservableObject, IEqua
             pairing.Result = Result.BLACK_WON;
         }
 
+        selectedResult = pairing.Result switch
+        {
+            Result.BLACK_WON => BLACK_WON,
+            Result.WHITE_WON => WHITE_WON,
+            _ => selectedResult,
+        };
+
         OnPropertyChanged(nameof(Board));
+        OnPropertyChanged(nameof(SelectedResult));
         OnPropertyChanged(nameof(Black));
         OnPropertyChanged(nameof(White));
         OnPropertyChanged(nameof(Results));

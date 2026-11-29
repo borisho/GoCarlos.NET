@@ -172,6 +172,25 @@ public class PairingViewModelTests
         Assert.Equal(expected.ToString(), viewModel.Handicap);
     }
 
+    [Theory]
+    [InlineData(Result.BLACK_WON, Result.WHITE_WON, "0-1")]
+    [InlineData(Result.WHITE_WON, Result.BLACK_WON, "1-0")]
+    public void SwapColors_UpdatesSelectedResultAndPreservesRefereeDecision(
+        Result initialResult,
+        Result expectedResult,
+        string expectedSelection)
+    {
+        Pairing pairing = CreatePairing(result: initialResult);
+        pairing.ResultByReferee = true;
+        PairingViewModel viewModel = new(pairing);
+
+        viewModel.SwapColorsCommand.Execute(null);
+
+        Assert.Equal(expectedResult, pairing.Result);
+        Assert.Equal(expectedSelection, viewModel.SelectedResult);
+        Assert.True(pairing.ResultByReferee);
+    }
+
     [Fact]
     public void RefereeDecision_UpdatesPairingAndResultDisplay()
     {
