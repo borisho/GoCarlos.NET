@@ -25,7 +25,7 @@ using System.Collections.ObjectModel;
 
 namespace GoCarlos.NET.ViewModels;
 
-public partial class PairingViewModel : ObservableObject, IEquatable<PairingViewModel?>
+public partial class PairingViewModel(Pairing pairing) : ObservableObject, IEquatable<PairingViewModel?>
 {
     private const string BLACK_WON = "1-0";
     private const string WHITE_WON = "0-1";
@@ -35,17 +35,19 @@ public partial class PairingViewModel : ObservableObject, IEquatable<PairingView
     private const string NONE = "?-?";
     private const string MARK = "(!)";
 
-    private readonly Pairing pairing;
-    private string selectedResult;
-
-    [ObservableProperty]
-    public partial bool IsRefereeEnabled { get; set; }
-
-    public PairingViewModel(Pairing pairing)
+    private readonly Pairing pairing = pairing;
+    private string selectedResult = pairing.Result switch
     {
-        this.pairing = pairing;
+        Result.BLACK_WON => BLACK_WON,
+        Result.WHITE_WON => WHITE_WON,
+        Result.BOTH_WON => BOTH_WON,
+        Result.BOTH_LOST => BOTH_LOST,
+        Result.DRAW => DRAW,
+        _ => NONE,
+    };
 
-        ResultList =
+    public event EventHandler? DeleteSelectedPlayerEvent;
+    public ObservableCollection<string> ResultList { get; private set; } =
         [
             BLACK_WON,
             WHITE_WON,
@@ -54,37 +56,6 @@ public partial class PairingViewModel : ObservableObject, IEquatable<PairingView
             DRAW,
             NONE,
         ];
-
-        switch (pairing.Result)
-        {
-            case Result.BLACK_WON:
-                IsRefereeEnabled = true;
-                selectedResult = BLACK_WON;
-                break;
-            case Result.WHITE_WON:
-                IsRefereeEnabled = true;
-                selectedResult = WHITE_WON;
-                break;
-            case Result.BOTH_WON:
-                IsRefereeEnabled = false;
-                selectedResult = BOTH_WON;
-                break;
-            case Result.BOTH_LOST:
-                IsRefereeEnabled = false;
-                selectedResult = BOTH_LOST;
-                break;
-            case Result.DRAW:
-                IsRefereeEnabled = true;
-                selectedResult = DRAW;
-                break;
-            default:
-                IsRefereeEnabled = true;
-                selectedResult = NONE;
-                break;
-        }
-    }
-    public event EventHandler? DeleteSelectedPlayerEvent;
-    public ObservableCollection<string> ResultList { get; private set; }
     public string SelectedResult
     {
         get => selectedResult;
@@ -95,41 +66,33 @@ public partial class PairingViewModel : ObservableObject, IEquatable<PairingView
             {
                 case BLACK_WON:
                     pairing.Result = Result.BLACK_WON;
-                    IsRefereeEnabled = true;
                     break;
                 case WHITE_WON:
                     pairing.Result = Result.WHITE_WON;
-                    IsRefereeEnabled = true;
                     break;
                 case BOTH_WON:
                     pairing.Result = Result.BOTH_WON;
-                    IsRefereeEnabled = false;
                     RefereeDecision = true;
                     break;
                 case BOTH_LOST:
                     pairing.Result = Result.BOTH_LOST;
-                    IsRefereeEnabled = false;
                     RefereeDecision = true;
                     break;
                 case DRAW:
                     pairing.Result = Result.DRAW;
-                    IsRefereeEnabled = true;
                     break;
                 case NONE:
                     pairing.Result = Result.NONE;
-                    IsRefereeEnabled = true;
                     break;
                 default: break;
             }
 
             OnPropertyChanged(nameof(SelectedResult));
-            OnPropertyChanged(nameof(IsRefereeEnabled));
             OnPropertyChanged(nameof(Results));
         }
     }
     public void SetResult(Result result)
     {
-        IsRefereeEnabled = true;
         RefereeDecision = false;
         switch (result)
         {

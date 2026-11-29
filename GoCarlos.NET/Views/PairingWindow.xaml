@@ -71,7 +71,6 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         <CheckBox Grid.Row="5" Grid.Column="2"
                   HorizontalAlignment="Right"
                   VerticalAlignment="Center"
-                  IsEnabled="{Binding IsRefereeEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                   IsChecked="{Binding RefereeDecision, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         <Label Grid.Row="5" Grid.Column="3" Content="Rozhodnutie rozhodcu"/>
         <Button Grid.Row="7" Grid.Column="1"
