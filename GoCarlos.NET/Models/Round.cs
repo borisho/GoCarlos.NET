@@ -110,6 +110,12 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
 
     public Pairing? AddPairing(Player p1, Player p2, int handicapReduction, bool handicapBasedMm, bool handicapMaxNine)
     {
+        if (p1.Equals(p2))
+        {
+            Debug.WriteLine("A player cannot be paired against themselves.");
+            return null;
+        }
+
         if (!Players.Contains(p1) || (p2.Group != Group.Bye && !Players.Contains(p2)))
         {
             Debug.WriteLine($"The first player and any non-BYE opponent must be in round {roundNumber} before they can be paired.");
