@@ -116,6 +116,15 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
             return null;
         }
 
+        if (!UnpairedPlayers.Contains(p1)
+            || (p2.Group != Group.Bye && !UnpairedPlayers.Contains(p2))
+            || p1.Pairings.ContainsKey(roundNumber)
+            || p2.Pairings.ContainsKey(roundNumber))
+        {
+            Debug.WriteLine($"A player is already paired in round {roundNumber}, or the pairing is invalid.");
+            return null;
+        }
+
         if (p2.Group == Group.Bye)
         {
             if (p2.Opponents.ContainsKey(roundNumber))
