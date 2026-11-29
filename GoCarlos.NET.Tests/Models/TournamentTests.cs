@@ -16,6 +16,7 @@
 
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using Newtonsoft.Json;
 
 namespace GoCarlos.NET.Tests.Models;
 
@@ -46,6 +47,50 @@ public class TournamentTests
     }
 
     [Fact]
+    public void JsonConstructor_UsesDefaultsAndInitializesByePlayer()
+    {
+        var tournamentFromJson = JsonConvert.DeserializeObject<Tournament>("{}");
+
+        Assert.NotNull(tournamentFromJson);
+        Assert.Equal("Turnaj", tournamentFromJson.Name);
+        Assert.Empty(tournamentFromJson.Players);
+        Assert.Empty(tournamentFromJson.Rounds);
+        Assert.Equal(5, tournamentFromJson.NumberOfRounds);
+        Assert.Equal(Group.Bye, tournamentFromJson.ByePlayer.Group);
+        Assert.Equal(PairingMethod.Cross, tournamentFromJson.TopGroupPairingMethod);
+        Assert.Equal(PairingMethod.Random, tournamentFromJson.PairingMethod);
+        Assert.Equal(PairingMethod.Weakest, tournamentFromJson.AdditionMethod);
+        Assert.True(tournamentFromJson.AvoidSameCityPairing);
+        Assert.True(tournamentFromJson.HandicapBasedMm);
+        Assert.True(tournamentFromJson.HandicapMaxNine);
+        Assert.Equal(2, tournamentFromJson.HandicapReduction);
+        Assert.False(tournamentFromJson.CountCurrentRound);
+        Assert.Equal(0, tournamentFromJson.CurrentRound);
+        Assert.True(tournamentFromJson.AutomaticTopGroupBar);
+        Assert.Equal(2M, tournamentFromJson.SuperGroupGap);
+        Assert.Equal(29M, tournamentFromJson.TopGroupBar);
+        Assert.Equal(0M, tournamentFromJson.BottomGroupBar);
+    }
+
+    [Fact]
+    public void RoundCount_ExpansionAddsPlayersAndContractionRemovesRounds()
+    {
+        tournament.NumberOfRounds = 5;
+
+        Assert.Equal(5, tournament.Rounds.Count);
+        Assert.Contains(player, tournament.Rounds[0].Players);
+        Assert.Contains(player, tournament.Rounds[3].Players);
+        Assert.Contains(player, tournament.Rounds[4].Players);
+
+        tournament.NumberOfRounds = 2;
+
+        Assert.Equal(2, tournament.Rounds.Count);
+        Assert.DoesNotContain(player, tournament.Rounds[1].Players);
+        Assert.DoesNotContain<sbyte>(3, player.RoundsPlaying);
+        Assert.DoesNotContain<sbyte>(4, player.RoundsPlaying);
+    }
+
+    [Fact]
     public void UpdatePlayerPlayingRounds_ShouldAddPlayerToCorrectRounds()
     {
         tournament.UpdatePlayerPlayingRounds(player);
@@ -54,6 +99,23 @@ public class TournamentTests
         Assert.Single(rounds[0].Players);
         Assert.Empty(rounds[1].Players);
         Assert.Single(rounds[2].Players);
+    }
+
+    [Fact]
+    public void UpdatePlayerPlayingRounds_AddsAndRemovesPlayerAcrossAllRounds()
+    {
+        tournament.NumberOfRounds = 4;        
+        player.RoundsPlaying.Clear();
+        player.RoundsPlaying.Add(1);
+        player.RoundsPlaying.Add(3);
+
+        tournament.UpdatePlayerPlayingRounds(player);
+
+        Assert.DoesNotContain(player, tournament.Rounds[0].Players);
+        Assert.Contains(player, tournament.Rounds[1].Players);
+        Assert.DoesNotContain(player, tournament.Rounds[2].Players);
+        Assert.Contains(player, tournament.Rounds[3].Players);
+        Assert.Equal<sbyte>([ 1, 3 ], player.RoundsPlaying.Order());
     }
 
     [Theory]
@@ -224,6 +286,24 @@ public class TournamentTests
         Assert.Equal(expectedHandicap, pairing.Handicap);
     }
 
+    [Fact]
+    public void UpdatePairingHandicaps_DoesNotChangeAlreadyDecidedPairing()
+    {
+        var opponent = new Player { Grade = "30k" };
+        tournament.Rounds[0].AddPlayer(opponent);
+        Pairing? pairing = tournament.Rounds[0].AddPairing(player, opponent, 0, false, false);
+        
+        Assert.NotNull(pairing);
+        
+        pairing.Handicap = 4;
+        pairing.Result = Result.DRAW;
+
+        tournament.HandicapReduction = 0;
+        tournament.UpdatePairingHandicaps();
+
+        Assert.Equal(4, pairing.Handicap);
+    }
+
     [Theory]
     [InlineData(-100)]
     [InlineData(-10)]
@@ -315,6 +395,196 @@ public class TournamentTests
         Assert.Equal(30.5m, player.SOS);
         Assert.Equal(15.25m, player.SODOS);
         Assert.Equal(30.5m, player.SOSOS);
+    }
+
+    [Theory]
+    [InlineData(Group.SuperGroup, 10, 29, 0, 2, 32)]
+    [InlineData(Group.TopGroup, 10, 29, 0, 2, 30)]
+    [InlineData(Group.Default, 35, 29, 0, 2, 29)]
+    [InlineData(Group.Default, -5, 29, 0, 2, 0)]
+    [InlineData(Group.Default, 15, 29, 0, 2, 15)]
+    [InlineData(Group.Bye, 30, 29, 0, 2, 0)]
+    public void CalculateCriteria_RoundZero_UsesGroupStartScoreAndBounds(
+        Group group,
+        int startScore,
+        int topBar,
+        int bottomBar,
+        int superGroupGap,
+        int expectedScore)
+    {
+        var participant = new Player { Group = group, StartScore = startScore };
+        var instance = new Tournament(1)
+        {
+            AutomaticTopGroupBar = false,
+            TopGroupBar = topBar,
+            BottomGroupBar = bottomBar,
+            SuperGroupGap = superGroupGap,
+            Players = [participant]
+        };
+
+        instance.CalculateCriteria(0);
+
+        Assert.Equal(expectedScore, participant.Score);
+        Assert.Equal(expectedScore, participant.ScoreX);
+    }
+
+    [Fact]
+    public void CalculateCriteria_AutomaticTopBarUsesHighestDefaultGroupStartScore()
+    {
+        var first = new Player { Group = Group.Default, StartScore = 26 };
+        var second = new Player { Group = Group.Default, StartScore = 31 };
+        var topGroup = new Player { Group = Group.TopGroup, StartScore = 12 };
+        var instance = new Tournament(1) { Players = [first, second, topGroup] };
+
+        instance.CalculateCriteria(0);
+
+        Assert.Equal(31, instance.TopGroupBar);
+        Assert.Equal(32m, topGroup.Score);
+    }
+
+    [Fact]
+    public void CalculateCriteria_AutomaticTopBarWithoutDefaultPlayersUsesZero()
+    {
+        var participant = new Player { Group = Group.TopGroup, StartScore = 12 };
+        var instance = new Tournament(1) { Players = [participant] };
+
+        instance.CalculateCriteria(0);
+
+        Assert.Equal(0, instance.TopGroupBar);
+        Assert.Equal(1m, participant.Score);
+    }
+
+    [Theory]
+    [InlineData(Result.BLACK_WON, 1, 0)]
+    [InlineData(Result.WHITE_WON, 0, 1)]
+    [InlineData(Result.DRAW, 0.5, 0.5)]
+    [InlineData(Result.BOTH_WON, 1, 1)]
+    [InlineData(Result.BOTH_LOST, 0, 0)]
+    public void CalculateCriteria_PairingResultsUpdatePointsScoresAndTiebreakers(
+        Result result,
+        decimal expectedPlayerPoints,
+        decimal expectedOpponentPoints)
+    {
+        var opponent = new Player { Grade = "1d", StartScore = 30 };
+        tournament.Players.Add(opponent);
+        tournament.Rounds[0].AddPlayer(opponent);
+        tournament.AutomaticTopGroupBar = false;
+        tournament.TopGroupBar = 29;
+        tournament.CriteriaSettings = CreateMcMahonCriteria();
+        player.ColorBalancer[-1] = 1;
+        opponent.ColorBalancer[-1] = -1;
+
+        Pairing? pairing = tournament.Rounds[0].AddPairing(player, opponent, 0, false, false);
+        Assert.NotNull(pairing);
+        pairing.Result = result;
+
+        tournament.CalculateCriteria(1);
+
+        Assert.Equal(expectedPlayerPoints, player.Points);
+        Assert.Equal(expectedOpponentPoints, opponent.Points);
+        Assert.Equal(29m + expectedPlayerPoints, player.Score);
+        Assert.Equal(29m + expectedPlayerPoints, player.ScoreX);
+        Assert.Equal(29m + expectedOpponentPoints, opponent.Score);
+        Assert.Equal(29m + expectedOpponentPoints, opponent.ScoreX);
+        Assert.Equal(opponent.Score, player.SOS);
+        Assert.Equal(player.Score, opponent.SOS);
+        Assert.Equal(opponent.Score * expectedPlayerPoints, player.SODOS);
+        Assert.Equal(player.Score * expectedOpponentPoints, opponent.SODOS);
+        Assert.Equal(opponent.SOS, player.SOSOS);
+        Assert.Equal(player.SOS, opponent.SOSOS);
+    }
+
+    [Fact]
+    public void CalculateCriteria_MissingOpponentRoundUsesStartScoreAndOwnSosForTiebreaks()
+    {
+        tournament.AutomaticTopGroupBar = false;
+        tournament.TopGroupBar = 29;
+        tournament.CriteriaSettings = CreateMcMahonCriteria();
+        tournament.CalculateCriteria(2);
+
+        Assert.Equal(30m, player.Score);
+        Assert.Equal(29m, player.ScoreX);
+        Assert.Equal(58m, player.SOS);
+        Assert.Equal(116m, player.SOSOS);
+        Assert.Equal(0m, player.SODOS);
+    }
+
+    [Fact]
+    public void CalculateCriteria_AssignsPlacesAndSharedPlacesFromCriteria()
+    {
+        var first = new Player { Grade = "1d", StartScore = 20, Rating = 2000 };
+        var tied = new Player { Grade = "1d", StartScore = 20, Rating = 1900 };
+        var third = new Player { Grade = "1d", StartScore = 19, Rating = 2100 };
+        var instance = new Tournament(1)
+        {
+            AutomaticTopGroupBar = false,
+            CriteriaSettings = CreateMcMahonCriteria(),
+            Players = [third, tied, first]
+        };
+
+        instance.CalculateCriteria(0);
+
+        Assert.Equal(1, first.Place);
+        Assert.Equal(2, tied.Place);
+        Assert.Equal(3, third.Place);
+        Assert.False(first.SharedPlace);
+        Assert.True(tied.SharedPlace);
+        Assert.False(third.SharedPlace);
+    }
+
+    [Fact]
+    public void ResetBoardNumbers_ByePairingsAreLastAndExistingNumbersAreReplaced()
+    {
+        var regular = new Pairing(
+            new Player { Place = 1, Rating = 1800 },
+            new Player { Place = 2, Rating = 1700 }, 0, "", 0) { BoardNumber = 20 };
+        var bye = new Player { Group = Group.Bye, Place = 1 };
+        var byePairing = new Pairing(new Player { Place = 3 }, bye, 0, "BYE", 0) { BoardNumber = 1 };
+        tournament.Rounds[0].Pairings = [byePairing, regular];
+
+        tournament.ResetBoardNumbers();
+
+        Assert.Equal(1, regular.BoardNumber);
+        Assert.Equal(2, byePairing.BoardNumber);
+    }
+
+    [Fact]
+    public void ResetBoardNumbers_RatingBreaksTiesInPlaceOrder()
+    {
+        var higherRating = new Pairing(
+            new Player { Place = 1, Rating = 1900 },
+            new Player { Place = 2, Rating = 1600 }, 0, "", 0);
+        var lowerRating = new Pairing(
+            new Player { Place = 1, Rating = 1800 },
+            new Player { Place = 2, Rating = 1500 }, 0, "", 0);
+        tournament.Rounds[0].Pairings = [lowerRating, higherRating];
+
+        tournament.ResetBoardNumbers();
+
+        Assert.Equal(1, higherRating.BoardNumber);
+        Assert.Equal(2, lowerRating.BoardNumber);
+    }
+
+    [Fact]
+    public void ResetBoardNumbers_EmptyRoundDoesNotAssignAnyBoards()
+    {
+        tournament.Rounds[0].Pairings.Clear();
+
+        tournament.ResetBoardNumbers();
+
+        Assert.Empty(tournament.Rounds[0].Pairings);
+    }
+
+    private static CriteriaSettings CreateMcMahonCriteria()
+    {
+        return new CriteriaSettings(
+        [
+            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]
+        ]);
     }
 
     [Fact]
