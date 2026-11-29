@@ -18,7 +18,7 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 
-namespace GoCarlos.NET.Tests.Models;
+namespace GoCarlos.NET.Tests.Models.Records;
 
 public class PairParametersTests
 {

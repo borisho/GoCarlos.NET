@@ -18,7 +18,7 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Comparers;
 using GoCarlos.NET.Models.Enums;
 
-namespace GoCarlos.NET.Tests.Models;
+namespace GoCarlos.NET.Tests.Models.Comparer;
 
 public class MutualGameComparerTests
 {
