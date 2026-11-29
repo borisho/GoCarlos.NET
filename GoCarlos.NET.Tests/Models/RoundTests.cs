@@ -294,6 +294,26 @@ public class RoundTests
 
 
     [Fact]
+    public void AddPairing_SamePlayer_ReturnsNullWithoutChangingState()
+    {
+        Round round = new(1)
+        {
+            Players = [player],
+            UnpairedPlayers = [player]
+        };
+
+        Pairing? pairing = round.AddPairing(player, player, 9, true, false);
+
+        Assert.Null(pairing);
+        Assert.Empty(round.Pairings);
+        Assert.Contains(player, round.UnpairedPlayers);
+        Assert.Empty(player.Pairings);
+        Assert.Empty(player.Opponents);
+        Assert.Empty(player.ColorBalancer);
+        Assert.Empty(player.PairingBalancer);
+    }
+
+    [Fact]
     public void AddPairing_PlayerAlreadyPairedInRound_ReturnsNullAndDoesNotDuplicatePairing()
     {
         Round round = new(1)
