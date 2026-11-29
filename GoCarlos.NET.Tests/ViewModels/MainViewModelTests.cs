@@ -219,7 +219,7 @@ public class MainViewModelTests
         Assert.Empty(errors);
         Assert.Null(viewModel.SelectedPlayer);
         Assert.Null(viewModel.SelectedPairing);
-        Assert.False(viewModel.SelectedPairingIsNull);
+        Assert.False(viewModel.HasSelectedPairing);
         Assert.Equal("Cup", viewModel.Tournament.Name);
         Assert.Equal(1, viewModel.CurrentRoundNumber);
         Assert.Equal(2, viewModel.PlayerData.Cast<PlayerViewModel>().Count());
