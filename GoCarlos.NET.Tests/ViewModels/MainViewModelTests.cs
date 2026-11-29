@@ -159,6 +159,40 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void LoadTournament_InvalidPairing_ShowsErrorAndPreservesCurrentViewState()
+    {
+        string? error = null;
+        Tournament invalidTournament = new(2);
+        invalidTournament.Rounds[1].Pairings.Add(null!);
+        string json = JsonConvert.SerializeObject(invalidTournament, Utils.JsonSerializerSettings);
+        
+        MainViewModel viewModel = CreateViewModel(json, message => error = message);
+        Player black = CreatePlayer("Open", "Black");
+        Player white = CreatePlayer("Open", "White");
+        viewModel.Tournament.Players.Add(black);
+        viewModel.Tournament.Players.Add(white);
+        
+        Round activeRound = viewModel.Tournament.Rounds[0];
+        activeRound.AddPlayer(black);
+        activeRound.AddPlayer(white);
+        activeRound.AddPairing(black, white, 0, true, false);
+        
+        viewModel.GoToAndRefreshRound(0);
+        
+        PairingViewModel selectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        viewModel.SelectedPairing = selectedPairing;
+        Tournament originalTournament = viewModel.Tournament;
+
+        viewModel.LoadTournamentCommand.Execute(null);
+
+        Assert.Same(originalTournament, viewModel.Tournament);
+        Assert.Same(selectedPairing, viewModel.SelectedPairing);
+        Assert.Same(selectedPairing.Pairing, Assert.Single(viewModel.Tournament.Rounds[0].Pairings));
+        Assert.Same(selectedPairing, Assert.Single(viewModel.PairingData.Cast<PairingViewModel>()));
+        Assert.Contains("Nepodarilo sa načítať turnaj zo súboru!", error);
+    }
+
+    [Fact]
     public void LoadTournament_ValidFile_RestoresPlayersPairingAndSelectedRound()
     {
         List<string> errors = [];
