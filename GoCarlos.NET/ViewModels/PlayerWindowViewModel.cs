@@ -27,6 +27,7 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 
 namespace GoCarlos.NET.ViewModels;
@@ -239,11 +240,11 @@ public partial class PlayerWindowViewModel : ObservableRecipient, IRecipient<EGD
     #endregion
 
     [RelayCommand]
-    private void SearchByPin()
+    private async Task SearchByPinAsync()
     {
         try
         {
-            string json = EGDService.SearchByPin(Data.Pin_Player.Trim());
+            string json = await EGDService.SearchByPinAsync(Data.Pin_Player.Trim());
             EGD_Data? data = JsonConvert.DeserializeObject<EGD_Data>(json);
 
             if (data is not null && data.Retcode == "Ok")
@@ -263,11 +264,11 @@ public partial class PlayerWindowViewModel : ObservableRecipient, IRecipient<EGD
     }
 
     [RelayCommand]
-    private void SearchByData()
+    private async Task SearchByDataAsync()
     {
         try
         {
-            string json = EGDService.SearchByData(Data.Last_Name.Trim(), Data.Name.Trim());
+            string json = await EGDService.SearchByDataAsync(Data.Last_Name.Trim(), Data.Name.Trim());
             EGD_DataList? data_list = JsonConvert.DeserializeObject<EGD_DataList>(json);
 
             if (data_list is null)
