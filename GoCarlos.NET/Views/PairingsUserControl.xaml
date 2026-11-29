@@ -65,13 +65,13 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                     <Separator />
                     <MenuItem Header="Upraviť párovanie"
                             Command="{Binding EditSelectedPairingCommand}"
-                            IsEnabled="{Binding SelectedPairingIsNull, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            IsEnabled="{Binding HasSelectedPairing, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                     <MenuItem Header="Vymeniť farby"
                             Command="{Binding SwapColorsCommand}"
                             Visibility="{Binding SelectedPairingIsBye, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                     <MenuItem Header="Odstrániť párovanie"
                             Command="{Binding DeleteSelectedPairingCommand}"
-                            IsEnabled="{Binding SelectedPairingIsNull, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            IsEnabled="{Binding HasSelectedPairing, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 </ContextMenu>
             </DataGrid.ContextMenu>
             <DataGrid.Columns>

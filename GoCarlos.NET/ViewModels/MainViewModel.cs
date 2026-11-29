@@ -47,7 +47,7 @@ public partial class MainViewModel : ObservableObject
     private readonly Action<string> showLoadError;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedPairingIsNull), nameof(SelectedPairingIsBye))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedPairing), nameof(SelectedPairingIsBye))]
     public partial PairingViewModel? SelectedPairing { get; set; }
 
     [ObservableProperty]
@@ -85,7 +85,7 @@ public partial class MainViewModel : ObservableObject
     public ICollectionView PairingData { get; }
     public ICollectionView UnpairedPlayers { get; }
 
-    public bool SelectedPairingIsNull { get => SelectedPairing is not null; }
+    public bool HasSelectedPairing { get => SelectedPairing is not null; }
     public Visibility SelectedPairingIsBye
     {
         get
