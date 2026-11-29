@@ -14,6 +14,8 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
+using GoCarlos.NET.Interfaces;
+using GoCarlos.NET.Models;
 using GoCarlos.NET.ViewModels;
 
 namespace GoCarlos.NET.Tests.ViewModels;
@@ -30,5 +32,52 @@ public class MainViewModelTests
         viewModel.GoToAndRefreshRound(invalidRound);
 
         Assert.Equal(2, viewModel.CurrentRoundNumber);
+    }
+
+    [Fact]
+    public void DeletePairingCommand_DeletesEventSenderInsteadOfSelectedPairing()
+    {
+        MainViewModel viewModel = new();
+        Round round = viewModel.Tournament.Rounds[0];
+        Player[] players =
+        [
+            CreatePlayer("Alice", "Black"),
+            CreatePlayer("Bob", "White"),
+            CreatePlayer("Carol", "Green"),
+            CreatePlayer("Dave", "Brown"),
+        ];
+
+        foreach (Player player in players)
+        {
+            viewModel.Tournament.Players.Add(player);
+            round.AddPlayer(player);
+        }
+
+        Pairing senderPairing = Assert.IsType<Pairing>(round.AddPairing(players[0], players[1], 0, true, false));
+        Pairing selectedPairing = Assert.IsType<Pairing>(round.AddPairing(players[2], players[3], 0, true, false));
+        viewModel.GoToAndRefreshRound(0);
+
+        PairingViewModel senderViewModel = viewModel.PairingData.Cast<PairingViewModel>()
+            .Single(pairing => ReferenceEquals(pairing.Pairing, senderPairing));
+        viewModel.SelectedPairing = viewModel.PairingData.Cast<PairingViewModel>()
+            .Single(pairing => ReferenceEquals(pairing.Pairing, selectedPairing));
+
+        senderViewModel.DeletePairingCommand.Execute(new FakeCloseable());
+
+        Assert.DoesNotContain(senderPairing, round.Pairings);
+        Assert.Contains(selectedPairing, round.Pairings);
+    }
+
+    private static Player CreatePlayer(string name, string lastName) => new(new EGD_Data
+    {
+        Name = name,
+        Last_Name = lastName,
+        Grade = "1d",
+        Gor = "2100",
+    }, 5);
+
+    private sealed class FakeCloseable : ICloseable
+    {
+        public void Close() { }
     }
 }

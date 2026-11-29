@@ -46,7 +46,7 @@ public partial class PairingViewModel(Pairing pairing) : ObservableObject, IEqua
         _ => NONE,
     };
 
-    public event EventHandler? DeleteSelectedPlayerEvent;
+    public event EventHandler? DeletePairingRequested;
     public ObservableCollection<string> ResultList { get; private set; } =
         [
             BLACK_WON,
@@ -228,7 +228,7 @@ public partial class PairingViewModel(Pairing pairing) : ObservableObject, IEqua
     {
         if (window is not null)
         {
-            DeleteSelectedPlayerEvent?.Invoke(this, EventArgs.Empty);
+            DeletePairingRequested?.Invoke(this, EventArgs.Empty);
             window?.Close();
         }
     }
