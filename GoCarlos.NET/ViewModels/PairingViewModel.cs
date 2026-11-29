@@ -62,6 +62,7 @@ public partial class PairingViewModel(Pairing pairing) : ObservableObject, IEqua
         set
         {
             selectedResult = value;
+            RefereeDecision = false;
             switch (value)
             {
                 case BLACK_WON:

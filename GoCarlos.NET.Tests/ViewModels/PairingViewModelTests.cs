@@ -59,6 +59,32 @@ public class PairingViewModelTests
     }
 
     [Theory]
+    [InlineData("1-1", "1-0")]
+    [InlineData("1-1", "0-1")]
+    [InlineData("1-1", "½-½")]
+    [InlineData("1-1", "?-?")]
+    [InlineData("0-0", "1-0")]
+    [InlineData("0-0", "0-1")]
+    [InlineData("0-0", "½-½")]
+    [InlineData("0-0", "?-?")]
+    public void SelectedResult_SwitchingFromRefereeResultClearsRefereeDecision(
+        string refereeResult,
+        string ordinaryResult)
+    {
+        Pairing pairing = CreatePairing();
+        PairingViewModel viewModel = new(pairing)
+        {
+            SelectedResult = refereeResult
+        };
+
+        Assert.True(pairing.ResultByReferee);
+
+        viewModel.SelectedResult = ordinaryResult;
+
+        Assert.False(pairing.ResultByReferee);
+    }
+
+    [Theory]
     [InlineData(Result.BLACK_WON, "1-0", false)]
     [InlineData(Result.WHITE_WON, "0-1", false)]
     [InlineData(Result.BOTH_WON, "1-1", true)]
