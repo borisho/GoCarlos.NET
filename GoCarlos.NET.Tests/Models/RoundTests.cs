@@ -58,6 +58,55 @@ public class RoundTests
     }
 
     [Fact]
+    public void AddPlayer_PlayerAlreadyPairedInRound_DoesNotChangePairingState()
+    {
+        var round = new Round(1);
+        round.AddPlayer(player);
+        round.AddPlayer(opponent);
+        round.AddPairing(player, opponent, 9, true, false);
+        var originalPairing = player.Pairings[round.RoundNumber];
+        var originalPairingCount = round.Pairings.Count;
+        player.RoundsPlaying.Remove(round.RoundNumber);
+
+        round.AddPlayer(player);
+
+        Assert.Contains(round.RoundNumber, player.RoundsPlaying);
+        Assert.Contains(player, round.Players);
+        Assert.DoesNotContain(player, round.UnpairedPlayers);
+        Assert.Single(round.Pairings);
+        Assert.Same(originalPairing, player.Pairings[round.RoundNumber]);
+        Assert.Equal(originalPairingCount, round.Pairings.Count);
+    }
+
+    [Fact]
+    public void AddPlayer_PlayerAlreadyInRound_DoesNotChangeRoundMembership()
+    {
+        var round = new Round(1);
+        round.AddPlayer(player);
+        round.UnpairedPlayers.Remove(player);
+        var existingRounds = player.RoundsPlaying.ToHashSet();
+        var existingPlayers = round.Players.ToHashSet();
+
+        round.AddPlayer(player);
+
+        Assert.Equal(existingRounds, player.RoundsPlaying);
+        Assert.Equal(existingPlayers, round.Players);
+        Assert.DoesNotContain(player, round.UnpairedPlayers);
+    }
+
+    [Fact]
+    public void AddPlayer_PlayerNotPairedInRound_AddsToUnpairedPlayers()
+    {
+        var round = new Round(2);
+
+        round.AddPlayer(player);
+
+        Assert.Contains<sbyte>(2, player.RoundsPlaying);
+        Assert.Contains(player, round.Players);
+        Assert.Contains(player, round.UnpairedPlayers);
+    }
+
+    [Fact]
     public void RemovePlayer_PlayerNotPaired_RemovesPlayerFromPlayersAndUnpairedPlayers()
     {
         Round round = new(1)
@@ -93,6 +142,91 @@ public class RoundTests
         Assert.DoesNotContain(round.RoundNumber, player.RoundsPlaying);
         Assert.DoesNotContain(player, round.Players);
         Assert.DoesNotContain(player, round.UnpairedPlayers);
+        Assert.False(player.Opponents.ContainsKey(1));
+        Assert.False(opponent.Opponents.ContainsKey(1));
+
+    }
+
+    [Fact]
+    public void RemovePlayer_ByePairing_RefreshesBoardNumbers()
+    {
+        var bye = new Player { Group = Group.Bye };
+        var third = new Player();
+        var round = new Round(1)
+        {
+            Players = [player, opponent, third, bye],
+            UnpairedPlayers = [player, opponent, third, bye]
+        };
+
+        Pairing? byePairing = round.AddPairing(player, bye, 0, true, false);
+        Pairing? normalPairing = round.AddPairing(opponent, third, 9, true, false);
+        Assert.NotNull(byePairing);
+        Assert.NotNull(normalPairing);
+        normalPairing.BoardNumber = 2;
+        byePairing.BoardNumber = 1;
+
+        round.RemovePlayer(player);
+
+        Assert.DoesNotContain(byePairing, round.Pairings);
+        Assert.Contains(normalPairing, round.Pairings);
+        Assert.Equal(1, normalPairing.BoardNumber);
+        Assert.Empty(player.Pairings);
+        Assert.DoesNotContain(player, round.Players);
+        Assert.DoesNotContain(player, round.UnpairedPlayers);
+    }
+
+    [Fact]
+    public void RemovePlayer_NormalPairing_RemovesPairingAndRefreshesLaterBoards()
+    {
+        var third = new Player();
+        var fourth = new Player();
+        var round = new Round(1)
+        {
+            Players = [player, opponent, third, fourth],
+            UnpairedPlayers = [player, opponent, third, fourth]
+        };
+
+        Pairing? removedPairing = round.AddPairing(player, opponent, 9, true, false);
+        Pairing? laterPairing = round.AddPairing(third, fourth, 9, true, false);
+        Assert.NotNull(removedPairing);
+        Assert.NotNull(laterPairing);
+        removedPairing.BoardNumber = 1;
+        laterPairing.BoardNumber = 2;
+
+        round.RemovePlayer(player);
+
+        Assert.DoesNotContain(removedPairing, round.Pairings);
+        Assert.Contains(laterPairing, round.Pairings);
+        Assert.Equal(1, laterPairing.BoardNumber);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AddPairing_PlayerNotInRound_ReturnsNullWithoutChangingState(bool firstPlayerIsMissing)
+    {
+        var first = new Player();
+        var second = new Player();
+        var round = new Round(1)
+        {
+            Players = [firstPlayerIsMissing ? second : first],
+            UnpairedPlayers = [firstPlayerIsMissing ? second : first]
+        };
+
+        Pairing? pairing = round.AddPairing(first, second, 0, true, false);
+
+        Assert.Null(pairing);
+        Assert.Empty(round.Pairings);
+        Assert.Empty(first.Pairings);
+        Assert.Empty(second.Pairings);
+        Assert.Empty(first.Opponents);
+        Assert.Empty(second.Opponents);
+        Assert.Empty(first.ColorBalancer);
+        Assert.Empty(second.ColorBalancer);
+        Assert.Empty(first.PairingBalancer);
+        Assert.Empty(second.PairingBalancer);
+        Assert.Single(round.Players);
+        Assert.Single(round.UnpairedPlayers);
     }
 
     [Fact]
@@ -102,8 +236,8 @@ public class RoundTests
 
         Round round = new(1)
         {
-            Players = [player, bye],
-            UnpairedPlayers = [player, bye]
+            Players = [player],
+            UnpairedPlayers = [player]
         };
 
         Pairing? pairing = round.AddPairing(player, bye, 0, true, false);
@@ -114,12 +248,30 @@ public class RoundTests
 
         Assert.DoesNotContain(player, round.UnpairedPlayers);
         Assert.DoesNotContain(bye, round.UnpairedPlayers);
+        Assert.DoesNotContain(bye, round.Players);
 
         Assert.Equal(bye, player.Opponents[round.RoundNumber]);
         Assert.Equal(player, bye.Opponents[round.RoundNumber]);
 
         Assert.Equal(-1, player.ColorBalancer[1]);
         Assert.Equal(1, player.ByeBalancer);
+    }
+
+    [Fact]
+    public void AddPairing_ByeStillRequiresFirstPlayerInRound()
+    {
+        var absentPlayer = new Player();
+        var bye = new Player { Group = Group.Bye };
+        var round = new Round(1);
+
+        Pairing? pairing = round.AddPairing(absentPlayer, bye, 0, true, false);
+
+        Assert.Null(pairing);
+        Assert.Empty(round.Pairings);
+        Assert.Empty(absentPlayer.Pairings);
+        Assert.Empty(absentPlayer.Opponents);
+        Assert.Empty(bye.Pairings);
+        Assert.Empty(bye.Opponents);
     }
 
     [Fact]
@@ -180,6 +332,99 @@ public class RoundTests
         Assert.DoesNotContain(opponent, round.UnpairedPlayers);
         Assert.Same(opponent, player.Opponents[round.RoundNumber]);
         Assert.Same(player, opponent.Opponents[round.RoundNumber]);
+    }
+
+    [Fact]
+    public void AddPairing_HandicapZero_PairsHigherColorBalanceAsBlack()
+    {
+        player.ColorBalancer[0] = 2;
+        opponent.ColorBalancer[0] = -2;
+        player.Score = opponent.Score;
+
+        var round = new Round(1) { Players = [player, opponent], UnpairedPlayers = [player, opponent] };
+        Pairing? pairing = round.AddPairing(player, opponent, 9, true, false);
+
+        Assert.NotNull(pairing);
+        Assert.Equal(0, pairing.Handicap);
+        Assert.Same(player, pairing.Black);
+        Assert.Same(opponent, pairing.White);
+    }
+
+    [Theory]
+    [InlineData(30, 20, -1, 1)]
+    [InlineData(20, 30, 1, -1)]
+    [InlineData(20, 20, 0, 0)]
+    public void AddPairing_HandicapZero_UpdatesPairingBalancerByScore(
+        decimal playerScore,
+        decimal opponentScore,
+        int expectedPlayerBalancer,
+        int expectedOpponentBalancer)
+    {
+        player.Score = playerScore;
+        opponent.Score = opponentScore;
+
+        var round = new Round(1) { Players = [player, opponent], UnpairedPlayers = [player, opponent] };
+        Pairing? pairing = round.AddPairing(player, opponent, 9, true, false);
+
+        Assert.NotNull(pairing);
+        Assert.Equal(expectedPlayerBalancer, player.PairingBalancer.GetValueOrDefault(round.RoundNumber));
+        Assert.Equal(expectedOpponentBalancer, opponent.PairingBalancer.GetValueOrDefault(round.RoundNumber));
+    }
+
+    [Fact]
+    public void AddPairing_DifferentBalancerHistory_CanSwitchWhichPlayerIsBlack()
+    {
+        player.Score = opponent.Score;
+        player.ColorBalancer[0] = 1;
+        opponent.ColorBalancer[0] = -1;
+
+        var round = new Round(1) { Players = [player, opponent], UnpairedPlayers = [player, opponent] };
+        Pairing? pairing = round.AddPairing(player, opponent, 9, true, false);
+
+        Assert.NotNull(pairing);
+        Assert.Same(player, pairing.Black);
+        Assert.Same(opponent, pairing.White);
+    }
+
+    [Fact]
+    public void AddPairing_EqualColorBalances_UsesBothRandomColorBranches()
+    {
+        player.Score = opponent.Score;
+        bool playerWasBlack = false;
+        bool playerWasWhite = false;
+
+        for (sbyte roundNumber = 1; roundNumber <= 40; roundNumber++)
+        {
+            var first = new Player { Score = 20m, Grade = "1d" };
+            var second = new Player { Score = 20m, Grade = "1d" };
+            var round = new Round(roundNumber) { Players = [first, second], UnpairedPlayers = [first, second] };
+
+            Pairing? pairing = round.AddPairing(first, second, 9, true, false);
+
+            Assert.NotNull(pairing);
+            if (ReferenceEquals(pairing.Black, first)) playerWasBlack = true;
+            if (ReferenceEquals(pairing.White, first)) playerWasWhite = true;
+        }
+
+        Assert.True(playerWasBlack);
+        Assert.True(playerWasWhite);
+    }
+
+    [Fact]
+    public void AddPairing_OpponentPairedInPreviousRound_UsesNewRoundDictionaries()
+    {
+        var firstOpponent = new Player { Score = 20m, Grade = "1d" };
+        var roundOne = new Round(0) { Players = [player, firstOpponent], UnpairedPlayers = [player, firstOpponent] };
+        roundOne.AddPairing(player, firstOpponent, 9, true, false);
+
+        var roundTwo = new Round(1) { Players = [player, opponent], UnpairedPlayers = [player, opponent] };
+        Pairing? pairing = roundTwo.AddPairing(player, opponent, 9, true, false);
+
+        Assert.NotNull(pairing);
+        Assert.Contains<sbyte>(0, player.Pairings.Keys);
+        Assert.Contains<sbyte>(1, player.Pairings.Keys);
+        Assert.True(player.Opponents.ContainsKey(0));
+        Assert.True(player.Opponents.ContainsKey(1));
     }
 
     [Fact]
@@ -260,5 +505,68 @@ public class RoundTests
         Assert.Empty(round.Pairings);
         Assert.Contains(player, round.UnpairedPlayers);
         Assert.Contains(opponent, round.UnpairedPlayers);
+    }
+
+    [Fact]
+    public void RemovePairing_MultiplePairings_RemovesOnlySelectedPairing()
+    {
+        var third = new Player();
+        var fourth = new Player();
+        var round = new Round(1)
+        {
+            Players = [player, opponent, third, fourth],
+            UnpairedPlayers = [player, opponent, third, fourth]
+        };
+
+        Pairing? first = round.AddPairing(player, opponent, 9, true, false);
+        Pairing? second = round.AddPairing(third, fourth, 9, true, false);
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        first.BoardNumber = 1;
+        second.BoardNumber = 2;
+
+        var result = round.RemovePairing(first);
+
+        Assert.Equal((true, 1), result);
+        Assert.Single(round.Pairings);
+        Assert.Contains(second, round.Pairings);
+        Assert.Equal(2, second.BoardNumber);
+    }
+
+    [Fact]
+    public void RoundEquality_UsesRoundNumberAndSupportsNull()
+    {
+        var first = new Round(3);
+        var same = new Round(3);
+        var different = new Round(4);
+
+        Assert.True(first.Equals((object)same));
+        Assert.True(first.Equals(same));
+        Assert.False(first.Equals((object)different));
+        Assert.False(first.Equals((object?)null));
+        Assert.False(first.Equals((Round?)null));
+        Assert.Equal(first.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(first.GetHashCode(), different.GetHashCode());
+    }
+
+    [Fact]
+    public void RoundEqualityOperators_UseRoundNumber()
+    {
+        var first = new Round(3);
+        var same = new Round(3);
+        var different = new Round(4);
+
+        Assert.NotNull(first);
+        Assert.True(first == same);
+        Assert.False(first != same);
+        Assert.True(first != different);
+    }
+
+    [Fact]
+    public void RoundToString_IncludesRoundNumber()
+    {
+        var round = new Round(7);
+
+        Assert.Equal("Round 7", round.ToString());
     }
 }

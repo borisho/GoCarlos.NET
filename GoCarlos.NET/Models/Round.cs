@@ -35,11 +35,15 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
     public void AddPlayer(Player player)
     {
         player.RoundsPlaying.Add(roundNumber);
-        Players.Add(player);
-        if (!player.Pairings.ContainsKey(roundNumber))
+
+        if (!Players.Add(player))
         {
-            UnpairedPlayers.Add(player);
+            Debug.WriteLine($"INFO: Player {player.FullName} is already part of round {roundNumber}.");
+            return;
         }
+        
+        if (!player.Pairings.ContainsKey(roundNumber))
+            UnpairedPlayers.Add(player);
     }
 
     public void RemovePlayer(Player player)
@@ -106,6 +110,12 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
 
     public Pairing? AddPairing(Player p1, Player p2, int handicapReduction, bool handicapBasedMm, bool handicapMaxNine)
     {
+        if (!Players.Contains(p1) || (p2.Group != Group.Bye && !Players.Contains(p2)))
+        {
+            Debug.WriteLine($"The first player and any non-BYE opponent must be in round {roundNumber} before they can be paired.");
+            return null;
+        }
+
         if (p2.Group == Group.Bye)
         {
             if (p2.Opponents.ContainsKey(roundNumber))
