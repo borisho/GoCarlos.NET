@@ -38,6 +38,31 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void GoToAndRefreshRound_RoundBeyondConfiguredCount_IsRejectedEvenIfRoundExists()
+    {
+        MainViewModel viewModel = new();
+        viewModel.Tournament.Rounds.Add(new Round(5));
+        viewModel.GoToAndRefreshRound(2);
+
+        viewModel.GoToAndRefreshRound(5);
+
+        Assert.Equal(2, viewModel.CurrentRoundNumber);
+    }
+
+    [Fact]
+    public void CurrentRoundNumber_InvalidAssignment_UsesGuardedNavigation()
+    {
+        MainViewModel viewModel = new()
+        {
+            CurrentRoundNumber = 2
+        };
+
+        viewModel.CurrentRoundNumber = 5;
+
+        Assert.Equal(2, viewModel.CurrentRoundNumber);
+    }
+
+    [Fact]
     public void DeletePairingCommand_DeletesEventSenderInsteadOfSelectedPairing()
     {
         MainViewModel viewModel = new();

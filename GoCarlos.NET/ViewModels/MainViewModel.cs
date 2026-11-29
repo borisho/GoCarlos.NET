@@ -125,11 +125,7 @@ public partial class MainViewModel : ObservableObject
     public sbyte CurrentRoundNumber
     {
         get => tournament.CurrentRound;
-        set
-        {
-            tournament.CurrentRound = value;
-            CallPropertyChangedEvent();
-        }
+        set => GoToAndRefreshRound(value);
     }
     public string GetTitle { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (tournament.CurrentRound + 1).ToString(); }
 
@@ -1023,13 +1019,13 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void GoToAndRefreshRound(sbyte round)
     {
-        if (round < 0 || round >= tournament.Rounds.Count)
+        if (round < 0 || round >= tournament.NumberOfRounds || round >= tournament.Rounds.Count)
         {
             Debug.WriteLine($"Ignoring invalid round number {round}.");
             return;
         }
 
-        CurrentRoundNumber = round;
+        tournament.CurrentRound = round;
         CalculateCriteria();
 
         foreach (PlayerViewModel pvm in playerViewModel)
