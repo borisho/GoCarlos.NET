@@ -19,6 +19,8 @@ using CommunityToolkit.Mvvm.Input;
 using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Windows;
 
@@ -31,7 +33,19 @@ public partial class SettingsViewModel(MainViewModel mvm) : ObservableObject
     private const string Weakest = "Najslabší súper";
     private const string Random = "Náhodný súper";
 
+    private readonly Action<string> showValidationError = message => MessageBox.Show(
+        message,
+        "Chyba",
+        MessageBoxButton.OK,
+        MessageBoxImage.Error);
+
     public readonly MainViewModel mvm = mvm;
+
+    internal SettingsViewModel(MainViewModel mvm, Action<string> showValidationError)
+        : this(mvm)
+    {
+        this.showValidationError = showValidationError;
+    }
 
     [ObservableProperty]
     public partial Criteria[] AllCriteria { get; set; } = CriteriaSettings.AllCriteria;
@@ -128,105 +142,101 @@ public partial class SettingsViewModel(MainViewModel mvm) : ObservableObject
     [RelayCommand]
     private void SaveAndExit(ICloseable? window)
     {
-        if (window is not null)
+        if (window is null) return;
+
+        List<string> validationErrors = [];
+        bool roundsParsed = int.TryParse(NumberOfRounds, out int numberOfRounds);
+        if (!roundsParsed)
         {
-            mvm.Tournament.Name = Name;
-            mvm.Tournament.AvoidSameCityPairing = AvoidSameCityPairing;
-            mvm.Tournament.HandicapBasedMm = HandicapBasedMm;
-            mvm.Tournament.HandicapMaxNine = HandicapMaxNine;
-            mvm.Tournament.AutomaticTopGroupBar = AutomaticTopGroupBar;
-
-            mvm.Tournament.TopGroupPairingMethod = SelectedTopGroupPairingMethod switch
-            {
-                Cross => PairingMethod.Cross,
-                Adjacent => PairingMethod.Strongest,
-                Weakest => PairingMethod.Weakest,
-                _ => PairingMethod.Random,
-            };
-
-            mvm.Tournament.PairingMethod = SelectedPairingMethod switch
-            {
-                Adjacent => PairingMethod.Strongest,
-                Weakest => PairingMethod.Weakest,
-                _ => PairingMethod.Random,
-            };
-
-            mvm.Tournament.AdditionMethod = SelectedGroupAdditionMethod switch
-            {
-                Adjacent => PairingMethod.Strongest,
-                Random => PairingMethod.Random,
-                _ => PairingMethod.Weakest,
-            };
-
-            if (int.TryParse(NumberOfRounds, out int nr))
-            {
-                if (nr > 10)
-                {
-                    nr = 10;
-                    MessageBox.Show("Maximálny počet kôl je 10, nastavujem 10!", "Upozornenie", MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-
-                else if (nr < 1)
-                {
-                    nr = 1;
-                    MessageBox.Show("Minimálny počet kôl je 1, nastavujem 1!", "Upozornenie", MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-
-                if (mvm.Tournament.CurrentRound > nr - 1)
-                {
-                    mvm.GoToAndRefreshRound((sbyte)(nr - 1));
-                }
-
-                mvm.Tournament.NumberOfRounds = (sbyte)nr;
-            }
-            else
-            {
-                MessageBox.Show("Nepodarilo sa nastaviť počet kôl!", "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-
-            if (int.TryParse(HandicapReduction, out int hr))
-            {
-                mvm.Tournament.HandicapReduction = hr;
-            }
-            else
-            {
-                MessageBox.Show("Nepodarilo sa nastaviť redukciu hendikepu!", "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-
-            if (decimal.TryParse(SuperGroupGap, out decimal sgg))
-            {
-                mvm.Tournament.SuperGroupGap = sgg;
-            }
-            else
-            {
-                MessageBox.Show("Nepodarilo sa nastaviť odskok SuperGroup!", "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-
-            if (decimal.TryParse(TopGroupBar, out decimal tgb))
-            {
-                mvm.Tournament.TopGroupBar = tgb;
-            }
-            else
-            {
-                MessageBox.Show("Nepodarilo sa nastaviť hranicu TopGroup!", "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-
-            if (decimal.TryParse(BottomGroupBar, out decimal bgb))
-            {
-                mvm.Tournament.BottomGroupBar = bgb;
-            }
-            else
-            {
-                MessageBox.Show("Nepodarilo sa nastaviť hranicu BottomGroup!", "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-
-            mvm.Tournament.CriteriaSettings.Criterias[0] = C1;
-            mvm.Tournament.CriteriaSettings.Criterias[1] = C2;
-            mvm.Tournament.CriteriaSettings.Criterias[2] = C3;
-            mvm.Tournament.CriteriaSettings.Criterias[3] = C4;
-            mvm.Tournament.CriteriaSettings.Criterias[4] = C5;
-
-            window?.Close();
+            validationErrors.Add("Nepodarilo sa nastaviť počet kôl!");
         }
+
+        bool handicapReductionParsed = int.TryParse(HandicapReduction, out int handicapReduction)
+            && handicapReduction >= 0;
+        if (!handicapReductionParsed)
+        {
+            validationErrors.Add("Redukcia hendikepu musí byť nezáporné celé číslo.");
+        }
+
+        bool superGroupGapParsed = decimal.TryParse(SuperGroupGap, out decimal superGroupGap);
+        if (!superGroupGapParsed)
+        {
+            validationErrors.Add("Nepodarilo sa nastaviť odskok SuperGroup!");
+        }
+
+        bool topGroupBarParsed = decimal.TryParse(TopGroupBar, out decimal topGroupBar);
+        if (!topGroupBarParsed)
+        {
+            validationErrors.Add("Nepodarilo sa nastaviť hranicu TopGroup!");
+        }
+
+        bool bottomGroupBarParsed = decimal.TryParse(BottomGroupBar, out decimal bottomGroupBar);
+        if (!bottomGroupBarParsed)
+        {
+            validationErrors.Add("Nepodarilo sa nastaviť hranicu BottomGroup!");
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            showValidationError(string.Join(Environment.NewLine, validationErrors));
+            return;
+        }
+
+        if (numberOfRounds > 10)
+        {
+            numberOfRounds = 10;
+            MessageBox.Show("Maximálny počet kôl je 10, nastavujem 10!", "Upozornenie", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        else if (numberOfRounds < 1)
+        {
+            numberOfRounds = 1;
+            MessageBox.Show("Minimálny počet kôl je 1, nastavujem 1!", "Upozornenie", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        mvm.Tournament.Name = Name;
+        mvm.Tournament.AvoidSameCityPairing = AvoidSameCityPairing;
+        mvm.Tournament.HandicapBasedMm = HandicapBasedMm;
+        mvm.Tournament.HandicapMaxNine = HandicapMaxNine;
+        mvm.Tournament.AutomaticTopGroupBar = AutomaticTopGroupBar;
+        mvm.Tournament.HandicapReduction = handicapReduction;
+        mvm.Tournament.SuperGroupGap = superGroupGap;
+        mvm.Tournament.TopGroupBar = topGroupBar;
+        mvm.Tournament.BottomGroupBar = bottomGroupBar;
+
+        mvm.Tournament.TopGroupPairingMethod = SelectedTopGroupPairingMethod switch
+        {
+            Cross => PairingMethod.Cross,
+            Adjacent => PairingMethod.Strongest,
+            Weakest => PairingMethod.Weakest,
+            _ => PairingMethod.Random,
+        };
+
+        mvm.Tournament.PairingMethod = SelectedPairingMethod switch
+        {
+            Adjacent => PairingMethod.Strongest,
+            Weakest => PairingMethod.Weakest,
+            _ => PairingMethod.Random,
+        };
+
+        mvm.Tournament.AdditionMethod = SelectedGroupAdditionMethod switch
+        {
+            Adjacent => PairingMethod.Strongest,
+            Random => PairingMethod.Random,
+            _ => PairingMethod.Weakest,
+        };
+
+        mvm.Tournament.NumberOfRounds = (sbyte)numberOfRounds;
+        if (mvm.Tournament.CurrentRound > numberOfRounds - 1)
+        {
+            mvm.GoToAndRefreshRound((sbyte)(numberOfRounds - 1));
+        }
+
+        mvm.Tournament.CriteriaSettings.Criterias[0] = C1;
+        mvm.Tournament.CriteriaSettings.Criterias[1] = C2;
+        mvm.Tournament.CriteriaSettings.Criterias[2] = C3;
+        mvm.Tournament.CriteriaSettings.Criterias[3] = C4;
+        mvm.Tournament.CriteriaSettings.Criterias[4] = C5;
+
+        window.Close();
     }
 }
