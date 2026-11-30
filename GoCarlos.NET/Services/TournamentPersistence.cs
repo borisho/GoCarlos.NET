@@ -15,7 +15,9 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
 using Newtonsoft.Json;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace GoCarlos.NET.Services;
@@ -38,9 +40,11 @@ public static class TournamentPersistence
     {
         if (tournament.CurrentRound < 0
             || tournament.CurrentRound >= tournament.NumberOfRounds
+            || tournament.Rounds is null
             || tournament.Rounds.Count != tournament.NumberOfRounds
             || tournament.Players is null
             || tournament.Players.Any(player => player is null)
+            || tournament.ByePlayer is null
             || tournament.CriteriaSettings?.Criterias is null
             || tournament.Rounds.Any(round => round is null
                 || round.Players is null
@@ -52,5 +56,82 @@ public static class TournamentPersistence
         {
             throw new JsonSerializationException("The tournament file contains invalid tournament or round data.");
         }
+
+        HashSet<Player> knownPlayers = [.. tournament.Players, tournament.ByePlayer];
+        if (tournament.Players.Contains(tournament.ByePlayer)
+            || tournament.Players.Select(player => player.Guid).Distinct().Count() != tournament.Players.Count
+            || tournament.ByePlayer.Group != Group.Bye
+            || knownPlayers.Any(player => player.RoundsPlaying is null
+                || player.Pairings is null
+                || player.Opponents is null
+                || player.RoundsPlaying.Any(roundNumber =>
+                    roundNumber < 0 || roundNumber >= tournament.Rounds.Count)
+                || player.Pairings.Keys.Any(roundNumber => roundNumber < 0 || roundNumber >= tournament.Rounds.Count)
+                || player.Opponents.Keys.Any(roundNumber => roundNumber < 0 || roundNumber >= tournament.Rounds.Count)))
+        {
+            throw new JsonSerializationException("The tournament file contains invalid player or round references.");
+        }
+
+        for (int i = 0; i < tournament.Rounds.Count; i++)
+        {
+            Round round = tournament.Rounds[i];
+            if (round.RoundNumber != i
+                || round.Players.Any(player => !tournament.Players.Contains(player))
+                || round.UnpairedPlayers.Any(player => !round.Players.Contains(player))
+                || !round.Players.SetEquals(tournament.Players.Where(player => player.RoundsPlaying.Contains((sbyte)i))))
+            {
+                throw new JsonSerializationException("The tournament file contains invalid player or round references.");
+            }
+
+            HashSet<Player> pairedPlayers = [];
+            foreach (Pairing pairing in round.Pairings)
+            {
+                bool whiteIsBye = pairing.White.Equals(tournament.ByePlayer);
+                if (pairing.RoundNumber != i
+                    || !round.Players.Contains(pairing.Black)
+                    || (!whiteIsBye && !round.Players.Contains(pairing.White))
+                    || pairing.Black.Group == Group.Bye
+                    || (pairing.White.Group == Group.Bye && !whiteIsBye)
+                    || pairing.Black.Equals(pairing.White)
+                    || !pairedPlayers.Add(pairing.Black)
+                    || (!whiteIsBye && !pairedPlayers.Add(pairing.White))
+                    || !HasMatchingPlayerReferences(pairing.Black, pairing.White, pairing, i)
+                    || !HasMatchingPlayerReferences(pairing.White, pairing.Black, pairing, i))
+                {
+                    throw new JsonSerializationException("The tournament file contains invalid pairing references.");
+                }
+            }
+
+            if (pairedPlayers.Overlaps(round.UnpairedPlayers)
+                || !pairedPlayers.Concat(round.UnpairedPlayers).ToHashSet().SetEquals(round.Players))
+            {
+                throw new JsonSerializationException("The tournament file contains invalid player or round references.");
+            }
+
+            foreach (Player player in tournament.Players.Append(tournament.ByePlayer))
+            {
+                if (player.Pairings.TryGetValue((sbyte)i, out Pairing? pairing)
+                    && (pairing is null || !round.Pairings.Contains(pairing) || !pairing.IsPlayerPaired(player)))
+                {
+                    throw new JsonSerializationException("The tournament file contains invalid pairing references.");
+                }
+
+                if (player.Opponents.TryGetValue((sbyte)i, out Player? opponent)
+                    && (!knownPlayers.Contains(opponent)
+                        || !player.Pairings.TryGetValue((sbyte)i, out pairing)
+                        || !pairing.IsPlayerPaired(opponent)))
+                {
+                    throw new JsonSerializationException("The tournament file contains invalid opponent references.");
+                }
+            }
+        }
     }
+
+    private static bool HasMatchingPlayerReferences(Player player, Player opponent, Pairing pairing, int roundNumber) =>
+        player.Pairings.TryGetValue((sbyte)roundNumber, out Pairing? storedPairing)
+            && storedPairing is not null
+            && storedPairing.Equals(pairing)
+            && player.Opponents.TryGetValue((sbyte)roundNumber, out Player? storedOpponent)
+            && storedOpponent is not null
+            && storedOpponent.Equals(opponent);
 }
