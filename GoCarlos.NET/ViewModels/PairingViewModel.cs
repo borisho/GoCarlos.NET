@@ -25,7 +25,7 @@ using System.Collections.ObjectModel;
 
 namespace GoCarlos.NET.ViewModels;
 
-public partial class PairingViewModel(Pairing pairing) : ObservableObject, IEquatable<PairingViewModel?>
+public partial class PairingViewModel(Pairing pairing) : ObservableObject
 {
     private const string BLACK_WON = "1-0";
     private const string WHITE_WON = "0-1";
@@ -242,26 +242,8 @@ public partial class PairingViewModel(Pairing pairing) : ObservableObject, IEqua
         }
     }
 
-    public override bool Equals(object? obj)
-    {
-        return obj is PairingViewModel pvm &&
-            EqualityComparer<Pairing>.Default.Equals(pairing, pvm.pairing);
-    }
-    public bool Equals(PairingViewModel? other)
-    {
-        return other is not null &&
-            EqualityComparer<Pairing>.Default.Equals(pairing, other.pairing);
-    }
-    public override int GetHashCode()
-    {
-        return base.GetHashCode();
-    }
-    public static bool operator ==(PairingViewModel? left, PairingViewModel? right)
-    {
-        return EqualityComparer<PairingViewModel>.Default.Equals(left, right);
-    }
-    public static bool operator !=(PairingViewModel? left, PairingViewModel? right)
-    {
-        return !(left == right);
-    }
+    public override bool Equals(object? obj) => obj is PairingViewModel pvm && Equals(pairing, pvm.pairing);
+    public override int GetHashCode() => pairing.GetHashCode();
+    public static bool operator ==(PairingViewModel? left, PairingViewModel? right) => Equals(left, right);
+    public static bool operator !=(PairingViewModel? left, PairingViewModel? right) => !(left == right);
 }

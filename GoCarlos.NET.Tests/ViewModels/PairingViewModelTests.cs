@@ -218,6 +218,7 @@ public class PairingViewModelTests
         PairingViewModel anotherPairing = new(CreatePairing());
 
         Assert.Equal(first, samePairing);
+        Assert.Equal(first.GetHashCode(), samePairing.GetHashCode());
         Assert.True(first == samePairing);
         Assert.False(first != samePairing);
         Assert.NotEqual(first, anotherPairing);
