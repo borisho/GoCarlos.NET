@@ -323,8 +323,8 @@ public class MainViewModelTests
             CurrentRound = 1,
         };
 
-        Player black = CreatePlayer("Alice", "Black");
-        Player white = CreatePlayer("Bob", "White");
+        Player black = CreatePlayer("Alice", "Black", 3);
+        Player white = CreatePlayer("Bob", "White", 3);
         tournament.Players.Add(black);
         tournament.Players.Add(white);
 
@@ -339,13 +339,16 @@ public class MainViewModelTests
         return tournament;
     }
 
-    private static Player CreatePlayer(string name, string lastName) => new(new EGD_Data
+    private static Player CreatePlayer(
+        string name,
+        string lastName,
+        sbyte numberOfRounds = 5) => new(new EGD_Data
     {
         Name = name,
         Last_Name = lastName,
         Grade = "1d",
         Gor = "2100",
-    }, 5);
+    }, numberOfRounds);
 
     private sealed class FakeCloseable : ICloseable
     {

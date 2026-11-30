@@ -59,6 +59,36 @@ public class TournamentPersistenceTests
         Assert.Throws<JsonSerializationException>(() => TournamentPersistence.Deserialize(json));
     }
 
+    [Fact]
+    public void Deserialize_RoundNumberDoesNotMatchItsPosition_ThrowsJsonSerializationException()
+    {
+        JObject tournamentJson = JObject.Parse(TournamentPersistence.Serialize(CreateTournament()));
+        tournamentJson["Rounds"]![0]!["RoundNumber"] = 1;
+
+        Assert.Throws<JsonSerializationException>(() =>
+            TournamentPersistence.Deserialize(tournamentJson.ToString()));
+    }
+
+    [Fact]
+    public void Deserialize_RoundContainsPlayerOutsideTournament_ThrowsJsonSerializationException()
+    {
+        Tournament invalidTournament = CreateTournament();
+        invalidTournament.Rounds[0].Players.Add(CreatePlayer("Unknown"));
+
+        Assert.Throws<JsonSerializationException>(() =>
+            TournamentPersistence.Deserialize(TournamentPersistence.Serialize(invalidTournament)));
+    }
+
+    [Fact]
+    public void Deserialize_PlayerHasOutOfRangePlayingRound_ThrowsJsonSerializationException()
+    {
+        Tournament invalidTournament = CreateTournament();
+        invalidTournament.Players[0].RoundsPlaying.Add(2);
+
+        Assert.Throws<JsonSerializationException>(() =>
+            TournamentPersistence.Deserialize(TournamentPersistence.Serialize(invalidTournament)));
+    }
+
     [Theory]
     [InlineData(4)]
     [InlineData(6)]
