@@ -17,6 +17,7 @@
 using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Services;
 using GoCarlos.NET.ViewModels;
 using Xunit.Sdk;
 
@@ -28,7 +29,7 @@ public class SettingsViewModelTests
     public void SaveAndExit_InvalidNumericFields_LeavesTournamentUnchangedAndWindowOpen()
     {
         List<string> errors = [];
-        MainViewModel mainViewModel = new();
+        MainViewModel mainViewModel = new(new NoOpTournamentFileService());
         mainViewModel.GoToAndRefreshRound(3);
         Tournament tournament = mainViewModel.Tournament;
         decimal originalTopGroupBar = tournament.TopGroupBar;
@@ -69,7 +70,7 @@ public class SettingsViewModelTests
     [Fact]
     public void SaveAndExit_ValidValues_AppliesSettingsAndClosesWindow()
     {
-        MainViewModel mainViewModel = new();
+        MainViewModel mainViewModel = new(new NoOpTournamentFileService());
         mainViewModel.GoToAndRefreshRound(3);
         Tournament tournament = mainViewModel.Tournament;
         SettingsViewModel viewModel = new(mainViewModel, _ => throw new XunitException("Unexpected validation error."))
@@ -102,6 +103,13 @@ public class SettingsViewModelTests
         Assert.Equal(1, mainViewModel.CurrentRoundNumber);
         Assert.Equal(2, tournament.Rounds.Count);
         Assert.Equal(1, window.CloseCount);
+    }
+
+    private sealed class NoOpTournamentFileService : ITournamentFileService
+    {
+        public Tournament? LoadTournament() => null;
+
+        public Task SaveTournamentAsync(Tournament tournament) => Task.CompletedTask;
     }
 
     private sealed class FakeCloseable : ICloseable

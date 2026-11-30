@@ -20,7 +20,6 @@ using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
 namespace GoCarlos.NET.ViewModels;

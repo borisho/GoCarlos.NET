@@ -17,6 +17,7 @@
 using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Services;
 using GoCarlos.NET.ViewModels;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -30,7 +31,7 @@ public class MainViewModelTests
     [InlineData(5)]
     public void GoToAndRefreshRound_InvalidRound_DoesNotChangeCurrentRound(sbyte invalidRound)
     {
-        MainViewModel viewModel = new();
+        MainViewModel viewModel = CreateDefaultViewModel();
         viewModel.GoToAndRefreshRound(2);
         viewModel.GoToAndRefreshRound(invalidRound);
 
@@ -40,7 +41,7 @@ public class MainViewModelTests
     [Fact]
     public void GoToAndRefreshRound_RoundBeyondConfiguredCount_IsRejectedEvenIfRoundExists()
     {
-        MainViewModel viewModel = new();
+        MainViewModel viewModel = CreateDefaultViewModel();
         viewModel.Tournament.Rounds.Add(new Round(5));
         viewModel.GoToAndRefreshRound(2);
 
@@ -52,10 +53,8 @@ public class MainViewModelTests
     [Fact]
     public void CurrentRoundNumber_InvalidAssignment_UsesGuardedNavigation()
     {
-        MainViewModel viewModel = new()
-        {
-            CurrentRoundNumber = 2
-        };
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.CurrentRoundNumber = 2;
 
         viewModel.CurrentRoundNumber = 5;
 
@@ -65,7 +64,7 @@ public class MainViewModelTests
     [Fact]
     public void DeletePairingCommand_DeletesEventSenderInsteadOfSelectedPairing()
     {
-        MainViewModel viewModel = new();
+        MainViewModel viewModel = CreateDefaultViewModel();
         Round round = viewModel.Tournament.Rounds[0];
         Player[] players =
         [
@@ -94,6 +93,85 @@ public class MainViewModelTests
 
         Assert.DoesNotContain(senderPairing, round.Pairings);
         Assert.Contains(selectedPairing, round.Pairings);
+    }
+
+    [Fact]
+    public async Task SaveTournament_WriteFailure_ShowsError()
+    {
+        string? error = null;
+        MainViewModel viewModel = new(
+            new FakeTournamentFileService(save: (_) => throw new IOException("Disk is full.")),
+            message => error = message);
+
+        await viewModel.SaveTournamentCommand.ExecuteAsync(null);
+
+        Assert.Contains("Nepodarilo sa uložiť turnaj do súboru!", error);
+        Assert.Contains("Disk is full.", error);
+    }
+
+    [Fact]
+    public async Task SaveTournament_Cancellation_ShowsTimeoutError()
+    {
+        string? error = null;
+        MainViewModel viewModel = new(
+            new FakeTournamentFileService(save: (_) => Task.FromException(new OperationCanceledException())),
+            message => error = message);
+
+        await viewModel.SaveTournamentCommand.ExecuteAsync(null);
+
+        Assert.Contains("operácia trvala dlhšie ako 30 sekúnd", error);
+    }
+
+    [Fact]
+    public async Task SaveTournament_PassesTournamentToFileService()
+    {
+        Tournament? savedTournament = null;
+        string? error = null;
+        MainViewModel viewModel = new(
+            new FakeTournamentFileService(save: (saved) =>
+            {
+                savedTournament = saved;
+                return Task.CompletedTask;
+            }),
+            message => error = message);
+
+        await viewModel.SaveTournamentCommand.ExecuteAsync(null);
+
+        Assert.Same(viewModel.Tournament, savedTournament);
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task SaveTournament_IgnoresConcurrentSaveRequests()
+    {
+        int saveCount = 0;
+        TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        MainViewModel viewModel = new(new FakeTournamentFileService(save: (_) =>
+        {
+            saveCount++;
+            return saveCompletion.Task;
+        }));
+
+        Task firstSave = viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        Task secondSave = viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        saveCompletion.SetResult();
+        await Task.WhenAll(firstSave, secondSave);
+
+        Assert.Equal(1, saveCount);
+    }
+
+    [Fact]
+    public async Task WaitForActiveTournamentSaveAsync_WaitsUntilSaveCompletes()
+    {
+        TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        MainViewModel viewModel = new(new FakeTournamentFileService(save: (_) => saveCompletion.Task));
+
+        Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        Task waitForSave = viewModel.WaitForActiveTournamentSaveAsync();
+
+        Assert.False(waitForSave.IsCompleted);
+        saveCompletion.SetResult();
+        await Task.WhenAll(save, waitForSave);
     }
 
     [Fact]
@@ -231,8 +309,11 @@ public class MainViewModelTests
         Assert.Empty(viewModel.UnpairedPlayers.Cast<PlayerViewModel>());
     }
 
+    private static MainViewModel CreateDefaultViewModel() =>
+        new(new FakeTournamentFileService(), _ => { });
+
     private static MainViewModel CreateViewModel(string json, Action<string> showError) =>
-        new(() => json, showError);
+        new(new FakeTournamentFileService(() => TournamentPersistence.Deserialize(json)), showError);
 
     private static Tournament CreateTournamentWithPairing()
     {
@@ -269,5 +350,15 @@ public class MainViewModelTests
     private sealed class FakeCloseable : ICloseable
     {
         public void Close() { }
+    }
+
+    private sealed class FakeTournamentFileService(
+        Func<Tournament?>? load = null,
+        Func<Tournament, Task>? save = null) : ITournamentFileService
+    {
+        public Tournament? LoadTournament() => load?.Invoke();
+
+        public Task SaveTournamentAsync(Tournament tournament) =>
+            save?.Invoke(tournament) ?? Task.CompletedTask;
     }
 }
