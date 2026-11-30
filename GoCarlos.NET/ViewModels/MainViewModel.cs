@@ -47,6 +47,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ObservableCollection<PlayerViewModel> unpairedPlayers;
     private readonly ITournamentFileService tournamentFileService;
     private readonly Action<string> showPersistenceError;
+    private readonly Action<string> showPairingError;
     private readonly SemaphoreSlim tournamentSaveSemaphore = new(1, 1);
 
     [ObservableProperty]
@@ -60,14 +61,23 @@ public partial class MainViewModel : ObservableObject
     private Tournament tournament;
 
     public MainViewModel(ITournamentFileService tournamentFileService)
-        : this(tournamentFileService, ShowPersistenceError)
+        : this(tournamentFileService, ShowPersistenceError, ShowPairingError)
     {
     }
 
     internal MainViewModel(ITournamentFileService tournamentFileService, Action<string> showPersistenceError)
+        : this(tournamentFileService, showPersistenceError, ShowPairingError)
+    {
+    }
+
+    internal MainViewModel(
+        ITournamentFileService tournamentFileService,
+        Action<string> showPersistenceError,
+        Action<string> showPairingError)
     {
         this.tournamentFileService = tournamentFileService;
         this.showPersistenceError = showPersistenceError;
+        this.showPairingError = showPairingError;
 
         SetTournament(new(5));
 
@@ -277,6 +287,17 @@ public partial class MainViewModel : ObservableObject
         MessageBoxButton.OK,
         MessageBoxImage.Error);
 
+    private static void ShowPairingError(string message) => MessageBox.Show(message,
+        "Chyba párovania",
+        MessageBoxButton.OK,
+        MessageBoxImage.Error);
+
+    private void HandlePairingError(Exception exception)
+    {
+        Trace.TraceError("Pairing generation failed: {0}", exception);
+        showPairingError("Pri vytváraní párovania nastala neočakávaná chyba.\n\n" + exception.Message);
+    }
+
     public async Task WaitForActiveTournamentSaveAsync()
     {
         await tournamentSaveSemaphore.WaitAsync();
@@ -373,11 +394,20 @@ public partial class MainViewModel : ObservableObject
         // Add BYE player if ODD number of Players
         if (players.Count % 2 == 1) players.Add(tournament.ByePlayer);
 
-        List<(PlayerWrapper P1, PlayerWrapper P2)>? pairings = MsrGenerator.Pair(players);
+        List<(PlayerWrapper P1, PlayerWrapper P2)>? pairings;
+        try
+        {
+            pairings = MsrGenerator.Pair(players);
+        }
+        catch (Exception ex)
+        {
+            HandlePairingError(ex);
+            return;
+        }
 
         if (pairings is null)
         {
-            MessageBox.Show("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!", "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
+            showPairingError("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!");
             return;
         }
 
@@ -441,14 +471,26 @@ public partial class MainViewModel : ObservableObject
         // Add BYE player if ODD number of Players
         if (players.Count % 2 == 1) players.Add(tournament.ByePlayer);
 
-        List<(PlayerWrapper P1, PlayerWrapper P2)>? pairings = Generator.Pair(parameters, players);
-
-        if (pairings is null)
+        PairingGenerationResult result;
+        try
         {
-            MessageBox.Show("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!", "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
+            result = Generator.Pair(parameters, players);
+        }
+        catch (Exception ex)
+        {
+            HandlePairingError(ex);
             return;
         }
 
+        if (result.Status == PairingGenerationStatus.NoValidPairing)
+        {
+            showPairingError("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!");
+            return;
+        }
+
+        if (result.Status == PairingGenerationStatus.Cancelled) return;
+
+        IReadOnlyList<(PlayerWrapper P1, PlayerWrapper P2)> pairings = result.Pairings;
         if (pairings.Count == 0) return;
 
         foreach ((PlayerWrapper P1, PlayerWrapper P2) in pairings)

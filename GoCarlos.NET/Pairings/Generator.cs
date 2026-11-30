@@ -41,12 +41,12 @@ public static class Generator
     private static PairingMethod _pairingMethod;
     private static PairingMethod _additionMethod;
 
-    public static List<(PlayerWrapper P1, PlayerWrapper P2)>? Pair(PairParameters pp, List<Player> orderedPlayers)
+    public static PairingGenerationResult Pair(PairParameters pp, List<Player> orderedPlayers)
     {
         if (orderedPlayers.Count == 0)
         {
             Debug.WriteLine("\nEmpty list no pairing is made");
-            return null;
+            return PairingGenerationResult.NoValidPairing();
         }
 
         // Set PairParameters to static fields
@@ -70,22 +70,11 @@ public static class Generator
         Debug.WriteLine("\nOrdered players: ");
         PrintPlayers(players);
 
-        try
-        {
-            _failedOddGroups.Clear();
-            return MakePairing(players);
-        }
-        catch (Exception ex)
-        {
-            Debug.Print(ex.Message);
-            Debug.Print(ex.StackTrace);
-            MessageBox.Show("Error in pairing: " + ex.Message, "Pairing Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-
-        return null;
+        _failedOddGroups.Clear();
+        return MakePairing(players);
     }
 
-    private static List<(PlayerWrapper P1, PlayerWrapper P2)> MakePairing(List<PlayerWrapper> players)
+    private static PairingGenerationResult MakePairing(List<PlayerWrapper> players)
     {
         List<(PlayerWrapper P1, PlayerWrapper P2)> pairings = [];
 
@@ -98,8 +87,8 @@ public static class Generator
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question) == MessageBoxResult.Yes
                 && PairPlayers(pairings, players[0], players[1]))
-                return pairings;
-            return []; // Return empty collection to avoid error message
+                return PairingGenerationResult.Succeeded(pairings);
+            return PairingGenerationResult.Cancelled();
         }
 
         // Pairing algorithm
@@ -128,10 +117,12 @@ public static class Generator
             if (TryPairNextAvailable(pairings, wrapper, opponents)) continue;
             if (TryRemoveLastPairing(pairings, wrapper)) continue;
 
-            return [];
+            return PairingGenerationResult.NoValidPairing();
         }
 
-        return pairings.Count == 0 ? [] : pairings;
+        return pairings.Count == 0
+            ? PairingGenerationResult.NoValidPairing()
+            : PairingGenerationResult.Succeeded(pairings);
     }
 
     private static bool TryOptimizeOddGroup(
@@ -181,7 +172,7 @@ public static class Generator
                         TemporaryForbiddenPairing = [.. w.TemporaryForbiddenPairing]
                     })];
 
-                if (MakePairing(tmp).Count == 0) continue;
+                if (MakePairing(tmp).Status != PairingGenerationStatus.Success) continue;
 
                 List<PlayerWrapper> opponents = [.. pool
                     .Where(w => !w.Equals(wrapper))
@@ -265,21 +256,16 @@ public static class Generator
         List<(PlayerWrapper P1, PlayerWrapper P2)> pairings,
         PlayerWrapper wrapper)
     {
-        try
-        {
-            // Not possible to make pairing, remove last made
-            (PlayerWrapper P1, PlayerWrapper P2) = pairings[^1];
-            UnpairPlayers(pairings, P1, P2);
-            wrapper.TemporaryForbiddenPairing.Clear();
-            P1.TemporaryForbiddenPairing.Add(P2.Player);
-            P2.TemporaryForbiddenPairing.Add(P1.Player);
+        if (pairings.Count == 0) return false;
 
-            return true;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
+        // Not possible to make pairing, remove last made
+        (PlayerWrapper P1, PlayerWrapper P2) = pairings[^1];
+        UnpairPlayers(pairings, P1, P2);
+        wrapper.TemporaryForbiddenPairing.Clear();
+        P1.TemporaryForbiddenPairing.Add(P2.Player);
+        P2.TemporaryForbiddenPairing.Add(P1.Player);
+
+        return true;
     }
 
     private static List<PlayerWrapper> TryAvoidSameClub(PlayerWrapper wrapper, List<PlayerWrapper> pool)
