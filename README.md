@@ -2,7 +2,7 @@
 
 Pairing program for Go tournaments. Created for the needs of the Slovak Championship and to learn something new.
 
-Current version: 0.2.0
+Releases: <https://github.com/borisho/GoCarlos.NET/releases>
 
 ## Support
 

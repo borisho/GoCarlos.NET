@@ -26,7 +26,8 @@ namespace GoCarlos.NET.Models;
 
 internal static class Utils
 {
-    public const string VERSION = "0.2.0";
+    public static string VERSION => typeof(Utils).Assembly.GetName().Version?.ToString()
+        ?? throw new InvalidOperationException("Application version is not set.");
     public const string BYE = "0+";
     public const string QUESTION_MARK = "?";
     public const string EQUALS = "=";
