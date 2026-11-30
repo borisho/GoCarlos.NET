@@ -62,6 +62,28 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void MakePairings_UnexpectedGeneratorFailure_ShowsErrorAndKeepsViewModelUsable()
+    {
+        List<string> errors = [];
+        MainViewModel viewModel = new(new FakeTournamentFileService(), _ => { }, errors.Add);
+        Player player = CreatePlayer("Test", "Player");
+        viewModel.Tournament.Players.Add(player);
+        
+        Round round = viewModel.Tournament.Rounds[0];
+        round.AddPlayer(player);
+        viewModel.GoToAndRefreshRound(0);
+
+        viewModel.Tournament.Rounds[0] = null!;
+        viewModel.MakePairingsCommand.Execute(null);
+        viewModel.Tournament.Rounds[0] = round;
+
+        Assert.Single(errors);
+        Assert.Contains("neočakávaná chyba", errors[0]);
+        Assert.Empty(round.Pairings);
+        Assert.Single(viewModel.UnpairedPlayers.Cast<PlayerViewModel>());
+    }
+
+    [Fact]
     public void DeletePairingCommand_DeletesEventSenderInsteadOfSelectedPairing()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
