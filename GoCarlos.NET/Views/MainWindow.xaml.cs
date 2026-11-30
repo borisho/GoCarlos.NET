@@ -15,15 +15,31 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Interfaces;
+using GoCarlos.NET.ViewModels;
+using System.ComponentModel;
 using System.Windows;
 
 namespace GoCarlos.NET;
 
 public partial class MainWindow : Window, ICloseable
 {
+    private bool closeAfterSave;
+
     public MainWindow()
     {
         InitializeComponent();
+        Closing += OnClosing;
+    }
+
+    private async void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (closeAfterSave || DataContext is not MainViewModel viewModel) return;
+
+        e.Cancel = true;
+        IsEnabled = false;
+        await viewModel.WaitForActiveTournamentSaveAsync();
+        closeAfterSave = true;
+        _ = Dispatcher.BeginInvoke(new System.Action(Close));
     }
 
     private void LicenseMenuItem_Click(object sender, RoutedEventArgs e)

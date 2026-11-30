@@ -22,7 +22,7 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
-using GoCarlos.NET.Persistence;
+using GoCarlos.NET.Services;
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
@@ -33,6 +33,8 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Data;
 
@@ -43,8 +45,9 @@ public partial class MainViewModel : ObservableObject
     private readonly ObservableCollection<PlayerViewModel> playerViewModel;
     private readonly ObservableCollection<PairingViewModel> pairingViewModel;
     private readonly ObservableCollection<PlayerViewModel> unpairedPlayers;
-    private readonly Func<string?> readTournamentJson;
-    private readonly Action<string> showLoadError;
+    private readonly ITournamentFileService tournamentFileService;
+    private readonly Action<string> showPersistenceError;
+    private readonly SemaphoreSlim tournamentSaveSemaphore = new(1, 1);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedPairing), nameof(SelectedPairingIsBye))]
@@ -56,14 +59,15 @@ public partial class MainViewModel : ObservableObject
 
     private Tournament tournament;
 
-    public MainViewModel() : this(ReadTournamentJson, ShowLoadError)
+    public MainViewModel(ITournamentFileService tournamentFileService)
+        : this(tournamentFileService, ShowPersistenceError)
     {
     }
 
-    internal MainViewModel(Func<string?> readTournamentJson, Action<string> showLoadError)
+    internal MainViewModel(ITournamentFileService tournamentFileService, Action<string> showPersistenceError)
     {
-        this.readTournamentJson = readTournamentJson;
-        this.showLoadError = showLoadError;
+        this.tournamentFileService = tournamentFileService;
+        this.showPersistenceError = showPersistenceError;
 
         SetTournament(new(5));
 
@@ -199,23 +203,22 @@ public partial class MainViewModel : ObservableObject
         LoadedTournamentState loadedState;
         try
         {
-            string? json = readTournamentJson();
-            if (json is null) return;
+            Tournament? loadedTournament = tournamentFileService.LoadTournament();
+            if (loadedTournament is null) return;
 
-            loadedState = PrepareLoadedTournament(json);
+            loadedState = PrepareLoadedTournament(loadedTournament);
         }
         catch (Exception ex)
         {
-            showLoadError("Nepodarilo sa načítať turnaj zo súboru!\n\n" + ex.Message);
+            showPersistenceError("Nepodarilo sa načítať turnaj zo súboru!\n\n" + ex.Message);
             return;
         }
 
         CommitLoadedTournament(loadedState);
     }
 
-    private LoadedTournamentState PrepareLoadedTournament(string json)
+    private LoadedTournamentState PrepareLoadedTournament(Tournament loadedTournament)
     {
-        Tournament loadedTournament = TournamentPersistence.Deserialize(json);
 
         sbyte criteriaRound = loadedTournament.CountCurrentRound
             ? (sbyte)(loadedTournament.CurrentRound + 1)
@@ -269,43 +272,37 @@ public partial class MainViewModel : ObservableObject
         List<PairingViewModel> Pairings,
         List<PlayerViewModel> UnpairedPlayers);
 
-    private static string? ReadTournamentJson()
-    {
-        OpenFileDialog ofd = new()
-        {
-            Title = "Načítať turnaj z",
-            DefaultExt = ".json",
-            Filter = "JsonFiles (*.json)|*.json"
-        };
-
-        if (ofd.ShowDialog() != true) return null;
-
-        using Stream fileStream = ofd.OpenFile();
-        using StreamReader reader = new(fileStream);
-        return reader.ReadToEnd();
-    }
-
-    private static void ShowLoadError(string message) => MessageBox.Show(message,
+    private static void ShowPersistenceError(string message) => MessageBox.Show(message,
         "Chyba!",
         MessageBoxButton.OK,
         MessageBoxImage.Error);
 
-    [RelayCommand]
-    private void SaveTournament()
+    public async Task WaitForActiveTournamentSaveAsync()
     {
-        SaveFileDialog sfd = new()
-        {
-            Title = "Uložiť turnaj do",
-            DefaultExt = ".json",
-            Filter = "JsonFiles (*.json)|*.json"
-        };
+        await tournamentSaveSemaphore.WaitAsync();
+        tournamentSaveSemaphore.Release();
+    }
 
-        if (sfd.ShowDialog() == true)
-        {
-            using Stream myStream = sfd.OpenFile();
-            using StreamWriter wText = new(myStream);
+    [RelayCommand]
+    private async Task SaveTournamentAsync()
+    {
+        if (!await tournamentSaveSemaphore.WaitAsync(0)) return;
 
-            wText.Write(TournamentPersistence.Serialize(tournament));
+        try
+        {
+            await tournamentFileService.SaveTournamentAsync(tournament);
+        }
+        catch (OperationCanceledException)
+        {
+            showPersistenceError("Nepodarilo sa uložiť turnaj do súboru: operácia trvala dlhšie ako 30 sekúnd.");
+        }
+        catch (Exception ex)
+        {
+            showPersistenceError("Nepodarilo sa uložiť turnaj do súboru!\n\n" + ex.Message);
+        }
+        finally
+        {
+            tournamentSaveSemaphore.Release();
         }
     }
 
@@ -788,7 +785,7 @@ public partial class MainViewModel : ObservableObject
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning) == MessageBoxResult.Yes)
         {
-            Application.Current.Shutdown();
+            Application.Current.MainWindow?.Close();
         }
     }
 

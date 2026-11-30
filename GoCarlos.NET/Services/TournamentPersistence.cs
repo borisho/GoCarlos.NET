@@ -18,7 +18,7 @@ using GoCarlos.NET.Models;
 using Newtonsoft.Json;
 using System.Linq;
 
-namespace GoCarlos.NET.Persistence;
+namespace GoCarlos.NET.Services;
 
 public static class TournamentPersistence
 {
