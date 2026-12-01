@@ -100,6 +100,56 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void DeleteSelectedPlayer_UnpairedPlayer_RemovesPlayerAndClearsSelection()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GeneratePlayersCommand.Execute(2);
+        PlayerViewModel selected = viewModel.PlayerData.Cast<PlayerViewModel>().First();
+        viewModel.SelectedPlayer = selected;
+
+        Assert.True(viewModel.DeleteSelectedPlayerCommand.CanExecute(null));
+        viewModel.DeleteSelectedPlayerCommand.Execute(null);
+
+        Assert.Null(viewModel.SelectedPlayer);
+        Assert.DoesNotContain(selected.Player, viewModel.Tournament.Players);
+        Assert.DoesNotContain(selected, viewModel.PlayerData.Cast<PlayerViewModel>());
+        Assert.All(viewModel.Tournament.Rounds, r => Assert.DoesNotContain(selected.Player, r.UnpairedPlayers));
+    }
+
+    [Fact]
+    public void DeleteSelectedPlayer_PairedPlayer_CannotExecute()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GeneratePlayersCommand.Execute(2);
+        viewModel.MakePairingsCommand.Execute(null);
+        Pairing pairing = Assert.Single(viewModel.Tournament.Rounds[0].Pairings);
+        PlayerViewModel selected = viewModel.PlayerData.Cast<PlayerViewModel>().First();
+        viewModel.SelectedPlayer = selected;
+
+        Assert.False(viewModel.DeleteSelectedPlayerCommand.CanExecute(null));
+        viewModel.DeleteSelectedPlayerCommand.Execute(null);
+
+        Assert.Same(selected, viewModel.SelectedPlayer);
+        Assert.Contains(selected.Player, viewModel.Tournament.Players);
+        Assert.Contains(pairing, viewModel.Tournament.Rounds[0].Pairings);
+    }
+
+    [Fact]
+    public void DeleteSelectedPlayer_PairingUpdatesSubscriber()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GeneratePlayersCommand.Execute(2);
+        viewModel.SelectedPlayer = viewModel.PlayerData.Cast<PlayerViewModel>().First();
+        int canExecuteChanged = 0;
+        viewModel.DeleteSelectedPlayerCommand.CanExecuteChanged += (_, _) => canExecuteChanged++;
+
+        viewModel.MakePairingsCommand.Execute(null);
+
+        Assert.True(canExecuteChanged > 0);
+        Assert.False(viewModel.DeleteSelectedPlayerCommand.CanExecute(null));
+    }
+
+    [Fact]
     public void EditPairingResult_KeepsSelection()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
@@ -129,6 +179,8 @@ public class MainViewModelTests
         Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
         Assert.Null(viewModel.SelectedPairing);
     }
+
+
 
     [Fact]
     public void CurrentRoundNumber_InvalidAssignment_UsesGuardedNavigation()
