@@ -18,19 +18,42 @@ using GoCarlos.NET.Services;
 using GoCarlos.NET.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using System;
+using System.Diagnostics;
+using System.Threading.Tasks;
 using System.Windows;
 
 namespace GoCarlos.NET;
 
 public partial class App : Application
 {
-    private IHost? host;
+    private IHost? _host;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        host = Host.CreateDefaultBuilder()
+        try
+        {
+            await StartHostAsync();
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("Application host startup failed: {0}", ex);
+            _host?.Dispose();
+            _host = null;
+            MessageBox.Show(
+                "Chyba pri spúšťaní aplikácie:\n\n" + ex.Message,
+                "Chyba",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(-1);
+        }
+    }
+
+    private async Task StartHostAsync()
+    {
+        _host = Host.CreateDefaultBuilder()
             .ConfigureServices(services =>
             {
                 services.AddSingleton<ITournamentFileService, TournamentFileService>();
@@ -38,11 +61,11 @@ public partial class App : Application
             })
             .Build();
 
-        await host.StartAsync();
+        await _host.StartAsync();
 
         MainWindow = new MainWindow
         {
-            DataContext = host.Services.GetRequiredService<MainViewModel>()
+            DataContext = _host.Services.GetRequiredService<MainViewModel>()
         };
 
         MainWindow.Show();
@@ -50,12 +73,23 @@ public partial class App : Application
 
     protected override async void OnExit(ExitEventArgs e)
     {
-        if (host is not null)
+        try
         {
-            await host.StopAsync();
-            host.Dispose();
-        }
+            if (_host is not null)
+            {
+                await _host.StopAsync();
+            }
 
-        base.OnExit(e);
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("Application host shutdown failed: {0}", ex);
+        }
+        finally
+        {
+            _host?.Dispose();
+            _host = null;
+            base.OnExit(e);
+        }
     }
 }
