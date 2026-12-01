@@ -49,8 +49,7 @@ public partial class SettingsWindow : Window, ICloseable
     {
         if (DataContext is SettingsViewModel svm)
         {
-            MainViewModel mvm = svm.mvm;
-            mvm.GoToAndRefreshRound(mvm.CurrentRoundNumber);
+            svm.mvm.RefreshCurrentRound();
         }
 
         base.OnClosing(e);
