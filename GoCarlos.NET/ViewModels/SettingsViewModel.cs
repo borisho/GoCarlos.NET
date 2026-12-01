@@ -226,10 +226,7 @@ public partial class SettingsViewModel(MainViewModel mvm) : ObservableObject
         };
 
         mvm.Tournament.NumberOfRounds = (sbyte)numberOfRounds;
-        if (mvm.Tournament.CurrentRound > numberOfRounds - 1)
-        {
-            mvm.GoToAndRefreshRound((sbyte)(numberOfRounds - 1));
-        }
+        mvm.RefreshCurrentRound();
 
         mvm.Tournament.CriteriaSettings.Criterias[0] = C1;
         mvm.Tournament.CriteriaSettings.Criterias[1] = C2;

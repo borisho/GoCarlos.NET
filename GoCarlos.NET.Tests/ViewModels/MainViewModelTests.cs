@@ -100,6 +100,21 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void RefreshCurrentRound_Higher_ClampsToLastRound()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GoToAndRefreshRound(4);
+
+        viewModel.Tournament.NumberOfRounds = 2;
+        viewModel.RefreshCurrentRound();
+
+        Assert.Equal(1, viewModel.CurrentRoundNumber);
+        Assert.True(viewModel.CanGoPreviousRound);
+        Assert.False(viewModel.CanGoNextRound);
+        Assert.Equal(2, viewModel.RoundMenuItems.Count);
+    }
+
+    [Fact]
     public void DeleteSelectedPlayer_UnpairedPlayer_RemovesPlayerAndClearsSelection()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
@@ -228,6 +243,36 @@ public class MainViewModelTests
         Assert.Contains("neočakávaná chyba", errors[0]);
         Assert.Empty(round.Pairings);
         Assert.Single(viewModel.UnpairedPlayers.Cast<PlayerViewModel>());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("abc")]
+    [InlineData(42)]
+    public void MakePairingSelection_NonListParam(object? parameter)
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GeneratePlayersCommand.Execute(2);
+
+        viewModel.MakePairingSelectionCommand.Execute(parameter);
+
+        Assert.Empty(viewModel.Tournament.Rounds[0].Pairings);
+    }
+
+    [Fact]
+    public void MakePairingSelection_List_Pairs()
+    {
+        List<string> errors = [];
+        MainViewModel viewModel = new(new FakeTournamentFileService(), errors.Add, errors.Add);
+        viewModel.GeneratePlayersCommand.Execute(4);
+        List<PlayerViewModel> selection = [.. viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Take(2)];
+
+        viewModel.MakePairingSelectionCommand.Execute(selection);
+
+        Assert.Empty(errors);
+        Pairing pairing = Assert.Single(viewModel.Tournament.Rounds[0].Pairings);
+        Assert.Contains(pairing.Black, selection.Select(p => p.Player));
+        Assert.Contains(pairing.White, selection.Select(p => p.Player));
     }
 
     [Fact]

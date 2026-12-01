@@ -25,6 +25,7 @@ using GoCarlos.NET.Pairings;
 using GoCarlos.NET.Services;
 using Microsoft.Win32;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -432,15 +433,16 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void MakePairingSelection(object? obj)
     {
-        if (obj is not null)
+        if (obj is IList list)
         {
-            System.Collections.IList list = (System.Collections.IList)obj;
-            MakePairings([.. list.Cast<PlayerViewModel>().Select(pvm => pvm.Player)]);
+            MakePairings([.. list.OfType<PlayerViewModel>().Select(pvm => pvm.Player)]);
         }
     }
 
     private void MakePairings(List<Player> playersToPair)
     {
+        if (playersToPair.Count == 0) return;
+
         Round currentRound = tournament.Rounds[tournament.CurrentRound];
 
         PairParameters parameters = new(currentRound,
@@ -828,7 +830,11 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private void RefreshCurrentRound() => GoToAndRefreshRound(CurrentRoundNumber);
+    internal void RefreshCurrentRound()
+    {
+        sbyte lastRound = (sbyte)(Math.Min(tournament.NumberOfRounds, tournament.Rounds.Count) - 1);
+        GoToAndRefreshRound(Math.Clamp(CurrentRoundNumber, (sbyte)0, lastRound));
+    }
 
     [RelayCommand]
     private void CountCurrentRound()
