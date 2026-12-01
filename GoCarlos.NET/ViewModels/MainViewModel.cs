@@ -573,15 +573,10 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void EditPairingResult()
     {
-        if (SelectedPairing is not null && SelectedPairing.Pairing.White.Group != Group.Bye)
-        {
-            Group whitePlayerGroup = SelectedPairing.Pairing.White.Group;
-            if (whitePlayerGroup != Group.Bye)
-            {
-                SelectedPairing.SetResult(Utils.Next(SelectedPairing.Pairing.Result));
-                RefreshCurrentRound();
-            }
-        }
+        if (SelectedPairing is null || SelectedPairing.Pairing.White.Group != Group.Bye) return;
+
+        SelectedPairing.SetResult(Utils.Next(SelectedPairing.Pairing.Result));
+        RefreshCurrentRound();
     }
 
     [RelayCommand]
@@ -613,36 +608,25 @@ public partial class MainViewModel : ObservableObject
         RefreshCurrentRound();
     }
 
-    private bool DeletePairing(Pairing pairing)
-    {
-        (bool B, _) = tournament.Rounds[tournament.CurrentRound].RemovePairing(pairing);
-
-        if (B)
-        {
-            unpairedPlayers.Add(new(tournament, pairing.Black));
-
-            if (pairing.White.Group != Group.Bye)
-            {
-                unpairedPlayers.Add(new(tournament, pairing.White));
-            }
-
-            tournament.ResetBoardNumbers();
-
-            return true;
-        }
-
-        return false;
-    }
+    [RelayCommand]
+    private void ExportWallist() => ExportToFile(playerViewModel.Count == 0, "Prázdny wallist!",
+        writer => TournamentExportWriter.WriteWallist(writer, tournament, PlayerData.Cast<PlayerViewModel>()));
 
     [RelayCommand]
-    private void ExportWallist()
+    private void ExportPairing() => ExportToFile(pairingViewModel.Count == 0, "Prázdne párovanie!",
+        writer => TournamentExportWriter.WritePairings(writer, tournament, PairingData.Cast<PairingViewModel>()));
+
+    [RelayCommand]
+    private void ExportEgd() => ExportToFile(playerViewModel.Count == 0, "Prázdny wallist!",
+        writer => TournamentExportWriter.WriteEgd(writer, tournament, PlayerData.Cast<PlayerViewModel>()));
+
+    private static void ExportToFile(bool isEmpty, string emptyMessage, Action<StreamWriter> write)
     {
-        if (playerViewModel.Count == 0)
+        if (isEmpty)
         {
-            MessageBox.Show("Prázdny wallist!", "Výpis", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(emptyMessage, "Výpis", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-
         SaveFileDialog sfd = new()
         {
             Title = "Exportovať do",
@@ -650,60 +634,11 @@ public partial class MainViewModel : ObservableObject
             Filter = "Text documents (.txt)|*.txt"
         };
 
-        if (sfd.ShowDialog() == true)
-        {
-            using Stream myStream = sfd.OpenFile();
-            using StreamWriter writer = new(myStream);
-            TournamentExportWriter.WriteWallist(writer, tournament, PlayerData.Cast<PlayerViewModel>());
-        }
-    }
+        if (sfd.ShowDialog() != true) return;
 
-    [RelayCommand]
-    private void ExportPairing()
-    {
-        if (pairingViewModel.Count == 0)
-        {
-            MessageBox.Show("Prázdne párovanie!", "Výpis", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        SaveFileDialog sfd = new()
-        {
-            Title = "Exportovať do",
-            DefaultExt = ".txt",
-            Filter = "Text documents (.txt)|*.txt"
-        };
-
-        if (sfd.ShowDialog() == true)
-        {
-            using Stream myStream = sfd.OpenFile();
-            using StreamWriter writer = new(myStream);
-            TournamentExportWriter.WritePairings(writer, tournament, PairingData.Cast<PairingViewModel>());
-        }
-    }
-
-    [RelayCommand]
-    private void ExportEgd()
-    {
-        if (playerViewModel.Count == 0)
-        {
-            MessageBox.Show("Prázdny wallist!", "Výpis", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        SaveFileDialog sfd = new()
-        {
-            Title = "Exportovať do",
-            DefaultExt = ".txt",
-            Filter = "Text documents (.txt)|*.txt"
-        };
-
-        if (sfd.ShowDialog() == true)
-        {
-            using Stream myStream = sfd.OpenFile();
-            using StreamWriter writer = new(myStream);
-            TournamentExportWriter.WriteEgd(writer, tournament, PlayerData.Cast<PlayerViewModel>());
-        }
+        using Stream myStream = sfd.OpenFile();
+        using StreamWriter writer = new(myStream);
+        write(writer);
     }
 
     [RelayCommand]
@@ -878,7 +813,7 @@ public partial class MainViewModel : ObservableObject
 
     private void CalculateCriteria() => tournament.CalculateCriteria(GetCriteriaRound(tournament));
 
-    private static sbyte GetCriteriaRound(Tournament t) => t.CountCurrentRound 
+    private static sbyte GetCriteriaRound(Tournament t) => t.CountCurrentRound
         ? (sbyte)(t.CurrentRound + 1) : t.CurrentRound;
 
     private void CallPropertyChangedEvent()
