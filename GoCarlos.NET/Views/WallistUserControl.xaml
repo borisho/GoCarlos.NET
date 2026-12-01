@@ -93,31 +93,31 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                         Binding="{Binding R1, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="2"
                         Binding="{Binding R2, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.R2V, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=1}"/>
                 <DataGridTextColumn Header="3"
                         Binding="{Binding R3, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.R3V, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=2}"/>
                 <DataGridTextColumn Header="4" 
                         Binding="{Binding R4, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.R4V, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=3}"/>
                 <DataGridTextColumn Header="5" 
                         Binding="{Binding R5, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.R5V, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=4}"/>
                 <DataGridTextColumn Header="6" 
                         Binding="{Binding R6, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.R6V, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=5}"/>
                 <DataGridTextColumn Header="7" 
                         Binding="{Binding R7, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.R7V, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=6}"/>
                 <DataGridTextColumn Header="8" 
                         Binding="{Binding R8, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.R8V, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=7}"/>
                 <DataGridTextColumn Header="9" 
                         Binding="{Binding R9, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.R9V, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=8}"/>
                 <DataGridTextColumn Header="10" 
                         Binding="{Binding R10, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.R10V, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=9}"/>
                 <DataGridTextColumn Header="Bi" Binding="{Binding NrW, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="Pb" Binding="{Binding PairingBalancer, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="Body" Binding="{Binding Points, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>

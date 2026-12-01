@@ -132,7 +132,7 @@ public partial class MainViewModel : ObservableObject
         set
         {
             tournament.CountCurrentRound = value;
-            GoToAndRefreshRound(CurrentRoundNumber);
+            RefreshCurrentRound();
         }
     }
     public bool CanGoNextRound { get => tournament.CurrentRound < tournament.NumberOfRounds - 1; }
@@ -144,54 +144,32 @@ public partial class MainViewModel : ObservableObject
     }
     public string GetTitle { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (tournament.CurrentRound + 1).ToString(); }
 
-    #region GoToRound visibility
+    private IReadOnlyList<RoundMenuItem> roundMenuItems = [];
 
-    public Visibility GTR1V { get => tournament.NumberOfRounds > 0 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility GTR2V { get => tournament.NumberOfRounds > 1 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility GTR3V { get => tournament.NumberOfRounds > 2 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility GTR4V { get => tournament.NumberOfRounds > 3 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility GTR5V { get => tournament.NumberOfRounds > 4 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility GTR6V { get => tournament.NumberOfRounds > 5 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility GTR7V { get => tournament.NumberOfRounds > 6 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility GTR8V { get => tournament.NumberOfRounds > 7 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility GTR9V { get => tournament.NumberOfRounds > 8 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility GTR10V { get => tournament.NumberOfRounds > 9 ? Visibility.Visible : Visibility.Collapsed; }
-
-    #endregion
-
-    #region Wallist round visibility
-
-    public Visibility R2V { get => tournament.CurrentRound > 0 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility R3V { get => tournament.CurrentRound > 1 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility R4V { get => tournament.CurrentRound > 2 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility R5V { get => tournament.CurrentRound > 3 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility R6V { get => tournament.CurrentRound > 4 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility R7V { get => tournament.CurrentRound > 5 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility R8V { get => tournament.CurrentRound > 6 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility R9V { get => tournament.CurrentRound > 7 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility R10V { get => tournament.CurrentRound > 8 ? Visibility.Visible : Visibility.Collapsed; }
-    public Visibility MM
+    public IReadOnlyList<RoundMenuItem> RoundMenuItems
     {
-        get => tournament.CriteriaSettings.Criterias.Select(c => c.Type)
-            .Contains(CriteriaType.MMS) ? Visibility.Visible : Visibility.Collapsed;
-    }
-    public Visibility SOS
-    {
-        get => tournament.CriteriaSettings.Criterias.Select(c => c.Type)
-            .Contains(CriteriaType.SOS) ? Visibility.Visible : Visibility.Collapsed;
-    }
-    public Visibility SOSOS
-    {
-        get => tournament.CriteriaSettings.Criterias.Select(c => c.Type)
-            .Contains(CriteriaType.SSS) ? Visibility.Visible : Visibility.Collapsed;
-    }
-    public Visibility SODOS
-    {
-        get => tournament.CriteriaSettings.Criterias.Select(c => c.Type)
-            .Contains(CriteriaType.SDS) ? Visibility.Visible : Visibility.Collapsed;
+        get
+        {
+            if (roundMenuItems.Count != tournament.NumberOfRounds)
+            {
+                roundMenuItems = [.. Enumerable.Range(0, tournament.NumberOfRounds)
+                    .Select(i => new RoundMenuItem((sbyte)i, GoToAndRefreshRoundCommand))];
+            }
+            return roundMenuItems;
+        }
     }
 
-    #endregion
+    public int DisplayedRoundCount => tournament.CurrentRound + 1;
+
+    public Visibility MM => CriteriaVisibility(CriteriaType.MMS);
+    public Visibility SOS => CriteriaVisibility(CriteriaType.SOS);
+    public Visibility SOSOS => CriteriaVisibility(CriteriaType.SSS);
+    public Visibility SODOS => CriteriaVisibility(CriteriaType.SDS);
+
+    private Visibility CriteriaVisibility(CriteriaType type)
+        => tournament.CriteriaSettings.Criterias.Any(c => c.Type == type) 
+        ? Visibility.Visible 
+        : Visibility.Collapsed;
 
     [RelayCommand]
     private void CreateNewTournament()
@@ -346,7 +324,7 @@ public partial class MainViewModel : ObservableObject
     private void OnAddPlayer(object? sender, PlayerEventArgs args)
     {
         AddPlayer(args.Player);
-        GoToAndRefreshRound(CurrentRoundNumber);
+        RefreshCurrentRound();
 
         bool param = args.Bool ?? false;
 
@@ -421,7 +399,7 @@ public partial class MainViewModel : ObservableObject
 
         tournament.ResetBoardNumbers();
 
-        GoToAndRefreshRound(CurrentRoundNumber);
+        RefreshCurrentRound();
     }
 
     [RelayCommand]
@@ -439,7 +417,7 @@ public partial class MainViewModel : ObservableObject
             round.RemovePairing(p);
         }
 
-        GoToAndRefreshRound(CurrentRoundNumber);
+        RefreshCurrentRound();
     }
 
     [RelayCommand]
@@ -503,7 +481,7 @@ public partial class MainViewModel : ObservableObject
 
         tournament.ResetBoardNumbers();
 
-        GoToAndRefreshRound(CurrentRoundNumber);
+        RefreshCurrentRound();
     }
 
     [RelayCommand]
@@ -541,18 +519,18 @@ public partial class MainViewModel : ObservableObject
             playerViewModel.Remove(pvm);
             tournament.Players.Remove(pvm.Player);
 
-            GoToAndRefreshRound(CurrentRoundNumber);
+            RefreshCurrentRound();
         }
     }
 
     private void OnEditPlayer(object? sender, PlayerEventArgs args)
     {
         tournament.UpdatePlayerPlayingRounds(args.Player);
-        GoToAndRefreshRound(CurrentRoundNumber);
+        RefreshCurrentRound();
     }
     public void SelectedPairingClose(object? sender, EventArgs args)
     {
-        GoToAndRefreshRound(CurrentRoundNumber);
+        RefreshCurrentRound();
     }
     private void OnSelectedPairingDelete(object? sender, EventArgs args)
     {
@@ -580,7 +558,7 @@ public partial class MainViewModel : ObservableObject
     private void SwapColors()
     {
         SelectedPairing?.SwapColorsCommand.Execute(null);
-        GoToAndRefreshRound(CurrentRoundNumber);
+        RefreshCurrentRound();
     }
 
     [RelayCommand]
@@ -592,7 +570,7 @@ public partial class MainViewModel : ObservableObject
             if (whitePlayerGroup != Group.Bye)
             {
                 SelectedPairing.SetResult(Utils.Next(SelectedPairing.Pairing.Result));
-                GoToAndRefreshRound(CurrentRoundNumber);
+                RefreshCurrentRound();
             }
         }
     }
@@ -604,7 +582,7 @@ public partial class MainViewModel : ObservableObject
         {
             Group newGroup = Utils.Next(SelectedPlayer.GroupColor);
             SelectedPlayer.GroupColor = newGroup == Group.Bye ? Utils.Next(newGroup) : newGroup;
-            GoToAndRefreshRound(CurrentRoundNumber);
+            RefreshCurrentRound();
         }
     }
 
@@ -633,7 +611,7 @@ public partial class MainViewModel : ObservableObject
 
         pairing.DeletePairingRequested -= OnSelectedPairingDelete;
         pairingViewModel.RemoveAt(pairingIndex);
-        GoToAndRefreshRound(CurrentRoundNumber);
+        RefreshCurrentRound();
     }
 
     private bool DeletePairing(Pairing pairing)
@@ -778,7 +756,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         AddPlayerBatch(players);
-        GoToAndRefreshRound(CurrentRoundNumber);
+        RefreshCurrentRound();
     }
 
     [RelayCommand]
@@ -807,11 +785,11 @@ public partial class MainViewModel : ObservableObject
         ClearAndFillPairings(tournament.Rounds[CurrentRoundNumber]);
 
         PlayerData.Refresh();
-        PairingData.Refresh();
-        UnpairedPlayers.Refresh();
 
         CallPropertyChangedEvent();
     }
+
+    private void RefreshCurrentRound() => GoToAndRefreshRound(CurrentRoundNumber);
 
     [RelayCommand]
     private void CountCurrentRound()
@@ -880,35 +858,7 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private void CallPropertyChangedEvent()
-    {
-        OnPropertyChanged(nameof(CurrentRoundNumber));
-        OnPropertyChanged(nameof(IsCurrentRoundCounting));
-        OnPropertyChanged(nameof(CanGoNextRound));
-        OnPropertyChanged(nameof(CanGoPreviousRound));
-        OnPropertyChanged(nameof(GetTitle));
-        OnPropertyChanged(nameof(GTR1V));
-        OnPropertyChanged(nameof(GTR2V));
-        OnPropertyChanged(nameof(GTR3V));
-        OnPropertyChanged(nameof(GTR4V));
-        OnPropertyChanged(nameof(GTR5V));
-        OnPropertyChanged(nameof(GTR6V));
-        OnPropertyChanged(nameof(GTR7V));
-        OnPropertyChanged(nameof(GTR8V));
-        OnPropertyChanged(nameof(GTR9V));
-        OnPropertyChanged(nameof(GTR10V));
-        OnPropertyChanged(nameof(R2V));
-        OnPropertyChanged(nameof(R3V));
-        OnPropertyChanged(nameof(R4V));
-        OnPropertyChanged(nameof(R5V));
-        OnPropertyChanged(nameof(R6V));
-        OnPropertyChanged(nameof(R7V));
-        OnPropertyChanged(nameof(R8V));
-        OnPropertyChanged(nameof(R9V));
-        OnPropertyChanged(nameof(R10V));
-        OnPropertyChanged(nameof(IsSuitableToDelete));
-        RaiseCriteriaVisibilityChanged();
-    }
+    private void CallPropertyChangedEvent() => OnPropertyChanged(string.Empty);
 
     private void OnCriteriasChanged(object? sender, NotifyCollectionChangedEventArgs e)
         => RaiseCriteriaVisibilityChanged();

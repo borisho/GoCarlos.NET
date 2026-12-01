@@ -17,8 +17,9 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 -->
 <Application x:Class="GoCarlos.NET.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="clr-namespace:GoCarlos.NET.Models.Converters">
     <Application.Resources>
-        
+        <converters:RoundIndexToVisibilityConverter x:Key="RoundIndexToVisibility"/>
     </Application.Resources>
 </Application>

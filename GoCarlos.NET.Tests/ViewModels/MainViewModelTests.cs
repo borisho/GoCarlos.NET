@@ -62,6 +62,21 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void RoundMenuItems_OneItemPerRound_NavigatesToRound()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+
+        IReadOnlyList<RoundMenuItem> items = viewModel.RoundMenuItems;
+
+        Assert.Equal(Enumerable.Range(1, 5), items.Select(i => i.Number));
+        Assert.Same(items, viewModel.RoundMenuItems);
+
+        items[3].Command.Execute(items[3].Index);
+
+        Assert.Equal(3, viewModel.CurrentRoundNumber);
+    }
+
+    [Fact]
     public void MakePairings_UnexpectedGeneratorFailure_ShowsErrorAndKeepsViewModelUsable()
     {
         List<string> errors = [];
