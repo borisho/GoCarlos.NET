@@ -221,10 +221,7 @@ public partial class MainViewModel : ObservableObject
     private LoadedTournamentState PrepareLoadedTournament(Tournament loadedTournament)
     {
 
-        sbyte criteriaRound = loadedTournament.CountCurrentRound
-            ? (sbyte)(loadedTournament.CurrentRound + 1)
-            : loadedTournament.CurrentRound;
-        loadedTournament.CalculateCriteria(criteriaRound);
+        loadedTournament.CalculateCriteria(GetCriteriaRound(loadedTournament));
 
         Round currentRound = loadedTournament.Rounds[loadedTournament.CurrentRound];
         List<PlayerViewModel> loadedPlayers = [.. loadedTournament.Players
@@ -879,17 +876,10 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private void CalculateCriteria()
-    {
-        if (tournament.CountCurrentRound)
-        {
-            tournament.CalculateCriteria((sbyte)(CurrentRoundNumber + 1));
-        }
-        else
-        {
-            tournament.CalculateCriteria(CurrentRoundNumber);
-        }
-    }
+    private void CalculateCriteria() => tournament.CalculateCriteria(GetCriteriaRound(tournament));
+
+    private static sbyte GetCriteriaRound(Tournament t) => t.CountCurrentRound 
+        ? (sbyte)(t.CurrentRound + 1) : t.CurrentRound;
 
     private void CallPropertyChangedEvent()
     {
