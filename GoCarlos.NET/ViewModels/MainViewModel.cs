@@ -600,7 +600,7 @@ public partial class MainViewModel : ObservableObject
         int pairingIndex = -1;
         for (int i = 0; i < pairingViewModel.Count; i++)
         {
-            if (ReferenceEquals(pairingViewModel[i], pairing))
+            if (ReferenceEquals(pairingViewModel[i].Pairing, pairing.Pairing))
             {
                 pairingIndex = i;
                 break;
@@ -609,7 +609,8 @@ public partial class MainViewModel : ObservableObject
 
         if (pairingIndex < 0 || !DeletePairing(pairing.Pairing)) return;
 
-        pairing.DeletePairingRequested -= OnSelectedPairingDelete;
+        PairingViewModel listedPairing = pairingViewModel[pairingIndex];
+        listedPairing.DeletePairingRequested -= OnSelectedPairingDelete;
         pairingViewModel.RemoveAt(pairingIndex);
         RefreshCurrentRound();
     }
@@ -774,6 +775,10 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        bool isSameRound = round == tournament.CurrentRound;
+        Pairing? selectedPairing = isSameRound ? SelectedPairing?.Pairing : null;
+        Player? selectedPlayer = SelectedPlayer?.Player;
+
         tournament.CurrentRound = round;
         CalculateCriteria();
 
@@ -783,10 +788,33 @@ public partial class MainViewModel : ObservableObject
         }
 
         ClearAndFillPairings(tournament.Rounds[CurrentRoundNumber]);
-
+        // Refresh collection since Place is recalculateed
         PlayerData.Refresh();
-
+        RestoreSelection(selectedPairing, selectedPlayer);
         CallPropertyChangedEvent();
+    }
+
+    private void RestoreSelection(Pairing? selectedPairing, Player? selectedPlayer)
+    {
+        PairingViewModel? newSelectedPairing = selectedPairing is null
+            ? null
+            : pairingViewModel.FirstOrDefault(pvm => ReferenceEquals(pvm.Pairing, selectedPairing));
+
+        if (!ReferenceEquals(SelectedPairing, newSelectedPairing))
+        {
+            SelectedPairing = null; // Needed to trigger PropertyChanged event
+            SelectedPairing = newSelectedPairing;
+        }
+
+        PlayerViewModel? newSelectedPlayer = selectedPlayer is null
+            ? null
+            : playerViewModel.FirstOrDefault(p => ReferenceEquals(p.Player, selectedPlayer));
+
+        if (!ReferenceEquals(SelectedPlayer, newSelectedPlayer))
+        {
+            SelectedPlayer = null; // Needed to trigger PropertyChanged event
+            SelectedPlayer = newSelectedPlayer;
+        }
     }
 
     private void RefreshCurrentRound() => GoToAndRefreshRound(CurrentRoundNumber);
