@@ -58,8 +58,9 @@ public static class TournamentPersistence
         }
 
         HashSet<Player> knownPlayers = [.. tournament.Players, tournament.ByePlayer];
-        if (tournament.Players.Contains(tournament.ByePlayer)
-            || tournament.Players.Select(player => player.Guid).Distinct().Count() != tournament.Players.Count
+        HashSet<Player> tournamentPlayers = [.. tournament.Players];
+        if (tournamentPlayers.Contains(tournament.ByePlayer)
+            || tournamentPlayers.Count != tournament.Players.Count
             || tournament.ByePlayer.Group != Group.Bye
             || knownPlayers.Any(player => player.RoundsPlaying is null
                 || player.Pairings is null
@@ -76,7 +77,7 @@ public static class TournamentPersistence
         {
             Round round = tournament.Rounds[i];
             if (round.RoundNumber != i
-                || round.Players.Any(player => !tournament.Players.Contains(player))
+                || round.Players.Any(player => !tournamentPlayers.Contains(player))
                 || round.UnpairedPlayers.Any(player => !round.Players.Contains(player))
                 || !round.Players.SetEquals(tournament.Players.Where(player => player.RoundsPlaying.Contains((sbyte)i))))
             {
