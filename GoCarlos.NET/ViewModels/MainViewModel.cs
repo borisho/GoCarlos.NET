@@ -121,9 +121,8 @@ public partial class MainViewModel : ObservableObject
             return Visibility.Collapsed;
         }
     }
-    public Visibility IsSuitableToDelete => SelectedPlayer is not null
-        && SelectedPlayer.Player.Pairings.Count > 0
-        ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility IsSuitableToDelete => SelectedPlayer is null || CanDeleteSelectedPlayer()
+        ? Visibility.Visible : Visibility.Collapsed;
 
     public Tournament Tournament { get => tournament; }
 
@@ -168,8 +167,8 @@ public partial class MainViewModel : ObservableObject
     public Visibility SODOS => CriteriaVisibility(CriteriaType.SDS);
 
     private Visibility CriteriaVisibility(CriteriaType type)
-        => tournament.CriteriaSettings.Criterias.Any(c => c.Type == type) 
-        ? Visibility.Visible 
+        => tournament.CriteriaSettings.Criterias.Any(c => c.Type == type)
+        ? Visibility.Visible
         : Visibility.Collapsed;
 
     [RelayCommand]
@@ -180,10 +179,22 @@ public partial class MainViewModel : ObservableObject
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning) == MessageBoxResult.Yes)
         {
-            ClearObservables();
-            SetTournament(new(5));
-            GoToAndRefreshRound(0);
+            StartNewTournament();
         }
+    }
+
+    internal void StartNewTournament()
+    {
+        ReplaceTournament(new(5));
+        GoToAndRefreshRound(0);
+    }
+
+    private void ReplaceTournament(Tournament tournament)
+    {
+        SelectedPlayer = null;
+        SelectedPairing = null;
+        ClearObservables();
+        SetTournament(tournament);
     }
 
     [RelayCommand]
@@ -232,10 +243,7 @@ public partial class MainViewModel : ObservableObject
 
     private void CommitLoadedTournament(LoadedTournamentState loadedState)
     {
-        SelectedPlayer = null;
-        SelectedPairing = null;
-        ClearObservables();
-        SetTournament(loadedState.Tournament);
+        ReplaceTournament(loadedState.Tournament);
 
         foreach (PlayerViewModel player in loadedState.Players)
         {
@@ -504,7 +512,7 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    [RelayCommand(CanExecute =nameof(CanDeleteSelectedPlayer))]
+    [RelayCommand(CanExecute = nameof(CanDeleteSelectedPlayer))]
     private void DeleteSelectedPlayer()
     {
         if (!CanDeleteSelectedPlayer()) return;
