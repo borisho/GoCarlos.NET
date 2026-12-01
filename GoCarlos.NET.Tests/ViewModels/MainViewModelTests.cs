@@ -100,6 +100,28 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void RoundNavigationCommands_CanExecuteFollowsCurrentRound()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        int increaseChanged = 0, decreaseChanged = 0;
+        viewModel.IncreaseRoundCommand.CanExecuteChanged += (_, _) => increaseChanged++;
+        viewModel.DecreaseRoundCommand.CanExecuteChanged += (_, _) => decreaseChanged++;
+
+        Assert.True(viewModel.IncreaseRoundCommand.CanExecute(null));
+        Assert.False(viewModel.DecreaseRoundCommand.CanExecute(null));
+
+        viewModel.IncreaseRoundCommand.Execute(null);
+        Assert.Equal(1, viewModel.CurrentRoundNumber);
+        Assert.True(viewModel.DecreaseRoundCommand.CanExecute(null));
+        Assert.True(increaseChanged > 0);
+        Assert.True(decreaseChanged > 0);
+
+        viewModel.GoToAndRefreshRound(4);
+        Assert.False(viewModel.IncreaseRoundCommand.CanExecute(null));
+        Assert.True(viewModel.DecreaseRoundCommand.CanExecute(null));
+    }
+
+    [Fact]
     public void RefreshCurrentRound_Higher_ClampsToLastRound()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
