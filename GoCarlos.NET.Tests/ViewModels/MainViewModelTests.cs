@@ -51,6 +51,86 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void GoToAndRefreshRound_RestoresSelectedPairing()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        Pairing pairing = AddPairingToFirstRound(viewModel);
+        PairingViewModel oldViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        viewModel.SelectedPairing = oldViewModel;
+
+        viewModel.SwapColorsCommand.Execute(null);
+
+        PairingViewModel currentViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.NotSame(oldViewModel, currentViewModel);
+        Assert.Same(currentViewModel, viewModel.SelectedPairing);
+        Assert.Same(pairing, viewModel.SelectedPairing!.Pairing);
+    }
+
+    [Fact]
+    public void GoToAndRefreshRound_DifferentRound_ClearsPairingKeepsPlayer()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GeneratePlayersCommand.Execute(2);
+        PlayerViewModel selectedPlayer = viewModel.PlayerData.Cast<PlayerViewModel>().First();
+        Pairing pairing = AddPairingToFirstRound(viewModel);
+        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>(),
+            p => ReferenceEquals(p.Pairing, pairing));
+        viewModel.SelectedPlayer = selectedPlayer;
+
+        viewModel.GoToAndRefreshRound(1);
+
+        Assert.Null(viewModel.SelectedPairing);
+        Assert.False(viewModel.HasSelectedPairing);
+        Assert.Same(selectedPlayer, viewModel.SelectedPlayer);
+
+        viewModel.GoToAndRefreshRound(0);
+
+        Assert.Null(viewModel.SelectedPairing);
+    }
+
+    [Fact]
+    public void GoToAndRefreshRound_ClearsSelectedPlayerNotInWallist()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.SelectedPlayer = new PlayerViewModel(viewModel.Tournament, CreatePlayer("Test", "Player"));
+
+        viewModel.GoToAndRefreshRound(0);
+
+        Assert.Null(viewModel.SelectedPairing);
+    }
+
+    [Fact]
+    public void EditPairingResult_KeepsSelection()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        Pairing pairing = AddPairingToFirstRound(viewModel);
+        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+
+        viewModel.EditPairingResultCommand.Execute(null);
+        viewModel.EditPairingResultCommand.Execute(null);
+
+        Assert.NotNull(viewModel.SelectedPairing);
+        Assert.Same(pairing, viewModel.SelectedPairing!.Pairing);
+        Assert.Contains(viewModel.SelectedPairing, viewModel.PairingData.Cast<PairingViewModel>());
+    }
+
+    [Fact]
+    public void DeleteSelectedPairing_StaleViewModel_DeletesPairing()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        Pairing pairing = AddPairingToFirstRound(viewModel);
+        PairingViewModel staleViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        viewModel.GoToAndRefreshRound(0);
+        viewModel.SelectedPairing = staleViewModel;
+
+        viewModel.DeleteSelectedPairingCommand.Execute(null);
+
+        Assert.DoesNotContain(pairing, viewModel.Tournament.Rounds[0].Pairings);
+        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.Null(viewModel.SelectedPairing);
+    }
+
+    [Fact]
     public void CurrentRoundNumber_InvalidAssignment_UsesGuardedNavigation()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
@@ -83,7 +163,7 @@ public class MainViewModelTests
         MainViewModel viewModel = new(new FakeTournamentFileService(), _ => { }, errors.Add);
         Player player = CreatePlayer("Test", "Player");
         viewModel.Tournament.Players.Add(player);
-        
+
         Round round = viewModel.Tournament.Rounds[0];
         round.AddPlayer(player);
         viewModel.GoToAndRefreshRound(0);
@@ -346,6 +426,23 @@ public class MainViewModelTests
         Assert.Empty(viewModel.UnpairedPlayers.Cast<PlayerViewModel>());
     }
 
+    private static Pairing AddPairingToFirstRound(MainViewModel viewModel)
+    {
+        Round round = viewModel.Tournament.Rounds[0];
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+
+        foreach (Player player in new[] { black, white })
+        {
+            viewModel.Tournament.Players.Add(player);
+            round.AddPlayer(player);
+        }
+
+        Pairing pairing = Assert.IsType<Pairing>(round.AddPairing(black, white, 0, true, false));
+        viewModel.GoToAndRefreshRound(0);
+        return pairing;
+    }
+
     private static MainViewModel CreateDefaultViewModel() =>
         new(new FakeTournamentFileService(), _ => { });
 
@@ -380,12 +477,12 @@ public class MainViewModelTests
         string name,
         string lastName,
         sbyte numberOfRounds = 5) => new(new EGD_Data
-    {
-        Name = name,
-        Last_Name = lastName,
-        Grade = "1d",
-        Gor = "2100",
-    }, numberOfRounds);
+        {
+            Name = name,
+            Last_Name = lastName,
+            Grade = "1d",
+            Gor = "2100",
+        }, numberOfRounds);
 
     private sealed class FakeCloseable : ICloseable
     {
