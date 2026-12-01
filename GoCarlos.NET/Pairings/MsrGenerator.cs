@@ -60,6 +60,12 @@ public static class MsrGenerator
             return null;
         }
 
+        if (orderedPlayers.Count % 2 != 0)
+        {
+            Debug.WriteLine("\nOdd number of players, BYE player has to be added before pairing");
+            return null;
+        }
+
         ImmutableList<ImmutableList<PlayerWrapper>> startingGroups = [.. orderedPlayers
             .Select(p => new PlayerWrapper(p))
             .GroupBy(p => p.Player.Score)
@@ -257,7 +263,7 @@ public static class MsrGenerator
                  * Dalej pokracujeme -> (3).
                  * (Pozn. Rozhodili sme poslednu dvojicu.)
                  */
-                if (a != m)
+                if (!ReferenceEquals(a, m))
                 {
                     // vyprazdnime mnozinu D(a)
                     Debug.WriteLine("Player " + a.Player.FullName + " is not first player, attempting backtrack");
@@ -359,12 +365,9 @@ public static class MsrGenerator
             // Skip if already paired
             if (b.IsPaired) continue;
 
-            // Skip if in forbidden pairing list
+            //  a) Hraci a, b este spolu nehrali.
             if (a.TemporaryForbiddenPairing.Contains(b.Player) ||
                 a.ForbiddenPairing.Contains(b.Player)) continue;
-
-            //  a) Hraci a, b este spolu nehrali.
-            if (a.Player.Opponents.ContainsValue(b.Player)) continue;
 
             decimal scoreDiff = a.Player.Score - b.Player.Score;
 
