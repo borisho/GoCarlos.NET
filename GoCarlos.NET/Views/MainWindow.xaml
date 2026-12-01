@@ -46,28 +46,8 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
             </MenuItem>
             <MenuItem Header="Pridať hráča" Command="{Binding AddPlayerWindowCommand}"/>
             <MenuItem Header="Kolá">
-                <MenuItem Header="Zvýšiť kolo" Command="{Binding IncreaseRoundCommand}">
-                    <MenuItem.Style>
-                        <Style TargetType="MenuItem">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding CanGoNextRound, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" Value="False">
-                                    <Setter Property="IsEnabled" Value="False"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </MenuItem.Style>
-                </MenuItem>
-                <MenuItem Header="Znížiť kolo" Command="{Binding DecreaseRoundCommand}">
-                    <MenuItem.Style>
-                        <Style TargetType="MenuItem">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding CanGoPreviousRound, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" Value="False">
-                                    <Setter Property="IsEnabled" Value="False"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </MenuItem.Style>
-                </MenuItem>
+                <MenuItem Header="Zvýšiť kolo" Command="{Binding IncreaseRoundCommand}"/>
+                <MenuItem Header="Znížiť kolo" Command="{Binding DecreaseRoundCommand}"/>
                 <Separator/>
                 <MenuItem Header="Prejsť na kolo:" ItemsSource="{Binding RoundMenuItems}">
                     <MenuItem.ItemContainerStyle>

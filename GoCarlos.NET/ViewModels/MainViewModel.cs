@@ -693,10 +693,10 @@ public partial class MainViewModel : ObservableObject
         RefreshCurrentRound();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanGoNextRound))]
     private void IncreaseRound() { GoToAndRefreshRound((sbyte)(CurrentRoundNumber + 1)); }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanGoPreviousRound))]
     private void DecreaseRound() { GoToAndRefreshRound((sbyte)(CurrentRoundNumber - 1)); }
 
     [RelayCommand]
@@ -819,6 +819,8 @@ public partial class MainViewModel : ObservableObject
     private void CallPropertyChangedEvent()
     {
         OnPropertyChanged(string.Empty);
+        IncreaseRoundCommand.NotifyCanExecuteChanged();
+        DecreaseRoundCommand.NotifyCanExecuteChanged();
         DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
     }
 
