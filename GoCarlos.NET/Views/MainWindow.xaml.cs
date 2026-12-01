@@ -16,14 +16,16 @@
 
 using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.ViewModels;
+using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 
 namespace GoCarlos.NET;
 
 public partial class MainWindow : Window, ICloseable
 {
-    private bool closeAfterSave;
+    private bool closeAfterSave, closingInProcess;
 
     public MainWindow()
     {
@@ -33,13 +35,36 @@ public partial class MainWindow : Window, ICloseable
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (closeAfterSave || DataContext is not MainViewModel viewModel) return;
+        if (closeAfterSave) return;
+
+        if (DataContext is not MainViewModel viewModel) return;
 
         e.Cancel = true;
+
+        if (closingInProcess) return;
+
+        closingInProcess = true;
         IsEnabled = false;
-        await viewModel.WaitForActiveTournamentSaveAsync();
-        closeAfterSave = true;
-        _ = Dispatcher.BeginInvoke(new System.Action(Close));
+
+        try
+        {
+            await viewModel.WaitForActiveTournamentSaveAsync();
+            closeAfterSave = true;
+            await Dispatcher.InvokeAsync(Close);
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("Waiting for the save failed: {0}", ex);
+            closeAfterSave = false;
+            closingInProcess = false;
+            IsEnabled = true;
+
+            MessageBox.Show(
+                "Chyba pri ukladaní turnaja:\n\n" + ex.Message,
+                "Chyba",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
     }
 
     private void LicenseMenuItem_Click(object sender, RoutedEventArgs e)
