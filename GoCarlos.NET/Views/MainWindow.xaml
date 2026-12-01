@@ -28,7 +28,7 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         mc:Ignorable="d"
         MinHeight="450" MinWidth="650"
         Height="550" Width="1000"
-        Title="{Binding GetTitle, UpdateSourceTrigger=PropertyChanged}">
+        Title="{Binding Title, UpdateSourceTrigger=PropertyChanged}">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="20"/>
@@ -40,7 +40,7 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                 <MenuItem Header="Otvoriť turnaj" Command="{Binding LoadTournamentCommand}"/>
                 <MenuItem Header="Uložiť turnaj" Command="{Binding SaveTournamentCommand}"/>
                 <Separator/>
-                <MenuItem Header="Nastavenia" Command="{Binding GoToSettignsCommand}"/>
+                <MenuItem Header="Nastavenia" Command="{Binding GoToSettingsCommand}"/>
                 <Separator/>
                 <MenuItem Header="Ukončiť" Command="{Binding ExitCommand}"/>
             </MenuItem>
