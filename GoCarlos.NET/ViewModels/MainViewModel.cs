@@ -527,7 +527,6 @@ public partial class MainViewModel : ObservableObject
         }
 
         SelectedPlayer = null;
-        unpairedPlayers.Remove(pvm);
         playerViewModel.Remove(pvm);
         tournament.Players.Remove(pvm.Player);
 
@@ -610,21 +609,10 @@ public partial class MainViewModel : ObservableObject
 
     private void DeletePairingViewModel(PairingViewModel pairing)
     {
-        int pairingIndex = -1;
-        for (int i = 0; i < pairingViewModel.Count; i++)
-        {
-            if (ReferenceEquals(pairingViewModel[i].Pairing, pairing.Pairing))
-            {
-                pairingIndex = i;
-                break;
-            }
-        }
+        (bool removed, _) = tournament.Rounds[tournament.CurrentRound].RemovePairing(pairing.Pairing);
+        if (!removed) return;
 
-        if (pairingIndex < 0 || !DeletePairing(pairing.Pairing)) return;
-
-        PairingViewModel listedPairing = pairingViewModel[pairingIndex];
-        listedPairing.DeletePairingRequested -= OnSelectedPairingDelete;
-        pairingViewModel.RemoveAt(pairingIndex);
+        tournament.ResetBoardNumbers();
         RefreshCurrentRound();
     }
 

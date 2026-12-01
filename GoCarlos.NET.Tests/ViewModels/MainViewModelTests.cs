@@ -310,6 +310,22 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void DeleteSelectedPairing_PlayersAreInUnpairedList()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        Pairing pairing = AddPairingToFirstRound(viewModel);
+        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+
+        viewModel.DeleteSelectedPairingCommand.Execute(null);
+
+        List<Player> unpaired = [.. viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Select(p => p.Player)];
+        Assert.Equal(2, unpaired.Count);
+        Assert.Contains(pairing.Black, unpaired);
+        Assert.Contains(pairing.White, unpaired);
+        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
+    }
+
+    [Fact]
     public async Task StartNewTournament_ClearsSelectionAndCollections()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
