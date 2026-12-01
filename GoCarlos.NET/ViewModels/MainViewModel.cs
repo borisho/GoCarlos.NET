@@ -143,7 +143,7 @@ public partial class MainViewModel : ObservableObject
         get => tournament.CurrentRound;
         set => GoToAndRefreshRound(value);
     }
-    public string GetTitle { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (tournament.CurrentRound + 1).ToString(); }
+    public string Title { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (tournament.CurrentRound + 1).ToString(); }
 
     private IReadOnlyList<RoundMenuItem> roundMenuItems = [];
 
@@ -326,6 +326,13 @@ public partial class MainViewModel : ObservableObject
             DataContext = pwvm,
         };
 
+        void OnPlayerWindowClosed(object? sender, EventArgs e)
+        {
+            pwvm.AddPlayerEvent -= OnAddPlayer;
+            playerWindow.Closed -= OnPlayerWindowClosed;
+        }
+
+        playerWindow.Closed += OnPlayerWindowClosed;
         playerWindow.Show();
     }
     private void OnAddPlayer(object? sender, PlayerEventArgs args)
@@ -361,7 +368,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void GoToSettigns()
+    private void GoToSettings()
     {
         SettingsWindow settingsWindow = new()
         {
@@ -537,10 +544,7 @@ public partial class MainViewModel : ObservableObject
         tournament.UpdatePlayerPlayingRounds(args.Player);
         RefreshCurrentRound();
     }
-    public void SelectedPairingClose(object? sender, EventArgs args)
-    {
-        RefreshCurrentRound();
-    }
+
     private void OnSelectedPairingDelete(object? sender, EventArgs args)
     {
         if (sender is PairingViewModel pairing)
@@ -552,15 +556,14 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void EditSelectedPairing()
     {
-        if (SelectedPairing is not null)
+        if (SelectedPairing is null) return;
+
+        PairingWindow pairingWindow = new()
         {
-            PairingWindow pairingWindow = new()
-            {
-                DataContext = SelectedPairing
-            };
-            pairingWindow.Closed += SelectedPairingClose;
-            pairingWindow.ShowDialog();
-        }
+            DataContext = SelectedPairing
+        };
+        pairingWindow.ShowDialog();
+        RefreshCurrentRound();
     }
 
     [RelayCommand]
