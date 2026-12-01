@@ -265,6 +265,28 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task StartNewTournament_ClearsSelectionAndCollections()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GeneratePlayersCommand.Execute(2);
+        AddPairingToFirstRound(viewModel);
+        Tournament oldTournament = viewModel.Tournament;
+        viewModel.SelectedPlayer = viewModel.PlayerData.Cast<PlayerViewModel>().First();
+        viewModel.SelectedPairing = viewModel.PairingData.Cast<PairingViewModel>().First();
+
+        viewModel.StartNewTournament();
+
+        Assert.NotSame(oldTournament, viewModel.Tournament);
+        Assert.Null(viewModel.SelectedPlayer);
+        Assert.Null(viewModel.SelectedPairing);
+        Assert.False(viewModel.HasSelectedPairing);
+        Assert.Empty(viewModel.PlayerData.Cast<PlayerViewModel>());
+        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.Empty(viewModel.UnpairedPlayers.Cast<PairingViewModel>());
+        Assert.Equal(0, viewModel.CurrentRoundNumber);
+    }
+
+    [Fact]
     public async Task SaveTournament_WriteFailure_ShowsError()
     {
         string? error = null;
