@@ -56,6 +56,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSuitableToDelete))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPlayerCommand))]
     public partial PlayerViewModel? SelectedPlayer { get; set; }
 
     private Tournament tournament;
@@ -503,25 +504,27 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute =nameof(CanDeleteSelectedPlayer))]
     private void DeleteSelectedPlayer()
     {
-        if (SelectedPlayer is not null)
+        if (!CanDeleteSelectedPlayer()) return;
+
+        PlayerViewModel pvm = SelectedPlayer!;
+
+        foreach (Round r in tournament.Rounds)
         {
-            PlayerViewModel pvm = SelectedPlayer;
-
-            foreach (Round r in tournament.Rounds)
-            {
-                r.RemovePlayer(SelectedPlayer.Player);
-            }
-
-            unpairedPlayers.Remove(pvm);
-            playerViewModel.Remove(pvm);
-            tournament.Players.Remove(pvm.Player);
-
-            RefreshCurrentRound();
+            r.RemovePlayer(pvm.Player);
         }
+
+        SelectedPlayer = null;
+        unpairedPlayers.Remove(pvm);
+        playerViewModel.Remove(pvm);
+        tournament.Players.Remove(pvm.Player);
+
+        RefreshCurrentRound();
     }
+
+    private bool CanDeleteSelectedPlayer() => SelectedPlayer is not null && SelectedPlayer.Player.Pairings.Count == 0;
 
     private void OnEditPlayer(object? sender, PlayerEventArgs args)
     {
@@ -886,7 +889,11 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private void CallPropertyChangedEvent() => OnPropertyChanged(string.Empty);
+    private void CallPropertyChangedEvent()
+    {
+        OnPropertyChanged(string.Empty);
+        DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
+    }
 
     private void OnCriteriasChanged(object? sender, NotifyCollectionChangedEventArgs e)
         => RaiseCriteriaVisibilityChanged();
