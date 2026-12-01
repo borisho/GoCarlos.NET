@@ -69,77 +69,14 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                     </MenuItem.Style>
                 </MenuItem>
                 <Separator/>
-                <MenuItem Header="Prejsť na kolo:">
-                    <MenuItem Header="1"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR1V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>0</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="2"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR2V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>1</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="3"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR3V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>2</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="4"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR4V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>3</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="5"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR5V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>4</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="6"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR6V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>5</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="7"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR7V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>6</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="8"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR8V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>7</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="9"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR9V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>8</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="10"
-                              Command="{Binding GoToAndRefreshRoundCommand}"
-                              Visibility="{Binding GTR10V, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <MenuItem.CommandParameter>
-                            <sys:SByte>9</sys:SByte>
-                        </MenuItem.CommandParameter>
-                    </MenuItem>
+                <MenuItem Header="Prejsť na kolo:" ItemsSource="{Binding RoundMenuItems}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem">
+                            <Setter Property="Header" Value="{Binding Number}"/>
+                            <Setter Property="Command" Value="{Binding Command}"/>
+                            <Setter Property="CommandParameter" Value="{Binding Index}"/>
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
                 </MenuItem>
                 <Separator/>
                 <MenuItem Header="Započítať aktuálne kolo"
