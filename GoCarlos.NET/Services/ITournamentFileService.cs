@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using System;
 using System.Threading.Tasks;
 
 namespace GoCarlos.NET.Services;
@@ -23,4 +24,6 @@ public interface ITournamentFileService
 {
     Task<Tournament?> LoadTournamentAsync();
     Task SaveTournamentAsync(Tournament tournament);
+    Task<Tournament?> LoadTournamentAsync(IProgress<int>? progress) => LoadTournamentAsync();
+    Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress) => SaveTournamentAsync(tournament);
 }

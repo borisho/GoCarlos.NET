@@ -60,6 +60,18 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPlayerCommand))]
     public partial PlayerViewModel? SelectedPlayer { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BarVisibility))]
+    public partial bool IsPersistenceOperationInProgress { get; set; }
+
+    [ObservableProperty]
+    public partial int PersistenceProgress { get; set; }
+
+    [ObservableProperty]
+    public partial string PersistanceStatus { get; set; } = string.Empty;
+
+    public Visibility BarVisibility => IsPersistenceOperationInProgress ? Visibility.Visible : Visibility.Collapsed;
+
     private Tournament tournament;
 
     public MainViewModel(ITournamentFileService tournamentFileService)
@@ -202,20 +214,29 @@ public partial class MainViewModel : ObservableObject
     private async Task LoadTournamentAsync()
     {
         LoadedTournamentState loadedState;
+        StartPersistenceOperation("Načítavam turnaj...");
+        Progress<int> progress = new(UpdatePersistenceProgress);
+
         try
         {
-            Tournament? loadedTournament = await tournamentFileService.LoadTournamentAsync();
-            if (loadedTournament is null) return;
+            Tournament? loadedTournament = await tournamentFileService.LoadTournamentAsync(progress);
+            if (loadedTournament is null)
+            {
+                FinishPersistenceOperation();
+                return;
+            }
 
             loadedState = PrepareLoadedTournament(loadedTournament);
         }
         catch (Exception ex)
         {
+            FinishPersistenceOperation();
             showPersistenceError("Nepodarilo sa načítať turnaj zo súboru!\n\n" + ex.Message);
             return;
         }
 
         CommitLoadedTournament(loadedState);
+        FinishPersistenceOperation();
     }
 
     private LoadedTournamentState PrepareLoadedTournament(Tournament loadedTournament)
@@ -294,9 +315,12 @@ public partial class MainViewModel : ObservableObject
     {
         if (!await tournamentSaveSemaphore.WaitAsync(0)) return;
 
+        StartPersistenceOperation("Ukladám turnaj...");
+        Progress<int> progress = new(UpdatePersistenceProgress);
+
         try
         {
-            await tournamentFileService.SaveTournamentAsync(tournament);
+            await tournamentFileService.SaveTournamentAsync(tournament, progress);
         }
         catch (OperationCanceledException)
         {
@@ -308,6 +332,7 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
+            FinishPersistenceOperation();
             tournamentSaveSemaphore.Release();
         }
     }
@@ -850,5 +875,24 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(RoundMenuItems));
         OnPropertyChanged(nameof(DisplayedRoundCount));
         RaiseCriteriaVisibilityChanged();
+    }
+
+    private void StartPersistenceOperation(string status)
+    {
+        PersistenceProgress = 0;
+        PersistanceStatus = status;
+        IsPersistenceOperationInProgress = true;
+    }
+
+    private void FinishPersistenceOperation()
+    {
+        IsPersistenceOperationInProgress = false;
+        PersistenceProgress = 100;
+        PersistanceStatus = string.Empty;
+    }
+
+    private void UpdatePersistenceProgress(int progress)
+    {
+        PersistenceProgress = Math.Clamp(progress, 0, 100);
     }
 }
