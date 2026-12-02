@@ -695,7 +695,7 @@ public class TournamentTests
         };
         string originalName = tournament.Name;
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => tournament.ApplySettings(settings));
+        Assert.Throws<ArgumentException>(() => tournament.ApplySettings(settings));
         Assert.Equal(originalName, tournament.Name);
     }
 

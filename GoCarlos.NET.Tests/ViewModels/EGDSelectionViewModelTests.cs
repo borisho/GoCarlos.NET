@@ -15,45 +15,51 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using CommunityToolkit.Mvvm.Messaging;
-using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Messages;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.ViewModels;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
-public sealed class EGDSelectionMessengerCollection;
-
 public class EGDSelectionViewModelTests
 {
     [Fact]
-    public void SendSelectedPlayer_SendsPlayerMessageAndClosesWindow()
+    public void SelectPlayer_SendsPlayerMessageAndRequestsClose()
     {
         object recipient = new();
         EGD_Data? receivedPlayer = null;
         EGD_Data selectedPlayer = new() { Name = "Test", Last_Name = "Player" };
-        FakeCloseable window = new();
+        EGDSelectionViewModel viewModel = new([selectedPlayer])
+        {
+            SelectedItem = selectedPlayer
+        };
+        int closeRequests = 0;
+        viewModel.CloseRequested += OnCloseRequested;
 
         WeakReferenceMessenger messenger = WeakReferenceMessenger.Default;
         messenger.Register<EGDSelectionMessage>(recipient, (_, message) => receivedPlayer = message.Value);
 
         try
         {
-            EGDSelectionViewModel.SendSelectedPlayer(window, selectedPlayer);
+            viewModel.SelectPlayerCommand.Execute(null);
 
             Assert.Same(selectedPlayer, receivedPlayer);
-            Assert.Equal(1, window.CloseCount);
+            Assert.Equal(1, closeRequests);
         }
         finally
         {
             messenger.UnregisterAll(recipient);
+            viewModel.CloseRequested += OnCloseRequested;
         }
+
+        void OnCloseRequested(object? sender, EventArgs e) => closeRequests++;
     }
 
-    private sealed class FakeCloseable : ICloseable
+    [Fact]
+    public void SelectPlayer_WithNoSelection_IsDisabled()
     {
-        public int CloseCount { get; private set; }
+        EGDSelectionViewModel viewModel = new([new()]);
 
-        public void Close() => CloseCount++;
+        Assert.False(viewModel.SelectPlayerCommand.CanExecute(null));
     }
 }
