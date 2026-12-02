@@ -199,12 +199,12 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void LoadTournament()
+    private async Task LoadTournamentAsync()
     {
         LoadedTournamentState loadedState;
         try
         {
-            Tournament? loadedTournament = tournamentFileService.LoadTournament();
+            Tournament? loadedTournament = await tournamentFileService.LoadTournamentAsync();
             if (loadedTournament is null) return;
 
             loadedState = PrepareLoadedTournament(loadedTournament);

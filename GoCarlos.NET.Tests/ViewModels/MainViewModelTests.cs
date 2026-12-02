@@ -650,7 +650,7 @@ public class MainViewModelTests
         Func<Tournament?>? load = null,
         Func<Tournament, Task>? save = null) : ITournamentFileService
     {
-        public Tournament? LoadTournament() => load?.Invoke();
+        public Task<Tournament?> LoadTournamentAsync() => Task.FromResult(load?.Invoke());
 
         public Task SaveTournamentAsync(Tournament tournament) =>
             save?.Invoke(tournament) ?? Task.CompletedTask;

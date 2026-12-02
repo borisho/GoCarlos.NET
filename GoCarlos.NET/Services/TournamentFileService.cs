@@ -27,7 +27,7 @@ public sealed class TournamentFileService : ITournamentFileService
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-    public Tournament? LoadTournament()
+    public async Task<Tournament?> LoadTournamentAsync()
     {
         OpenFileDialog dialog = new()
         {
@@ -38,8 +38,12 @@ public sealed class TournamentFileService : ITournamentFileService
 
         if (dialog.ShowDialog() != true) return null;
 
-        string json = File.ReadAllText(dialog.FileName);
-        return TournamentPersistence.Deserialize(json);
+        string fileName = dialog.FileName;
+        return await Task.Run(() =>
+        {
+            string json = File.ReadAllText(fileName);
+            return TournamentPersistence.Deserialize(json);
+        });
     }
 
     public async Task SaveTournamentAsync(Tournament tournament)
@@ -53,8 +57,13 @@ public sealed class TournamentFileService : ITournamentFileService
 
         if (dialog.ShowDialog() != true) return;
 
-        string json = TournamentPersistence.Serialize(tournament);
+        string filename = dialog.FileName;
         using CancellationTokenSource tokenSource = new(Timeout);
-        await File.WriteAllTextAsync(dialog.FileName, json, tokenSource.Token);
+
+        await Task.Run(async () =>
+        {
+            string json = TournamentPersistence.Serialize(tournament);
+            await File.WriteAllTextAsync(filename, json, tokenSource.Token);
+        }, tokenSource.Token);
     }
 }
