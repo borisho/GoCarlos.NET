@@ -246,6 +246,28 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void RoundMenuItems_RoundCountChange_NotifiesOnChange()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        IReadOnlyList<RoundMenuItem> originalItems = viewModel.RoundMenuItems;
+        int roundMenuNotifications = 0;
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.RoundMenuItems))
+            {
+                roundMenuNotifications++;
+            }
+        };
+
+        viewModel.Tournament.NumberOfRounds = 2;
+        viewModel.RefreshCurrentRound();
+
+        Assert.Equal(2, viewModel.RoundMenuItems.Count);
+        Assert.NotSame(originalItems, viewModel.RoundMenuItems);
+        Assert.True(roundMenuNotifications > 0);
+    }
+
+    [Fact]
     public void MakePairings_UnexpectedGeneratorFailure_ShowsErrorAndKeepsViewModelUsable()
     {
         List<string> errors = [];

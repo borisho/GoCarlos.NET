@@ -822,6 +822,8 @@ public partial class MainViewModel : ObservableObject
     private void CallPropertyChangedEvent()
     {
         OnPropertyChanged(string.Empty);
+        OnPropertyChanged(nameof(RoundMenuItems));
+        OnPropertyChanged(nameof(DisplayedRoundCount));
         IncreaseRoundCommand.NotifyCanExecuteChanged();
         DecreaseRoundCommand.NotifyCanExecuteChanged();
         DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
@@ -844,6 +846,9 @@ public partial class MainViewModel : ObservableObject
         tournament?.CriteriaSettings.Criterias.CollectionChanged -= OnCriteriasChanged;
         tournament = newTournament;
         tournament.CriteriaSettings.Criterias.CollectionChanged += OnCriteriasChanged;
+        roundMenuItems = [];
+        OnPropertyChanged(nameof(RoundMenuItems));
+        OnPropertyChanged(nameof(DisplayedRoundCount));
         RaiseCriteriaVisibilityChanged();
     }
 }
