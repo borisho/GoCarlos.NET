@@ -14,21 +14,32 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.ViewModels;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 
 namespace GoCarlos.NET;
 
-public partial class EGDSelectionWindow : Window, ICloseable
+public partial class EGDSelectionWindow : Window
 {
+    private EGDSelectionViewModel? _subscribedViewModel;
+
     public EGDSelectionWindow()
     {
         InitializeComponent();
     }
+
+    public EGDSelectionWindow(EGDSelectionViewModel viewModel) : this()
+    {
+        DataContext = viewModel;
+        _subscribedViewModel = viewModel;
+        _subscribedViewModel.CloseRequested += OnCloseRequested;
+    }
+
+    private void OnCloseRequested(object? sender, EventArgs e) => Close();
 
     private void ListViewItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -37,12 +48,30 @@ public partial class EGDSelectionWindow : Window, ICloseable
             if (DataContext is EGDSelectionViewModel viewModel)
             {
                 EGD_Data? selectedItem = listBoxItem.DataContext as EGD_Data;
-                if (viewModel.SelectedItem == selectedItem && selectedItem is not null)
+                if (selectedItem is not null)
                 {
-                    EGDSelectionViewModel.SendSelectedPlayer(this, selectedItem);
+                    bool wasAlreadySelected = ReferenceEquals(viewModel.SelectedItem, selectedItem);
+                    viewModel.SelectedItem = selectedItem;
+
+                    if (wasAlreadySelected)
+                    {
+                        viewModel.SelectPlayerCommand.Execute(null);
+                    }
+
                     e.Handled = false;
                 }
             }
         }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.CloseRequested -= OnCloseRequested;
+            _subscribedViewModel = null;
+        }
+
+        base.OnClosed(e);
     }
 }

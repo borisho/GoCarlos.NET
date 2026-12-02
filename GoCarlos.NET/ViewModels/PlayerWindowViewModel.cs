@@ -231,7 +231,7 @@ public partial class PlayerWindowViewModel : ObservableRecipient, IRecipient<EGD
         get
         {
             if (!int.TryParse(Data.Gor, out int rating))
-                rating = -1000; 
+                rating = -1000;
 
             return Utils.GetGradeFromRating(rating);
         }
@@ -285,11 +285,8 @@ public partial class PlayerWindowViewModel : ObservableRecipient, IRecipient<EGD
                 else if (data_list.Players.Length > 1)
                 {
                     IsActive = true;
-
-                    EGDSelectionWindow listViewWindow = new()
-                    {
-                        DataContext = new EGDSelectionViewModel(data_list.Players)
-                    };
+                    EGDSelectionViewModel viewModel = new(data_list.Players);
+                    EGDSelectionWindow listViewWindow = new(viewModel);
                     listViewWindow.ShowDialog();
 
                     IsActive = false;
