@@ -107,7 +107,7 @@ public class SettingsViewModelTests
 
     private sealed class NoOpTournamentFileService : ITournamentFileService
     {
-        public Tournament? LoadTournament() => null;
+        public Task<Tournament?> LoadTournamentAsync() => Task.FromResult<Tournament?>(null);
 
         public Task SaveTournamentAsync(Tournament tournament) => Task.CompletedTask;
     }

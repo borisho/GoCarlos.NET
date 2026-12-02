@@ -21,6 +21,6 @@ namespace GoCarlos.NET.Services;
 
 public interface ITournamentFileService
 {
-    Tournament? LoadTournament();
+    Task<Tournament?> LoadTournamentAsync();
     Task SaveTournamentAsync(Tournament tournament);
 }
