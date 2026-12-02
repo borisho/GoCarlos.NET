@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -65,7 +66,8 @@ public class Tournament()
             {
                 throw new ArgumentException("Number of rounds must be at least 1!");
             }
-            else if (value > 10)
+            
+            if (value > 10)
             {
                 throw new ArgumentException("Number of rounds must be at most 10!");
             }
@@ -79,6 +81,54 @@ public class Tournament()
     public decimal SuperGroupGap { get; set; } = 2M;
     public decimal TopGroupBar { get; set; } = 29M;
     public decimal BottomGroupBar { get; set; } = 0M;
+
+    public void ApplySettings(TournamentSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (settings.NumberOfRounds is < 1 or > 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(settings), 
+                "Number of rounds must be between 1 and 10.");
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.Name))
+        {
+            throw new ArgumentException("Tournament name must not be empty.", nameof(settings));
+        }
+
+        if (settings.HandicapReduction < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(settings),
+                "Handicap reduction must not be negative.");
+        }
+
+        ArgumentNullException.ThrowIfNull(settings.C1);
+        ArgumentNullException.ThrowIfNull(settings.C2);
+        ArgumentNullException.ThrowIfNull(settings.C3);
+        ArgumentNullException.ThrowIfNull(settings.C4);
+        ArgumentNullException.ThrowIfNull(settings.C5);
+
+        CriteriaSettings.Criterias[0] = settings.C1;
+        CriteriaSettings.Criterias[1] = settings.C2;
+        CriteriaSettings.Criterias[2] = settings.C3;
+        CriteriaSettings.Criterias[3] = settings.C4;
+        CriteriaSettings.Criterias[4] = settings.C5;
+
+        Name = settings.Name;
+        NumberOfRounds = settings.NumberOfRounds;
+        HandicapReduction = settings.HandicapReduction;
+        HandicapMaxNine = settings.HandicapMaxNine;
+        AutomaticTopGroupBar = settings.AutomaticTopGroupBar;
+        SuperGroupGap = settings.SuperGroupGap;
+        TopGroupBar = settings.TopGroupBar;
+        BottomGroupBar = settings.BottomGroupBar;
+        AvoidSameCityPairing = settings.AvoidSameCityPairing;
+        HandicapBasedMm = settings.HandicapBasedMm;
+        TopGroupPairingMethod = settings.TopGroupPairingMethod;
+        PairingMethod = settings.PairingMethod;
+        AdditionMethod = settings.AdditionMethod;
+    }
 
     public void UpdatePlayerPlayingRounds(Player player)
     {

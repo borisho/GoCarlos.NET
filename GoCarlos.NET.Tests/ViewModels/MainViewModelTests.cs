@@ -17,7 +17,8 @@
 using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
-using GoCarlos.NET.Services;
+using GoCarlos.NET.Services.Api;
+using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;

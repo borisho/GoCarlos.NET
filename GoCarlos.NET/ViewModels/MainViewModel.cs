@@ -22,7 +22,7 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
-using GoCarlos.NET.Services;
+using GoCarlos.NET.Services.Api;
 using Microsoft.Win32;
 using System;
 using System.Collections;
@@ -395,11 +395,28 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void GoToSettings()
     {
-        SettingsWindow settingsWindow = new()
+        TournamentSettings initialSettings = TournamentSettings.FromTournament(tournament);
+        SettingsViewModel viewModel = new(initialSettings)
         {
-            DataContext = new SettingsViewModel(this)
+            TryApplySettings = ApplyTournamentSettings
         };
+        SettingsWindow settingsWindow = new(viewModel);
         settingsWindow.ShowDialog();
+    }
+
+    private bool ApplyTournamentSettings(TournamentSettings settings)
+    {
+        try
+        {
+            tournament.ApplySettings(settings);
+            RefreshCurrentRound();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            showPersistenceError("Nepodarilo sa aplikovať nastavenia turnaja!\n\n" + ex.Message);
+            return false;
+        }
     }
 
     [RelayCommand]

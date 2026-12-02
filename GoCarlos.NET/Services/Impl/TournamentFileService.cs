@@ -15,13 +15,14 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Services.Api;
 using Microsoft.Win32;
 using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace GoCarlos.NET.Services;
+namespace GoCarlos.NET.Services.Impl;
 
 public sealed class TournamentFileService : ITournamentFileService
 {

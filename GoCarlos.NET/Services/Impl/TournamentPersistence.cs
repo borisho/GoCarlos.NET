@@ -20,7 +20,7 @@ using Newtonsoft.Json;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace GoCarlos.NET.Services;
+namespace GoCarlos.NET.Services.Impl;
 
 public static class TournamentPersistence
 {

@@ -14,7 +14,8 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Services;
+using GoCarlos.NET.Services.Api;
+using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
