@@ -32,7 +32,10 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-
+        _ = StartHostSafelyAsync();
+    }
+    private async Task StartHostSafelyAsync()
+    {
         try
         {
             await StartHostAsync();
@@ -40,8 +43,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Trace.TraceError("Application host startup failed: {0}", ex);
-            _host?.Dispose();
-            _host = null;
+            StopAndDisposeHost();
             MessageBox.Show(
                 "Chyba pri spúšťaní aplikácie:\n\n" + ex.Message,
                 "Chyba",
@@ -71,15 +73,20 @@ public partial class App : Application
         MainWindow.Show();
     }
 
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnExit(ExitEventArgs e)
     {
+        StopAndDisposeHost();
+        base.OnExit(e);
+    }
+
+    private void StopAndDisposeHost()
+    {
+        IHost? host = _host;
+        _host = null;
+
         try
         {
-            if (_host is not null)
-            {
-                await _host.StopAsync();
-            }
-
+            host?.StopAsync().GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
@@ -87,9 +94,7 @@ public partial class App : Application
         }
         finally
         {
-            _host?.Dispose();
-            _host = null;
-            base.OnExit(e);
+            host?.Dispose();
         }
     }
 }
