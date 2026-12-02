@@ -33,6 +33,7 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         <Grid.RowDefinitions>
             <RowDefinition Height="20"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Menu Grid.Row="0">
             <MenuItem Header="Nastavenia turnaja">
@@ -103,5 +104,14 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                 </TabItem>
             </TabControl>
         </DockPanel>
+        <StatusBar Grid.Row="2" Height="22" Visibility="{Binding BarVisibility}">
+            <StatusBarItem>
+                <ProgressBar Width="200" Height="16" IsIndeterminate="False" Minimum="0" Maximum="100"
+                             Value="{Binding PersistenceProgress}" Visibility="{Binding BarVisibility}"/>
+            </StatusBarItem>
+            <StatusBarItem>
+                <TextBlock Text="{Binding PersistanceStatus}" VerticalAlignment="Center"/>
+            </StatusBarItem>
+        </StatusBar>
     </Grid>
 </Window>

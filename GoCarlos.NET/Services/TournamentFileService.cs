@@ -27,7 +27,9 @@ public sealed class TournamentFileService : ITournamentFileService
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-    public async Task<Tournament?> LoadTournamentAsync()
+    public Task<Tournament?> LoadTournamentAsync() => LoadTournamentAsync(null);
+
+    public async Task<Tournament?> LoadTournamentAsync(IProgress<int>? progress)
     {
         OpenFileDialog dialog = new()
         {
@@ -38,15 +40,22 @@ public sealed class TournamentFileService : ITournamentFileService
 
         if (dialog.ShowDialog() != true) return null;
 
+        progress?.Report(10);
         string fileName = dialog.FileName;
         return await Task.Run(() =>
         {
+            progress?.Report(25);
             string json = File.ReadAllText(fileName);
-            return TournamentPersistence.Deserialize(json);
+            progress?.Report(75);
+            Tournament loaded = TournamentPersistence.Deserialize(json);
+            progress?.Report(100);
+            return loaded;
         });
     }
 
-    public async Task SaveTournamentAsync(Tournament tournament)
+    public Task SaveTournamentAsync(Tournament tournament) => SaveTournamentAsync(tournament, null);
+
+    public async Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress)
     {
         SaveFileDialog dialog = new()
         {
@@ -57,13 +66,17 @@ public sealed class TournamentFileService : ITournamentFileService
 
         if (dialog.ShowDialog() != true) return;
 
+        progress?.Report(10);
         string filename = dialog.FileName;
         using CancellationTokenSource tokenSource = new(Timeout);
 
         await Task.Run(async () =>
         {
+            progress?.Report(25);
             string json = TournamentPersistence.Serialize(tournament);
+            progress?.Report(75);
             await File.WriteAllTextAsync(filename, json, tokenSource.Token);
+            progress?.Report(100);
         }, tokenSource.Token);
     }
 }
