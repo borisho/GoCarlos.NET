@@ -16,6 +16,7 @@
 
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
 
 namespace GoCarlos.NET.Tests.Models;
@@ -104,7 +105,7 @@ public class TournamentTests
     [Fact]
     public void UpdatePlayerPlayingRounds_AddsAndRemovesPlayerAcrossAllRounds()
     {
-        tournament.NumberOfRounds = 4;        
+        tournament.NumberOfRounds = 4;
         player.RoundsPlaying.Clear();
         player.RoundsPlaying.Add(1);
         player.RoundsPlaying.Add(3);
@@ -115,7 +116,7 @@ public class TournamentTests
         Assert.Contains(player, tournament.Rounds[1].Players);
         Assert.DoesNotContain(player, tournament.Rounds[2].Players);
         Assert.Contains(player, tournament.Rounds[3].Players);
-        Assert.Equal<sbyte>([ 1, 3 ], player.RoundsPlaying.Order());
+        Assert.Equal<sbyte>([1, 3], player.RoundsPlaying.Order());
     }
 
     [Theory]
@@ -292,9 +293,9 @@ public class TournamentTests
         var opponent = new Player { Grade = "30k" };
         tournament.Rounds[0].AddPlayer(opponent);
         Pairing? pairing = tournament.Rounds[0].AddPairing(player, opponent, 0, false, false);
-        
+
         Assert.NotNull(pairing);
-        
+
         pairing.Handicap = 4;
         pairing.Result = Result.DRAW;
 
@@ -537,7 +538,8 @@ public class TournamentTests
     {
         var regular = new Pairing(
             new Player { Place = 1, Rating = 1800 },
-            new Player { Place = 2, Rating = 1700 }, 0, "", 0) { BoardNumber = 20 };
+            new Player { Place = 2, Rating = 1700 }, 0, "", 0)
+        { BoardNumber = 20 };
         var bye = new Player { Group = Group.Bye, Place = 1 };
         var byePairing = new Pairing(new Player { Place = 3 }, bye, 0, "BYE", 0) { BoardNumber = 1 };
         tournament.Rounds[0].Pairings = [byePairing, regular];
@@ -630,5 +632,83 @@ public class TournamentTests
 
         Assert.Equal(expectedOrder, pairings.OrderBy(p => p.BoardNumber));
         Assert.Equal([1, 2, 3, 4], expectedOrder.Select(p => p.BoardNumber));
+    }
+
+    [Fact]
+    public void ApplySettings_UpdatesTournamentValues()
+    {
+        TournamentSettings settings = new(
+            "Updated", 2, 1, false, false, 3.5m, 28m, 1m, false, false,
+            PairingMethod.Weakest, PairingMethod.Strongest, PairingMethod.Random,
+            CriteriaSettings.AllCriteriaDict[CriteriaType.POV],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
+
+        tournament.ApplySettings(settings);
+
+        Assert.Equal("Updated", tournament.Name);
+        Assert.Equal(2, tournament.NumberOfRounds);
+        Assert.Equal(1, tournament.HandicapReduction);
+        Assert.Equal(3.5m, tournament.SuperGroupGap);
+        Assert.Equal(28m, tournament.TopGroupBar);
+        Assert.Equal(1m, tournament.BottomGroupBar);
+        Assert.False(tournament.HandicapMaxNine);
+        Assert.False(tournament.AutomaticTopGroupBar);
+        Assert.False(tournament.AvoidSameCityPairing);
+        Assert.False(tournament.HandicapBasedMm);
+        Assert.Equal(PairingMethod.Weakest, tournament.TopGroupPairingMethod);
+        Assert.Equal(PairingMethod.Strongest, tournament.PairingMethod);
+        Assert.Equal(PairingMethod.Random, tournament.AdditionMethod);
+        Assert.Same(settings.C1, tournament.CriteriaSettings.Criterias[0]);
+        Assert.Same(settings.C2, tournament.CriteriaSettings.Criterias[1]);
+        Assert.Same(settings.C3, tournament.CriteriaSettings.Criterias[2]);
+        Assert.Same(settings.C4, tournament.CriteriaSettings.Criterias[3]);
+        Assert.Same(settings.C5, tournament.CriteriaSettings.Criterias[4]);
+    }
+
+    [Fact]
+    public void ApplySettings_InvalidRounds_DoesNotMutateTournament()
+    {
+        string originalName = tournament.Name;
+        TournamentSettings settings = new(
+            "Invalid", 11, 1, false, false, 3.5m, 28m, 1m, false, false,
+            PairingMethod.Weakest, PairingMethod.Strongest, PairingMethod.Random,
+            CriteriaSettings.AllCriteriaDict[CriteriaType.POV],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tournament.ApplySettings(settings));
+        Assert.Equal(originalName, tournament.Name);
+        Assert.Equal(3, tournament.NumberOfRounds);
+    }
+
+    [Fact]
+    public void ApplySettings_InvalidName_DoesNotMutateTournament()
+    {
+        TournamentSettings settings = TournamentSettings.FromTournament(tournament) with
+        {
+            Name = "    "
+        };
+        string originalName = tournament.Name;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tournament.ApplySettings(settings));
+        Assert.Equal(originalName, tournament.Name);
+    }
+
+    [Fact]
+    public void ApplySettings_NegativeHandicapReduction_DoesNotMutateTournament()
+    {
+        TournamentSettings settings = TournamentSettings.FromTournament(tournament) with
+        {
+            HandicapReduction = -1
+        };
+        int originalReduction = tournament.HandicapReduction;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tournament.ApplySettings(settings));
+        Assert.Equal(originalReduction, tournament.HandicapReduction);
     }
 }

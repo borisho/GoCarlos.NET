@@ -15,7 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
-using GoCarlos.NET.Services;
+using GoCarlos.NET.Services.Impl;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 

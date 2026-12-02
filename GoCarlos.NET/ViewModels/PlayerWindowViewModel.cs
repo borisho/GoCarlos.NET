@@ -22,7 +22,7 @@ using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Messages;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
-using GoCarlos.NET.Services;
+using GoCarlos.NET.Services.Impl;
 using Newtonsoft.Json;
 using System;
 using System.Collections.ObjectModel;

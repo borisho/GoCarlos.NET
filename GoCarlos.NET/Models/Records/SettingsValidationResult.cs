@@ -1,4 +1,4 @@
-// Copyright (C) 2023 Boris Dovčík
+﻿// Copyright (C) 2023 Boris Dovčík
 // This file is part of GoCarlos.NET.
 //
 // GoCarlos.NET is free software: you can redistribute it and/or modify it
@@ -14,16 +14,12 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Models;
-using System;
-using System.Threading.Tasks;
+using System.Collections.Generic;
 
-namespace GoCarlos.NET.Services;
+namespace GoCarlos.NET.Models.Records;
 
-public interface ITournamentFileService
+public sealed record SettingsValidationResult(
+    ParsedSettings? Parsed,
+    IReadOnlyList<string> Errors)
 {
-    Task<Tournament?> LoadTournamentAsync();
-    Task SaveTournamentAsync(Tournament tournament);
-    Task<Tournament?> LoadTournamentAsync(IProgress<int>? progress) => LoadTournamentAsync();
-    Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress) => SaveTournamentAsync(tournament);
 }

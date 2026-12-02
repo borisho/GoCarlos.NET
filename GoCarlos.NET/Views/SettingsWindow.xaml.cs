@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.ViewModels;
+using System;
 using System.ComponentModel;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -23,11 +23,27 @@ using System.Windows.Input;
 
 namespace GoCarlos.NET;
 
-public partial class SettingsWindow : Window, ICloseable
+public partial class SettingsWindow : Window
 {
+    private bool isCloseRequested;
+    private SettingsViewModel? subscribedViewModel;
+
     public SettingsWindow()
     {
         InitializeComponent();
+    }
+
+    public SettingsWindow(SettingsViewModel viewModel) : this()
+    {
+        DataContext = viewModel;
+        subscribedViewModel = viewModel;
+        subscribedViewModel.CloseRequested += OnCloseRequested;
+    }
+
+    private void OnCloseRequested(object? sender, EventArgs e)
+    {
+        isCloseRequested = true;
+        Close();
     }
 
     private void Numeric_PreviewTextInput(object sender, TextCompositionEventArgs e)
@@ -47,11 +63,26 @@ public partial class SettingsWindow : Window, ICloseable
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (DataContext is SettingsViewModel svm)
+        if (!isCloseRequested && DataContext is SettingsViewModel viewModel)
         {
-            svm.mvm.RefreshCurrentRound();
+            e.Cancel = true;
+            viewModel.CancelCommand.Execute(null);
+            return;
         }
 
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        try
+        {
+            subscribedViewModel?.CloseRequested -= OnCloseRequested;
+        }
+        finally
+        {
+            subscribedViewModel = null;
+            base.OnClosed(e);
+        }
     }
 }

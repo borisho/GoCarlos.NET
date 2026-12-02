@@ -18,7 +18,7 @@ using System;
 using System.Net.Http;
 using System.Threading.Tasks;
 
-namespace GoCarlos.NET.Services;
+namespace GoCarlos.NET.Services.Impl;
 
 public static class EGDService
 {

@@ -99,12 +99,11 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                                  PreviewTextInput="Numeric_PreviewTextInput"
                                  Text="{Binding BottomGroupBar, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 
-                        <Button Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2"
-                                HorizontalAlignment="Left"
-                                Width="200" Height="20"
-                                Content="Uložiť zmeny"
-                                CommandParameter="{Binding ElementName=Settings}"
-                                Command="{Binding SaveAndExitCommand}"/>
+                        <StackPanel Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal">
+                            <Button Width="200" Height="20" Margin="0 0 10 0" Content="Uložiť zmeny"
+                                    Command="{Binding SaveCommand}"/>
+                            <Button Width="100" Height="20" Content="Zrušiť" Command="{Binding CancelCommand}"/>
+                        </StackPanel>
                     </Grid>
                 </TabItem>
                 <TabItem Header="Losovanie">
@@ -147,8 +146,8 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                         <Label Grid.Row="3" Grid.Column="1">Dosadzovanie do skupiny</Label>
                         <ComboBox Grid.Row="3" Grid.Column="2" Margin="5 2" MinWidth="115px"
                                   HorizontalAlignment="Stretch"
-                                  ItemsSource="{Binding GroupAdditionCollection}"
-                                  SelectedItem="{Binding SelectedGroupAdditionMethod, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                  ItemsSource="{Binding AdditionCollection}"
+                                  SelectedItem="{Binding SelectedAdditionMethod, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 
 
                         <!-- Redukcia hendikepu -->
@@ -183,12 +182,11 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                                   HorizontalAlignment="Center"
                                   IsChecked="{Binding AvoidSameCityPairing, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 
-                        <Button Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2"
-                                HorizontalAlignment="Left"
-                                Width="200" Height="20"
-                                Content="Uložiť zmeny"
-                                CommandParameter="{Binding ElementName=Settings}"
-                                Command="{Binding SaveAndExitCommand}"/>
+                        <StackPanel Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal">
+                            <Button Width="200" Height="20" Margin="0 0 10 0" Content="Uložiť zmeny"
+                                    Command="{Binding SaveCommand}"/>
+                            <Button Width="100" Height="20" Content="Zrušiť" Command="{Binding CancelCommand}"/>
+                        </StackPanel>
                     </Grid>
                 </TabItem>
                 <TabItem Header="Kritériá">
@@ -283,12 +281,11 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                             </ListView.View>
                         </ListView>
 
-                        <Button Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2"
-                                HorizontalAlignment="Left"
-                                Width="200" Height="20"
-                                Content="Uložiť zmeny"
-                                CommandParameter="{Binding ElementName=Settings}"
-                                Command="{Binding SaveAndExitCommand}"/>
+                        <StackPanel Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal">
+                            <Button Width="200" Height="20" Margin="0 0 10 0" Content="Uložiť zmeny"
+                                    Command="{Binding SaveCommand}"/>
+                            <Button Width="100" Height="20" Content="Zrušiť" Command="{Binding CancelCommand}"/>
+                        </StackPanel>
                     </Grid>
                 </TabItem>
             </TabControl>
