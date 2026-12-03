@@ -29,23 +29,6 @@ public partial class PairingsUserControl : UserControl
         InitializeComponent();
     }
 
-    private void DataGridCell_PreviewMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (DataContext is not MainViewModel viewModel
-            || sender is not DataGridCell dataGridCell
-            || dataGridCell.DataContext is not PairingViewModel pairing)
-            return;
-
-        viewModel.SelectedPairing = pairing;
-
-        if (viewModel.EditPairingResultCommand.CanExecute(pairing))
-        {
-            viewModel.EditPairingResultCommand.Execute(pairing);
-            e.Handled = true;
-        }
-
-    }
-
     private void Pairings_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is not DataGrid grid || DataContext is not MainViewModel viewModel) return;
@@ -82,5 +65,24 @@ public partial class PairingsUserControl : UserControl
             viewModel.SelectedPairing = null;
             e.Handled = true;
         }
+    }
+
+    private void DataGridCell_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left) return;
+
+        if (DataContext is not MainViewModel viewModel
+            || sender is not DataGridCell dataGridCell
+            || dataGridCell.DataContext is not PairingViewModel pairing)
+            return;
+
+        viewModel.SelectedPairing = pairing;
+
+        if (viewModel.EditPairingResultCommand.CanExecute(pairing))
+        {
+            viewModel.EditPairingResultCommand.Execute(pairing);
+            e.Handled = true;
+        }
+
     }
 }

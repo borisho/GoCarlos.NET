@@ -120,7 +120,7 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                 <DataGridTextColumn Header="Výsledok" Binding="{Binding Results, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
                     <DataGridTextColumn.CellStyle>
                         <Style TargetType="{x:Type DataGridCell}">
-                            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="DataGridCell_PreviewMouseDown"/>
+                            <EventSetter Event="MouseDoubleClick" Handler="DataGridCell_MouseDoubleClick"/>
                         </Style>
                     </DataGridTextColumn.CellStyle>
                 </DataGridTextColumn>
