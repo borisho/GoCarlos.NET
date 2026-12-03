@@ -36,9 +36,9 @@ public class EgdDataViewModelTests
         source.Name = "Changed source";
 
         Assert.Equal("Test", viewModel.Name);
-        Assert.Equal("Player", viewModel.Name);
-        Assert.Equal("Club", viewModel.Name);
-        Assert.Equal("2200", viewModel.Name);
+        Assert.Equal("Player", viewModel.Last_Name);
+        Assert.Equal("Club", viewModel.Club);
+        Assert.Equal("2200", viewModel.Gor);
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public class EgdDataViewModelTests
         viewModel.Name = "Changed";
 
         Assert.Equal("Test", first.Name);
-        Assert.Equal("Player", first.Name);
-        Assert.Equal("5k", first.Name);
-        Assert.Equal("2200", first.Name);
+        Assert.Equal("Player", first.Last_Name);
+        Assert.Equal("5k", first.Grade);
+        Assert.Equal("2200", first.Gor);
     }
 }
