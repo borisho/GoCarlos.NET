@@ -194,12 +194,98 @@ public class MainViewModelTests
         Pairing pairing = AddPairingToFirstRound(viewModel);
         viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
 
-        viewModel.EditPairingResultCommand.Execute(null);
-        viewModel.EditPairingResultCommand.Execute(null);
+        PairingViewModel pvm = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
 
-        Assert.NotNull(viewModel.SelectedPairing);
+        viewModel.EditPairingResultCommand.Execute(pvm);
+        viewModel.EditPairingResultCommand.Execute(pvm);
+
+        Assert.False(viewModel.EditPairingResultCommand.CanExecute(null));
+        Assert.True(viewModel.EditPairingResultCommand.CanExecute(pvm));
+
+        viewModel.SelectedPairing = null;
+        Assert.False(viewModel.EditPairingResultCommand.CanExecute(null));
+
+        viewModel.SelectedPairing = pvm;
+        Assert.True(viewModel.EditPairingResultCommand.CanExecute(pvm));
+    }
+
+    [Fact]
+    public void EditPairingResult_NullOrByePairing_CannotExecute()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+
+        Assert.False(viewModel.EditPairingResultCommand.CanExecute(null));
+
+        Player black = CreatePlayer("Alice", "Black");
+        Player bye = new() { Group = Group.Bye };
+        Pairing pairing = new(black, bye, 0, string.Empty, 0)
+        {
+            Result = Result.BLACK_WON
+        };
+        PairingViewModel byeViewModel = new(pairing);
+
+        Assert.False(viewModel.EditPairingResultCommand.CanExecute(byeViewModel));
+        viewModel.EditPairingResultCommand.Execute(byeViewModel);
+
+        Assert.Equal(Result.BLACK_WON, pairing.Result);
+    }
+
+    [Fact]
+    public void EditPairingResult_CyclesThroughAllResults()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        AddPairingToFirstRound(viewModel);
+        PairingViewModel pairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+
+        Result[] expected = 
+        [
+            Result.BLACK_WON,
+            Result.WHITE_WON,
+            Result.DRAW,
+            Result.BOTH_WON,
+            Result.BOTH_LOST,
+            Result.NONE,
+            Result.BLACK_WON
+        ];
+
+        Assert.Equal(Result.NONE, pairing.Pairing.Result);
+
+        foreach (Result result in expected)
+        {
+            viewModel.EditPairingResultCommand.Execute(pairing);
+            Assert.Equal(result, pairing.Pairing.Result);
+        }
+    }
+
+    [Fact]
+    public void EditPairingResult_RecalculateCrietriaAndWallist()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GeneratePlayersCommand.Execute(2);
+        viewModel.MakePairingsCommand.Execute(null);
+
+        PairingViewModel pairingViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        Pairing pairing = pairingViewModel.Pairing;
+        viewModel.SelectedPairing = pairingViewModel;
+        viewModel.IsCurrentRoundCounting = true;
+
+        Assert.Equal(0m, pairing.Black.Points);
+        Assert.Equal(0m, pairing.White.Points);
+
+        viewModel.EditPairingResultCommand.Execute(pairingViewModel);
+
+        PlayerViewModel selectedPairingViewModel = Assert.Single(viewModel.PlayerData.Cast<PlayerViewModel>(),
+            player => ReferenceEquals(player.Player, pairing.Black));
+
+        Assert.Equal(Result.BLACK_WON, pairing.Result);
+        Assert.Equal(1m, selectedPairingViewModel.Points);
+        Assert.Contains("+", selectedPairingViewModel.R1);
+
+        PlayerViewModel white = Assert.Single(viewModel.PlayerData.Cast<PlayerViewModel>(),
+            player => ReferenceEquals(player.Player, pairing.White));
+        Assert.Equal(0m, white.Points);
+        Assert.Contains("-", white.R1);
         Assert.Same(pairing, viewModel.SelectedPairing!.Pairing);
-        Assert.Contains(viewModel.SelectedPairing, viewModel.PairingData.Cast<PairingViewModel>());
     }
 
     [Fact]

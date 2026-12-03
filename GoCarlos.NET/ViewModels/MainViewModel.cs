@@ -54,6 +54,11 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasSelectedPairing), nameof(SelectedPairingIsBye))]
     public partial PairingViewModel? SelectedPairing { get; set; }
 
+    partial void OnSelectedPairingChanged(PairingViewModel? value)
+    {
+        EditPairingResultCommand.NotifyCanExecuteChanged();
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSuitableToDelete))]
     [NotifyCanExecuteChangedFor(nameof(EditSelectedPlayerCommand), nameof(DeleteSelectedPlayerCommand))]
@@ -607,13 +612,20 @@ public partial class MainViewModel : ObservableObject
         RefreshCurrentRound();
     }
 
-    [RelayCommand]
-    private void EditPairingResult()
+    [RelayCommand(CanExecute = nameof(CanEditPairingResult))]
+    private void EditPairingResult(PairingViewModel? pairing)
     {
-        if (SelectedPairing is null || SelectedPairing.Pairing.White.Group != Group.Bye) return;
+        if (!CanEditPairingResult(pairing) || pairing is null) return;
 
-        SelectedPairing.SetResult(Utils.Next(SelectedPairing.Pairing.Result));
+        pairing.SetResult(Utils.Next(pairing.Pairing.Result));
         RefreshCurrentRound();
+    }
+
+    private static bool CanEditPairingResult(PairingViewModel? pairing)
+    {
+        return pairing is not null 
+            && pairing.Pairing.Black.Group != Group.Bye
+            && pairing.Pairing.White.Group != Group.Bye;
     }
 
     [RelayCommand]

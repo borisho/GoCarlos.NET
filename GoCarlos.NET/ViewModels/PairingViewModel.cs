@@ -93,35 +93,26 @@ public partial class PairingViewModel(Pairing pairing) : ObservableObject
     }
     public void SetResult(Result result)
     {
-        RefereeDecision = false;
-        switch (result)
+        string? newSelectedResult = result switch
         {
-            case Result.BLACK_WON:
-                pairing.Result = Result.BLACK_WON;
-                SelectedResult = BLACK_WON;
-                break;
-            case Result.WHITE_WON:
-                pairing.Result = Result.WHITE_WON;
-                SelectedResult = WHITE_WON;
-                break;
-            case Result.BOTH_WON:
-                pairing.Result = Result.BOTH_WON;
-                SelectedResult = BOTH_WON;
-                break;
-            case Result.BOTH_LOST:
-                pairing.Result = Result.BOTH_LOST;
-                SelectedResult = BOTH_LOST;
-                break;
-            case Result.DRAW:
-                pairing.Result = Result.DRAW;
-                SelectedResult = DRAW;
-                break;
-            case Result.NONE:
-                pairing.Result = Result.NONE;
-                SelectedResult = NONE;
-                break;
-            default: break;
-        }
+            Result.BLACK_WON => BLACK_WON,
+            Result.WHITE_WON => WHITE_WON,
+            Result.BOTH_WON => BOTH_WON,
+            Result.BOTH_LOST => BOTH_LOST,
+            Result.DRAW => DRAW,
+            Result.NONE => NONE,
+            _ => null
+        };
+
+        if (newSelectedResult is null) return;
+
+        pairing.Result = result;
+        pairing.ResultByReferee = result is Result.BOTH_WON or Result.BOTH_LOST;
+        selectedResult = newSelectedResult;
+
+        OnPropertyChanged(nameof(SelectedResult));
+        OnPropertyChanged(nameof(RefereeDecision));
+        OnPropertyChanged(nameof(Results));
     }
     public Pairing Pairing { get => pairing; }
     public int Board { get => pairing.BoardNumber; }
