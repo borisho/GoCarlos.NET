@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace GoCarlos.NET.Services.Api;
@@ -23,4 +24,8 @@ public interface IEgdService
 {
     Task<EGD_Data?> SearchByPinAsync(string pin);
     Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName);
+
+    Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token) => SearchByPinAsync(pin);
+    Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName, CancellationToken token)
+        => SearchByDataAsync(lastName, firstName);
 }

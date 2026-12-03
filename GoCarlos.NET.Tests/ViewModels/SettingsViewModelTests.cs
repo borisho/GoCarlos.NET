@@ -302,6 +302,78 @@ public class SettingsViewModelTests
         void OnCloseRequested(object? sender, EventArgs e) => closeRequests++;
     }
 
+    [Fact]
+    public void Save_WhitescapeTournamentName_IsRejected()
+    {
+        TournamentSettings initial = new(
+            "Turnaj", 5, 2, true, true, 2m, 29m, 0m, true, true,
+            PairingMethod.Cross, PairingMethod.Random, PairingMethod.Weakest,
+            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
+        FakeNotificationService notifications = new();
+        SettingsViewModel viewModel = new(initial, notifications)
+        {
+            Name = "     "
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Contains(notifications.Errors, error => error.Contains("Názov turnaja"));
+    }
+
+    [Fact]
+    public void Save_DuplicateCriteria_IsAllowed()
+    {
+        TournamentSettings initial = new(
+            "Turnaj", 5, 2, true, true, 2m, 29m, 0m, true, true,
+            PairingMethod.Cross, PairingMethod.Random, PairingMethod.Weakest,
+            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
+        FakeNotificationService notifications = new();
+        TournamentSettings? saved = null;
+        SettingsViewModel viewModel = new(initial, notifications)
+        {
+            C2 = CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
+            TryApplySettings = settings =>
+            {
+                saved = settings;
+                return true;
+            }
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Null(notifications.Errors.FirstOrDefault(error => error.Contains("jedinečné")));
+        Assert.NotNull(saved);
+        Assert.Same(saved.C1, saved.C2);
+    }
+
+    [Fact]
+    public void Save_NullCrtiteria_ThrowsArgumentNullException()
+    {
+        TournamentSettings initial = new(
+            "Turnaj", 5, 2, true, true, 2m, 29m, 0m, true, true,
+            PairingMethod.Cross, PairingMethod.Random, PairingMethod.Weakest,
+            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
+            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
+
+        SettingsViewModel viewModel = new(initial, new FakeNotificationService())
+        {
+            C1 = null!
+        };
+
+        Assert.Throws<ArgumentNullException>(() => viewModel.SaveCommand.Execute(null));
+    }
+
     private sealed class NoOpTournamentFileService : ITournamentFileService
     {
         public Task<Tournament?> LoadTournamentAsync() => Task.FromResult<Tournament?>(null);

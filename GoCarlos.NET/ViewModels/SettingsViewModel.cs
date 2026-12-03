@@ -198,7 +198,7 @@ public partial class SettingsViewModel : ObservableObject
         Name == _initialSettings.Name
         && NumberOfRounds == _initialSettings.NumberOfRounds.ToString(CultureInfo.InvariantCulture)
         && HandicapReduction == _initialSettings.HandicapReduction.ToString(CultureInfo.InvariantCulture)
-        && HandicapBasedMm == _initialSettings.HandicapMaxNine
+        && HandicapMaxNine == _initialSettings.HandicapMaxNine
         && AutomaticTopGroupBar == _initialSettings.AutomaticTopGroupBar
         && SuperGroupGap == _initialSettings.SuperGroupGap.ToString(CultureInfo.CurrentCulture)
         && TopGroupBar == _initialSettings.TopGroupBar.ToString(CultureInfo.CurrentCulture)
@@ -305,6 +305,11 @@ public partial class SettingsViewModel : ObservableObject
             validationErrors.Add("Nepodarilo sa nastaviť hranicu BottomGroup!");
         }
 
+        if (string.IsNullOrWhiteSpace(Name))
+        {
+            validationErrors.Add("Názov turnaja nemôže byť prázdny.");
+        }
+
         ParsedSettings parsed = new(
             numberOfRounds,
             handicapReduction,
@@ -326,12 +331,20 @@ public partial class SettingsViewModel : ObservableObject
         return new NormalizedRounds((sbyte)numberOfRounds, null);
     }
 
-    private TournamentSettings CreateTournamentSettings(sbyte numberOfRounds, ParsedSettings parsed) =>
-        new(Name, numberOfRounds, parsed.HandicapReduction, HandicapMaxNine,
+    private TournamentSettings CreateTournamentSettings(sbyte numberOfRounds, ParsedSettings parsed)
+    {
+        ArgumentNullException.ThrowIfNull(C1);
+        ArgumentNullException.ThrowIfNull(C2);
+        ArgumentNullException.ThrowIfNull(C3);
+        ArgumentNullException.ThrowIfNull(C4);
+        ArgumentNullException.ThrowIfNull(C5);
+
+        return new(Name, numberOfRounds, parsed.HandicapReduction, HandicapMaxNine,
             AutomaticTopGroupBar, parsed.SuperGroupGap, parsed.TopGroupBar, parsed.BottomGroupBar,
             AvoidSameCityPairing, HandicapBasedMm, GetPairingMethod(SelectedTopGroupPairingMethod),
             GetPairingMethod(SelectedPairingMethod), GetPairingMethod(SelectedAdditionMethod),
             C1, C2, C3, C4, C5);
+    }
 
     private static string GetPairingMethodName(PairingMethod method) => method switch
     {

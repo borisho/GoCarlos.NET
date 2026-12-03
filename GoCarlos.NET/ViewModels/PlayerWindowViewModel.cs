@@ -16,21 +16,17 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.Mvvm.Messaging;
-using GoCarlos.NET.Events;
-using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
-using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
 
 namespace GoCarlos.NET.ViewModels;
 
@@ -46,6 +42,7 @@ public partial class PlayerWindowViewModel : ObservableRecipient
     private readonly IEgdSelectionDialogService _dialogService;
     private EgdDataViewModel? _subscribedDataViewModel;
     private ObservableCollection<RoundSelectionViewModel> _roundSelection = [];
+    private CancellationTokenSource? _searchCancellation;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SearchByPinCommand), nameof(SearchByDataCommand))]
@@ -204,10 +201,17 @@ public partial class PlayerWindowViewModel : ObservableRecipient
     {
         if (!CanSearchByPin()) return;
 
+        CancelActiveSearch();
+        using CancellationTokenSource cancellation = new();
+        _searchCancellation = cancellation;
+
         try
         {
             IsBusy = true;
-            EGD_Data? data = await _egdService.SearchByPinAsync(Data.Pin_Player.Trim());
+            EGD_Data? data = await _egdService.SearchByPinAsync(
+                Data.Pin_Player.Trim(), cancellation.Token);
+
+            if (cancellation.IsCancellationRequested) return;
 
             if (data is not null && data.Retcode == "Ok")
                 Data.ApplyForm(data);
@@ -216,13 +220,17 @@ public partial class PlayerWindowViewModel : ObservableRecipient
             else
                 _notificationService.ShowError("EGD retcode: " + data.Retcode);
         }
-
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
         catch (Exception e)
         {
             _notificationService.ShowError(e.Message);
         }
         finally
         {
+            if (ReferenceEquals(_searchCancellation, cancellation))
+                _searchCancellation = null;
             IsBusy = false;
         }
     }
@@ -234,10 +242,17 @@ public partial class PlayerWindowViewModel : ObservableRecipient
     {
         if (!CanSearchByData()) return;
 
+        CancelActiveSearch();
+        using CancellationTokenSource cancellation = new();
+        _searchCancellation = cancellation;
+
         try
         {
             IsBusy = true;
-            EGD_DataList? dataList = await _egdService.SearchByDataAsync(Data.Last_Name.Trim(), Data.Name.Trim());
+            EGD_DataList? dataList = await _egdService.SearchByDataAsync(
+                Data.Last_Name.Trim(), Data.Name.Trim(), cancellation.Token);
+
+            if (cancellation.IsCancellationRequested) return;
 
             if (dataList is null)
                 _notificationService.ShowError("Chyba odpovedi z EGD");
@@ -257,20 +272,22 @@ public partial class PlayerWindowViewModel : ObservableRecipient
             else
                 _notificationService.ShowError("EGD retcode: " + dataList.Retcode);
         }
-
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
         catch (Exception e)
         {
             _notificationService.ShowError(e.Message);
         }
         finally
         {
+            if (ReferenceEquals(_searchCancellation, cancellation))
+                _searchCancellation = null;
             IsBusy = false;
         }
     }
 
-    private bool CanSearchByData() => !IsBusy
-        && Data.Last_Name.Trim().Length > 1
-        && Data.Name.Trim().Length >= 0;
+    private bool CanSearchByData() => !IsBusy && Data.Last_Name.Trim().Length > 1;
 
     [RelayCommand(CanExecute = nameof(CanEditPlayer))]
     private void EditPlayer()
@@ -336,7 +353,17 @@ public partial class PlayerWindowViewModel : ObservableRecipient
 
     protected override void OnDeactivated()
     {
+        CancelActiveSearch();
         _subscribedDataViewModel?.PropertyChanged -= OnEgdDataViewModelPropertyChanged;
         _subscribedDataViewModel = null;
+    }
+
+    private void CancelActiveSearch()
+    {
+        if (_searchCancellation is null) return;
+
+        _searchCancellation.Cancel();
+        _searchCancellation.Dispose();
+        _searchCancellation = null;
     }
 }

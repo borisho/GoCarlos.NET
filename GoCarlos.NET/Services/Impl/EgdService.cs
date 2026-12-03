@@ -19,6 +19,7 @@ using GoCarlos.NET.Services.Api;
 using Newtonsoft.Json;
 using System;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace GoCarlos.NET.Services.Impl;
@@ -37,24 +38,29 @@ public sealed class EgdService : IEgdService
         _client = new HttpClient(socketsHandler);
     }
 
-    public async Task<EGD_Data?> SearchByPinAsync(string pin)
+    public Task<EGD_Data?> SearchByPinAsync(string pin) => SearchByPinAsync(pin, CancellationToken.None);
+
+    public async Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token)
     {
         string json = await GetJsonAsync("https://www.europeangodatabase.eu/EGD/GetPlayerDataByPIN.php?pin="
-            + Uri.EscapeDataString(pin));
+            + Uri.EscapeDataString(pin), token);
         return JsonConvert.DeserializeObject<EGD_Data>(json);
     }
 
-    public async Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName)
+    public Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName)
+        => SearchByDataAsync(lastName, firstName, CancellationToken.None);
+
+    public async Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName, CancellationToken token)
     {
         string json = await GetJsonAsync("https://www.europeangodatabase.eu/EGD/GetPlayerDataByData.php?lastname="
-            + Uri.EscapeDataString(lastName) + "&name=" + Uri.EscapeDataString(firstName));
+            + Uri.EscapeDataString(lastName) + "&name=" + Uri.EscapeDataString(firstName), token);
         return JsonConvert.DeserializeObject<EGD_DataList>(json);
     }
 
-    private async Task<string> GetJsonAsync(string url)
+    private async Task<string> GetJsonAsync(string url, CancellationToken token)
     {
-        using HttpResponseMessage response = await _client.GetAsync(url).ConfigureAwait(false);
+        using HttpResponseMessage response = await _client.GetAsync(url, token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
     }
 }
