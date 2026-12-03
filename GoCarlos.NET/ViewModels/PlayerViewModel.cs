@@ -32,7 +32,7 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
 
     partial void OnCurrentRoundChanged(sbyte value)
     {
-        OnPropertyChanged(string.Empty);
+        Refresh();
     }
 
     internal Player Player { get => player; }
@@ -57,6 +57,7 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
     }
 
     internal bool IsPlayingRound(sbyte roundNumber) => player.RoundsPlaying.Contains(roundNumber);
+    internal void Refresh() => OnPropertyChanged(string.Empty);
     internal void ApplyExit(Player editedPlayer)
     {
         ArgumentNullException.ThrowIfNull(editedPlayer);
@@ -70,19 +71,19 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
         foreach (sbyte roundNumber in editedPlayer.RoundsPlaying)
             player.RoundsPlaying.Add(roundNumber);
 
-        OnPropertyChanged(string.Empty);
+        Refresh();
     }
 
-    public string R1 => GetRoundResult(0);
-    public string R2 => GetRoundResult(1);
-    public string R3 => GetRoundResult(2);
-    public string R4 => GetRoundResult(3);
-    public string R5 => GetRoundResult(4);
-    public string R6 => GetRoundResult(5);
-    public string R7 => GetRoundResult(6);
-    public string R8 => GetRoundResult(7);
-    public string R9 => GetRoundResult(8);
-    public string R10 => GetRoundResult(9);
+    public string R1 => RoundResult(0);
+    public string R2 => RoundResult(1);
+    public string R3 => RoundResult(2);
+    public string R4 => RoundResult(3);
+    public string R5 => RoundResult(4);
+    public string R6 => RoundResult(5);
+    public string R7 => RoundResult(6);
+    public string R8 => RoundResult(7);
+    public string R9 => RoundResult(8);
+    public string R10 => RoundResult(9);
     public int NrW
     {
         get
@@ -119,6 +120,13 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
     public string EGDSOS { get => ToEGD(player.SOS); }
     public string EGDSOSOS { get => ToEGD(player.SOSOS); }
     public string EGDSODOS { get => ToEGD(player.SODOS); }
+
+    public string RoundResult(int roundIndex)
+    {
+        if (roundIndex is < 0 or > 9)
+            throw new ArgumentOutOfRangeException(nameof(roundIndex), "Round index must be between 0 and 9.");
+        return GetRoundResult((sbyte)roundIndex);
+    }
 
     private static string ToEGD(decimal value) => value % 1 > 0
         ? Math.Floor(value).ToString() + Utils.EQUALS
