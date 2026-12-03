@@ -36,19 +36,8 @@ public static class TournamentExportWriter
         int sodosLength = Math.Max(5, players.Max(p => p.SODOS.ToString().Length));
         int nameLength = Math.Max(4, players.Max(p => p.FullName.Length));
         int clubLength = Math.Max(4, players.Max(p => p.Club.Length));
-        int[] roundLengths =
-        [
-            Math.Max(2, players.Max(p => p.R1.Length)),
-            Math.Max(2, players.Max(p => p.R2.Length)),
-            Math.Max(2, players.Max(p => p.R3.Length)),
-            Math.Max(2, players.Max(p => p.R4.Length)),
-            Math.Max(2, players.Max(p => p.R5.Length)),
-            Math.Max(2, players.Max(p => p.R6.Length)),
-            Math.Max(2, players.Max(p => p.R7.Length)),
-            Math.Max(2, players.Max(p => p.R8.Length)),
-            Math.Max(2, players.Max(p => p.R9.Length)),
-            Math.Max(2, players.Max(p => p.R10.Length)),
-        ];
+        int[] roundLengths = [.. Enumerable.Range(0,10).Select(i 
+            => players.Max(players => players.RoundResult(i).Length))];
 
         string ccr = tournament.CountCurrentRound ? "Po " : "Pred ";
         string roundSuffix = tournament.CountCurrentRound ? ". kole - " : ". kolom - ";
@@ -114,19 +103,8 @@ public static class TournamentExportWriter
         PlayerViewModel[] players = [.. playerSource];
         int nameLength = Math.Max(4, players.Max(p => p.FullName.Length));
         int clubLength = Math.Max(4, players.Max(p => p.Club.Length));
-        int[] roundLengths =
-        [
-            players.Max(p => p.R1.Length),
-            players.Max(p => p.R2.Length),
-            players.Max(p => p.R3.Length),
-            players.Max(p => p.R4.Length),
-            players.Max(p => p.R5.Length),
-            players.Max(p => p.R6.Length),
-            players.Max(p => p.R7.Length),
-            players.Max(p => p.R8.Length),
-            players.Max(p => p.R9.Length),
-            players.Max(p => p.R10.Length),
-        ];
+        int[] roundLengths = [.. Enumerable.Range(0,10).Select(i
+            => players.Max(players => players.RoundResult(i).Length))];
         int pointsLength = players.Max(p => p.EGDPoints.Length);
         int scoreLength = players.Max(p => p.EGDScore.Length);
         int scoreXLength = players.Max(p => p.EGDScoreX.Length);
@@ -203,18 +181,6 @@ public static class TournamentExportWriter
         }
     }
 
-    private static string GetRoundResult(PlayerViewModel player, int round) => round switch
-    {
-        0 => player.R1,
-        1 => player.R2,
-        2 => player.R3,
-        3 => player.R4,
-        4 => player.R5,
-        5 => player.R6,
-        6 => player.R7,
-        7 => player.R8,
-        8 => player.R9,
-        9 => player.R10,
-        _ => "",
-    };
+    private static string GetRoundResult(PlayerViewModel player, int round)
+        => round is >= 0 and < 10 ? player.RoundResult(round) : string.Empty;
 }
