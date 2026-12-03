@@ -56,7 +56,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSuitableToDelete))]
-    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPlayerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditSelectedPlayerCommand), nameof(DeleteSelectedPlayerCommand))]
     public partial PlayerViewModel? SelectedPlayer { get; set; }
 
     [ObservableProperty]
@@ -529,36 +529,39 @@ public partial class MainViewModel : ObservableObject
         RefreshCurrentRound();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditSelectedPlayer))]
     private void EditSelectedPlayer()
     {
-        if (SelectedPlayer is not null)
+        if (!CanEditSelectedPlayer()) return;
+
+        Player existingPlayer = SelectedPlayer!.Player;
+        PlayerWindowViewModel pwvm = new(SelectedPlayer, tournament.NumberOfRounds, false)
         {
-            Player existingPlayer = SelectedPlayer.Player;
-            PlayerWindowViewModel pwvm = new(SelectedPlayer, tournament.NumberOfRounds, false)
+            TryEditPlayer = editedPlayer =>
             {
-                TryEditPlayer = editedPlayer =>
-                {
-                    existingPlayer.Data = editedPlayer.Data;
-                    existingPlayer.Grade = editedPlayer.Grade;
-                    existingPlayer.Rating = editedPlayer.Rating;
-                    existingPlayer.Group = editedPlayer.Group;
-                    existingPlayer.RoundsPlaying.Clear();
-                    foreach (sbyte round in editedPlayer.RoundsPlaying)
-                        existingPlayer.RoundsPlaying.Add(round);
+                existingPlayer.Data = editedPlayer.Data;
+                existingPlayer.Grade = editedPlayer.Grade;
+                existingPlayer.Rating = editedPlayer.Rating;
+                existingPlayer.Group = editedPlayer.Group;
+                existingPlayer.RoundsPlaying.Clear();
+                foreach (sbyte round in editedPlayer.RoundsPlaying)
+                    existingPlayer.RoundsPlaying.Add(round);
 
-                    RefreshCurrentRound();
-                    return true;
-                }
-            };
+                RefreshCurrentRound();
+                return true;
+            }
+        };
 
-            PlayerWindow playerWindow = new(pwvm)
-            {
-                Title = SelectedPlayer.FullName
-            };
-            playerWindow.ShowDialog();
-        }
+        PlayerWindow playerWindow = new(pwvm)
+        {
+            Title = SelectedPlayer.FullName
+        };
+        playerWindow.ShowDialog();
+
     }
+
+    private bool CanEditSelectedPlayer() => SelectedPlayer is not null;
+
 
     [RelayCommand(CanExecute = nameof(CanDeleteSelectedPlayer))]
     private void DeleteSelectedPlayer()

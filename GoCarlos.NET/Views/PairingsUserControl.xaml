@@ -31,17 +31,18 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
             <ColumnDefinition Width="1*"/>
         </Grid.ColumnDefinitions>
         <DataGrid Grid.Column="0"
-                x:Name="Pairings"
-                ItemsSource="{Binding PairingData, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                HorizontalAlignment="Stretch"
-                AutoGenerateColumns="False"
-                CanUserSortColumns="False"
-                CanUserAddRows="False"
-                SelectedItem="{Binding SelectedPairing, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                SelectionMode="Single"
-                SelectionUnit="FullRow"
-                IsReadOnly="True"
-                MouseUp="DataGrid_MouseUp">
+                  x:Name="Pairings"
+                  ItemsSource="{Binding PairingData, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                  HorizontalAlignment="Stretch"
+                  AutoGenerateColumns="False"
+                  CanUserSortColumns="False"
+                  CanUserAddRows="False"
+                  SelectedItem="{Binding SelectedPairing, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                  SelectionMode="Single"
+                  SelectionUnit="FullRow"
+                  IsReadOnly="True"
+                  PreviewMouseLeftButtonDown="Pairings_PreviewMouseLeftButtonDown"
+                  ContextMenuOpening="Pairings_ContextMenuOpening">
             <DataGrid.RowStyle>
                 <Style TargetType="{x:Type DataGridRow}">
                     <Style.Triggers>

@@ -110,7 +110,7 @@ public class PlayerWindowViewModelTests
         PlayerWindowViewModel addViewModel = new(null, 5, false, new FakeEgdService(), new FakeNotificationService());
         Assert.False(addViewModel.EditPlayerCommand.CanExecute(null));
 
-        Player existing = new(new GoCarlos.NET.Models.EGD_Data(), 5);
+        Player existing = new(new EGD_Data(), 5);
         PlayerViewModel existingViewModel = new(new Tournament(5), existing);
         PlayerWindowViewModel editViewModel = new(existingViewModel, 5, false, new FakeEgdService(), new FakeNotificationService());
 
@@ -131,7 +131,7 @@ public class PlayerWindowViewModelTests
     [Fact]
     public void SetPlayingRounds_RemovesRoundsOutsideCurrentCount()
     {
-        Player existing = new(new GoCarlos.NET.Models.EGD_Data(), 5);
+        Player existing = new(new EGD_Data(), 5);
         PlayerViewModel existingViewModel = new(new Tournament(5), existing);
         PlayerWindowViewModel viewModel = new(existingViewModel, 3, false, new FakeEgdService(), new FakeNotificationService());
 

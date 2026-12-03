@@ -15,8 +15,10 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.ViewModels;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace GoCarlos.NET.Views;
 
@@ -25,14 +27,6 @@ public partial class PairingsUserControl : UserControl
     public PairingsUserControl()
     {
         InitializeComponent();
-    }
-
-    private void DataGrid_MouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (e.OriginalSource is ScrollViewer)
-        {
-            ((DataGrid)sender).UnselectAll();
-        }
     }
 
     private void DataGridCell_PreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -48,6 +42,44 @@ public partial class PairingsUserControl : UserControl
                     e.Handled = true;
                 }
             }
+        }
+    }
+
+    private void Pairings_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not DataGrid grid || DataContext is not MainViewModel viewModel) return;
+
+        DataGridRow? row = e.OriginalSource is not DependencyObject source
+            ? null : ItemsControl.ContainerFromElement(grid, source) as DataGridRow;
+
+        if (row is null)
+        {
+            grid.UnselectAll();
+            viewModel.SelectedPlayer = null;
+        }
+    }
+
+    private void Pairings_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not DataGrid grid || DataContext is not MainViewModel viewModel) return;
+
+        Point position = Mouse.GetPosition(grid);
+        HitTestResult hitTest = VisualTreeHelper.HitTest(grid, position);
+        DependencyObject? source = hitTest?.VisualHit;
+        DataGridRow? row = source is null ? null : ItemsControl.ContainerFromElement(grid, source) as DataGridRow;
+
+        if (row?.Item is PairingViewModel pairing)
+        {
+            grid.SelectedItem = pairing;
+            viewModel.SelectedPairing = pairing;
+            viewModel.EditSelectedPairingCommand.NotifyCanExecuteChanged();
+            viewModel.DeleteSelectedPairingCommand.NotifyCanExecuteChanged();
+        }
+        else
+        {
+            grid.UnselectAll();
+            viewModel.SelectedPairing = null;
+            e.Handled = true;
         }
     }
 }
