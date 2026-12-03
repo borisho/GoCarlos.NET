@@ -31,18 +31,19 @@ public partial class PairingsUserControl : UserControl
 
     private void DataGridCell_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (DataContext is MainViewModel viewModel)
+        if (DataContext is not MainViewModel viewModel
+            || sender is not DataGridCell dataGridCell
+            || dataGridCell.DataContext is not PairingViewModel pairing)
+            return;
+
+        viewModel.SelectedPairing = pairing;
+
+        if (viewModel.EditPairingResultCommand.CanExecute(pairing))
         {
-            if (sender is DataGridCell dataGridCell)
-            {
-                viewModel.SelectedPairing = dataGridCell.DataContext as PairingViewModel;
-                if (viewModel.EditPairingResultCommand.CanExecute(viewModel.SelectedPairing))
-                {
-                    viewModel.EditPairingResultCommand.Execute(viewModel.SelectedPairing);
-                    e.Handled = true;
-                }
-            }
+            viewModel.EditPairingResultCommand.Execute(pairing);
+            e.Handled = true;
         }
+
     }
 
     private void Pairings_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
