@@ -98,8 +98,8 @@ public partial class PlayerWindowViewModel : ObservableRecipient
 
         if (_pvm is not null)
         {
-            Data = new(_pvm.Player.Data);
-            GroupType = _pvm.Player.Group;
+            Data = new(_pvm.EgdData);
+            GroupType = _pvm.GroupColor;
         }
 
         OnDataChanged(Data);
@@ -147,7 +147,7 @@ public partial class PlayerWindowViewModel : ObservableRecipient
             .. Enumerable.Range(0, numberOfRounds).Select(round => {
                 sbyte roundNumber = (sbyte)round;
                 bool isSelected = existingSelections.TryGetValue(roundNumber, out bool selected)
-                    ? selected : _pvm?.Player.RoundsPlaying.Contains(roundNumber) ?? true;
+                    ? selected : _pvm?.IsPlayingRound(roundNumber) ?? true;
                 return new RoundSelectionViewModel(roundNumber, isSelected);
             })
         ];

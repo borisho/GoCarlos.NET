@@ -28,13 +28,14 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
     private readonly Player player = player;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Place), nameof(FullName), nameof(State), nameof(Club), nameof(Grade), nameof(Gor), nameof(GroupColor),
-        nameof(R1), nameof(R2), nameof(R3), nameof(R4), nameof(R5), nameof(R6), nameof(R7), nameof(R8), nameof(R9), nameof(R10), nameof(Points),
-        nameof(Score), nameof(ScoreX), nameof(SOS), nameof(SOSOS), nameof(SODOS), nameof(EGDPoints), nameof(EGDScore), nameof(EGDSOS),
-        nameof(EGDSOSOS), nameof(EGDSODOS))]
     public partial sbyte CurrentRound { get; set; } = tournament.CurrentRound;
 
-    public Player Player { get => player; }
+    partial void OnCurrentRoundChanged(sbyte value)
+    {
+        OnPropertyChanged(string.Empty);
+    }
+
+    internal Player Player { get => player; }
 
     public int Place { get => player.Place; }
     public string FullName { get => player.FullName; }
@@ -42,16 +43,36 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
     public string Club { get => player.Data.Club; }
     public string Grade { get => player.Grade; }
     public int Gor { get => player.Rating; }
+    public bool SharedPlace { get => player.SharedPlace; }
     public Group GroupColor
     {
         get => player.Group;
         set
         {
+            if (player.Group == value) return;
+
             player.Group = value;
             OnPropertyChanged(nameof(GroupColor));
         }
     }
-    public bool SharedPlace { get => player.SharedPlace; }
+
+    internal bool IsPlayingRound(sbyte roundNumber) => player.RoundsPlaying.Contains(roundNumber);
+    internal void ApplyExit(Player editedPlayer)
+    {
+        ArgumentNullException.ThrowIfNull(editedPlayer);
+
+        player.Data = new EGD_Data(editedPlayer.Data);
+        player.Grade = editedPlayer.Grade;
+        player.Rating = editedPlayer.Rating;
+        player.Group = editedPlayer.Group;
+
+        player.RoundsPlaying.Clear();
+        foreach (sbyte roundNumber in editedPlayer.RoundsPlaying)
+            player.RoundsPlaying.Add(roundNumber);
+
+        OnPropertyChanged(string.Empty);
+    }
+
     public string R1 => GetRoundResult(0);
     public string R2 => GetRoundResult(1);
     public string R3 => GetRoundResult(2);
@@ -69,7 +90,7 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
             sbyte roundNumber = CurrentRound;
 
             if (!tournament.CountCurrentRound) roundNumber--;
-            
+
             return player.CalculateTotalPlayedWhite(roundNumber);
         }
     }
@@ -170,4 +191,6 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
     {
         return !(left == right);
     }
+
+    internal EGD_Data EgdData => new(player.Data);
 }

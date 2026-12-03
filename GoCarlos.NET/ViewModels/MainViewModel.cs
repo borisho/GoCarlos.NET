@@ -534,19 +534,14 @@ public partial class MainViewModel : ObservableObject
     {
         if (!CanEditSelectedPlayer()) return;
 
-        Player existingPlayer = SelectedPlayer!.Player;
-        PlayerWindowViewModel pwvm = new(SelectedPlayer, tournament.NumberOfRounds, false)
+        PlayerViewModel? selectedPlayer = SelectedPlayer;
+        if (selectedPlayer is null) return;
+
+        PlayerWindowViewModel pwvm = new(selectedPlayer, tournament.NumberOfRounds, false)
         {
             TryEditPlayer = editedPlayer =>
             {
-                existingPlayer.Data = editedPlayer.Data;
-                existingPlayer.Grade = editedPlayer.Grade;
-                existingPlayer.Rating = editedPlayer.Rating;
-                existingPlayer.Group = editedPlayer.Group;
-                existingPlayer.RoundsPlaying.Clear();
-                foreach (sbyte round in editedPlayer.RoundsPlaying)
-                    existingPlayer.RoundsPlaying.Add(round);
-
+                selectedPlayer.ApplyExit(editedPlayer);
                 RefreshCurrentRound();
                 return true;
             }
@@ -554,7 +549,7 @@ public partial class MainViewModel : ObservableObject
 
         PlayerWindow playerWindow = new(pwvm)
         {
-            Title = SelectedPlayer.FullName
+            Title = selectedPlayer.FullName
         };
         playerWindow.ShowDialog();
 
