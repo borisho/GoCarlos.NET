@@ -147,7 +147,10 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
 
     private string GetPairingResult(Pairing pairing)
     {
-        var isBlack = player == pairing.Black;
+        if (!player.Equals(pairing.Black) && !player.Equals(pairing.White))
+            return Utils.EXCLAMATION_MARK;
+
+        var isBlack = player.Equals(pairing.Black);
         var opponent = isBlack ? pairing.White : pairing.Black;
         var color = isBlack ? "b" : "w";
 
@@ -181,7 +184,7 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
     }
     public override int GetHashCode()
     {
-        return HashCode.Combine(player, CurrentRound);
+        return HashCode.Combine(player);
     }
     public static bool operator ==(PlayerViewModel? left, PlayerViewModel? right)
     {

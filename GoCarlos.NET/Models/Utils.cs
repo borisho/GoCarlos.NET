@@ -30,6 +30,7 @@ internal static class Utils
         ?? throw new InvalidOperationException("Application version is not set.");
     public const string BYE = "0+";
     public const string QUESTION_MARK = "?";
+    public const string EXCLAMATION_MARK = "!";
     public const string EQUALS = "=";
     public const string DASH = "-";
     public const string PLUS = "+";

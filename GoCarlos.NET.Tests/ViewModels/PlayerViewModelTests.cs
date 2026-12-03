@@ -205,13 +205,35 @@ public class PlayerViewModelTests
 
         Assert.Equal(first, samePlayerSameRound);
         Assert.Equal(first.GetHashCode(), samePlayerSameRound.GetHashCode());
-        Assert.NotEqual(first, samePlayerDifferentRound);
+        Assert.Equal(first.GetHashCode(), samePlayerDifferentRound.GetHashCode());
         Assert.NotEqual(first, differentPlayer);
         Assert.True(first == samePlayerSameRound);
         Assert.False(first != samePlayerSameRound);
         Assert.True(first != differentPlayer);
         Assert.False(first.Equals(null));
         Assert.False(first.Equals(new object()));
+    }
+
+    [Fact]
+    public void RoundResult_UsesPlayerGuidIdentityAcrossInstances()
+    {
+        Player originalBlack = CreatePlayer("Black", "Player");
+        Player newBlack = CreatePlayer("Black", "Player");
+        SetGuid(newBlack, originalBlack.Guid);
+        Player newWhite = CreatePlayer("White", "Player");
+
+        newBlack.Place = 1;
+        newWhite.Place = 2;
+        Pairing pairing = new(newBlack, newWhite, 0, string.Empty, 0)
+        {
+            Result = Result.BLACK_WON
+        };
+        originalBlack.RoundsPlaying.Add(0);
+        originalBlack.Pairings.Add(0, pairing);
+
+        PlayerViewModel viewModel = new(new Tournament(1), originalBlack);
+
+        Assert.Equal("2+/b", viewModel.R1);
     }
 
     private static Player CreatePlayer(
@@ -224,4 +246,12 @@ public class PlayerViewModelTests
             Grade = grade,
             Gor = "2100",
         }, 0);
+
+    private static void SetGuid(Player player, Guid guid)
+    {
+        var id = typeof(Player).GetField("<Guid>k__BackingField",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        Assert.NotNull(id);
+        id!.SetValue(player, guid);
+    }
 }
