@@ -16,8 +16,6 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.Mvvm.Messaging;
-using GoCarlos.NET.Messages;
 using GoCarlos.NET.Models;
 using System;
 using System.Collections.ObjectModel;
@@ -26,14 +24,16 @@ using System.Windows.Data;
 
 namespace GoCarlos.NET.ViewModels;
 
-public partial class EGDSelectionViewModel : ObservableObject
+public partial class EgdSelectionViewModel : ObservableObject
 {
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SelectPlayerCommand))]
     public partial EGD_Data? SelectedItem { get; set; }
 
-    public EGDSelectionViewModel(EGD_Data[] data)
+    public EgdSelectionViewModel(EGD_Data[] data)
     {
+        ArgumentNullException.ThrowIfNull(data);
+
         ObservableCollection<EGD_Data> players = [.. data];
 
         Players = CollectionViewSource.GetDefaultView(players);
@@ -48,7 +48,6 @@ public partial class EGDSelectionViewModel : ObservableObject
     public void SelectPlayer()
     {
         if (SelectedItem is null) return;
-        WeakReferenceMessenger.Default.Send(new EGDSelectionMessage(SelectedItem));
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 

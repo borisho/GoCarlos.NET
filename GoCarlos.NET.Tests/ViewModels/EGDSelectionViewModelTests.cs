@@ -14,43 +14,35 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using CommunityToolkit.Mvvm.Messaging;
-using GoCarlos.NET.Messages;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.ViewModels;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
-public class EGDSelectionViewModelTests
+public class EgdSelectionViewModelTests
 {
     [Fact]
-    public void SelectPlayer_SendsPlayerMessageAndRequestsClose()
+    public void Constructor_WithNullPlayers_ThrowsArgumentNullException()
     {
-        object recipient = new();
-        EGD_Data? receivedPlayer = null;
+        Assert.Throws<ArgumentNullException>(() => new EgdSelectionViewModel(null!));
+    }
+
+    [Fact]
+    public void SelectPlayer_RequestsCloseWithSelectedItem()
+    {
         EGD_Data selectedPlayer = new() { Name = "Test", Last_Name = "Player" };
-        EGDSelectionViewModel viewModel = new([selectedPlayer])
+        EgdSelectionViewModel viewModel = new([selectedPlayer])
         {
             SelectedItem = selectedPlayer
         };
         int closeRequests = 0;
         viewModel.CloseRequested += OnCloseRequested;
 
-        WeakReferenceMessenger messenger = WeakReferenceMessenger.Default;
-        messenger.Register<EGDSelectionMessage>(recipient, (_, message) => receivedPlayer = message.Value);
+        viewModel.SelectPlayerCommand.Execute(null);
 
-        try
-        {
-            viewModel.SelectPlayerCommand.Execute(null);
-
-            Assert.Same(selectedPlayer, receivedPlayer);
-            Assert.Equal(1, closeRequests);
-        }
-        finally
-        {
-            messenger.UnregisterAll(recipient);
-            viewModel.CloseRequested += OnCloseRequested;
-        }
+        Assert.Same(selectedPlayer, viewModel.SelectedItem);
+        Assert.Equal(1, closeRequests);
+        viewModel.CloseRequested -= OnCloseRequested;
 
         void OnCloseRequested(object? sender, EventArgs e) => closeRequests++;
     }
@@ -58,7 +50,7 @@ public class EGDSelectionViewModelTests
     [Fact]
     public void SelectPlayer_WithNoSelection_IsDisabled()
     {
-        EGDSelectionViewModel viewModel = new([new()]);
+        EgdSelectionViewModel viewModel = new([new()]);
 
         Assert.False(viewModel.SelectPlayerCommand.CanExecute(null));
     }

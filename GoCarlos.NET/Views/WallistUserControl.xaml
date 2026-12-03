@@ -29,17 +29,17 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
     <Grid>
         <FrameworkElement x:Name="dummyElement" DataContext="{Binding}"  Visibility="Collapsed"/>
         <DataGrid x:Name="WallList"
-                ItemsSource="{Binding PlayerData, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                HorizontalAlignment="Left"
-                AutoGenerateColumns="False"
-                CanUserSortColumns="True"
-                CanUserAddRows="False"
-                SelectedItem="{Binding SelectedPlayer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                SelectionMode="Single"
-                SelectionUnit="FullRow"
-                IsReadOnly="True"
-                MouseUp="DataGrid_MouseUp"
-                PreviewMouseRightButtonDown="WallList_PreviewMouseRightButtonDown">
+                  ItemsSource="{Binding PlayerData, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                  HorizontalAlignment="Left"
+                  AutoGenerateColumns="False"
+                  CanUserSortColumns="True"
+                  CanUserAddRows="False"
+                  SelectedItem="{Binding SelectedPlayer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                  SelectionMode="Single"
+                  SelectionUnit="FullRow"
+                  IsReadOnly="True"
+                  PreviewMouseLeftButtonDown="WallList_PreviewMouseLeftButtonDown"
+                  ContextMenuOpening="WallList_ContextMenuOpening">
             <DataGrid.ContextMenu>
                 <ContextMenu>
                     <MenuItem IsEnabled="False">
@@ -50,9 +50,7 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                         </MenuItem.Header>
                     </MenuItem>
                     <Separator />
-                    <MenuItem Header="Upraviť hráča"
-                            Command="{Binding EditSelectedPlayerCommand}"
-                            IsEnabled="True"/>
+                    <MenuItem Header="Upraviť hráča" Command="{Binding EditSelectedPlayerCommand}"/>
                     <MenuItem Header="Odstrániť hráča"
                             Command="{Binding DeleteSelectedPlayerCommand}"
                             Visibility="{Binding IsSuitableToDelete, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>

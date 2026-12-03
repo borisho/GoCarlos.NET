@@ -67,7 +67,7 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
         <!-- Vyhľadávanie cez EGD pin -->
         <Label Grid.Row="1" Grid.Column="1">EGD pin:</Label>
-        <TextBox Text="{Binding Pin_Player, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="pin" Grid.Row="1" Grid.Column="2" MinWidth="100" Height="20" Margin="5 0"/>
+        <TextBox Text="{Binding Data.Pin_Player, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="pin" Grid.Row="1" Grid.Column="2" MinWidth="100" Height="20" Margin="5 0"/>
         <Button Grid.Row="1"
                 Grid.Column="3"
                 Content="Vyhľadať PIN"
@@ -91,11 +91,11 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         <!-- Vyhľadávanie pomocou mena -->
         <Label Grid.Row="3" Grid.Column="1">Priezvisko:</Label>
         <TextBox  Grid.Row="3" Grid.Column="2" Grid.ColumnSpan="2" Height="20" Margin="5 0" 
-                  Text="{Binding LastName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="lastname"/>
+                  Text="{Binding Data.Last_Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="lastname"/>
 
         <Label Grid.Row="4" Grid.Column="1">Meno:</Label>
         <TextBox Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="2" Height="20" Margin="5 0" 
-                 Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="name"/>
+                 Text="{Binding Data.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="name"/>
 
         <Button Grid.Row="3"
                 Grid.Column="4"
@@ -123,73 +123,31 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         <!-- Údaje o hráčovi -->
         <Label Grid.Row="6" Grid.Column="1">Rating:</Label>
         <TextBox IsReadOnly="False"
-            Text="{Binding Gor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="gor" Grid.Row="6" Grid.Column="2" Height="20" Margin="5 0"/>
+            Text="{Binding Data.Gor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="gor" Grid.Row="6" Grid.Column="2" Height="20" Margin="5 0"/>
         <Label Grid.Row="6" Grid.Column="3" Content="{Binding RatingGrade, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
             <Label Grid.Row="7" Grid.Column="1">Trieda:</Label>
-        <TextBox Text="{Binding Grade, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="grade" Grid.Row="7" Grid.Column="2" Height="20" Margin="5 0"/>
+        <TextBox Text="{Binding Data.Grade, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="grade" Grid.Row="7" Grid.Column="2" Height="20" Margin="5 0"/>
         <Label Grid.Row="8" Grid.Column="1">Krajina:</Label>
-        <TextBox Text="{Binding Country_Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="country" Grid.Row="8" Grid.Column="2" Height="20" Margin="5 0"/>
+        <TextBox Text="{Binding Data.Country_Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="country" Grid.Row="8" Grid.Column="2" Height="20" Margin="5 0"/>
         <Label Grid.Row="9" Grid.Column="1">Klub:</Label>
-        <TextBox Text="{Binding Club, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="club" Grid.Row="9" Grid.Column="2" Height="20" Margin="5 0"/>
+        <TextBox Text="{Binding Data.Club, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="club" Grid.Row="9" Grid.Column="2" Height="20" Margin="5 0"/>
 
         <!-- Výber kôl -->
-        <DockPanel Grid.Row="11" Grid.Column="1" Grid.ColumnSpan="100">
-            <Label VerticalAlignment="Center">1. Kolo</Label>
-            <CheckBox x:Name="CHX1" 
-                      VerticalAlignment="Center" 
-                      IsChecked="{Binding Ch1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            <DockPanel Visibility="{Binding CHK2_Visibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}">
-                <Label VerticalAlignment="Center">2. Kolo</Label>
-                <CheckBox x:Name="CHX2"
-                          VerticalAlignment="Center"
-                          IsChecked="{Binding Ch2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </DockPanel>
-            <DockPanel Visibility="{Binding CHK3_Visibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}">
-                <Label VerticalAlignment="Center">3. Kolo</Label>
-                <CheckBox x:Name="CHX3"
-                          VerticalAlignment="Center"
-                          IsChecked="{Binding Ch3, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </DockPanel>
-            <DockPanel Visibility="{Binding CHK4_Visibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}">
-                <Label VerticalAlignment="Center">4. Kolo</Label>
-                <CheckBox x:Name="CHX4"
-                      VerticalAlignment="Center"
-                      IsChecked="{Binding Ch4, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </DockPanel>
-            <DockPanel Visibility="{Binding CHK5_Visibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}">
-                <Label VerticalAlignment="Center">5. Kolo</Label>
-                <CheckBox x:Name="CHX5"
-                      VerticalAlignment="Center"
-                      IsChecked="{Binding Ch5, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </DockPanel>
-        </DockPanel>
-        <DockPanel Grid.Row="12" Grid.Column="1" Grid.ColumnSpan="100">
-            <DockPanel Visibility="{Binding CHK6_Visibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}">
-                <Label VerticalAlignment="Center">6. Kolo</Label>
-                <CheckBox x:Name="CHX6" VerticalAlignment="Center"
-                          IsChecked="{Binding Ch6, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </DockPanel>
-            <DockPanel Visibility="{Binding CHK7_Visibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}">
-                <Label VerticalAlignment="Center">7. Kolo</Label>
-                <CheckBox x:Name="CHX7" VerticalAlignment="Center"
-                          IsChecked="{Binding Ch7, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </DockPanel>
-            <DockPanel Visibility="{Binding CHK8_Visibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}">
-                <Label VerticalAlignment="Center">8. Kolo</Label>
-                <CheckBox x:Name="CHX8" VerticalAlignment="Center"
-                          IsChecked="{Binding Ch8, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </DockPanel>
-            <DockPanel Visibility="{Binding CHK9_Visibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}">
-                <Label VerticalAlignment="Center">9. Kolo</Label>
-                <CheckBox x:Name="CHX9" VerticalAlignment="Center"
-                          IsChecked="{Binding Ch9, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </DockPanel>
-            <DockPanel Visibility="{Binding CHK10_Visibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}">
-                <Label VerticalAlignment="Center">10. Kolo</Label>
-                <CheckBox x:Name="CHX10" VerticalAlignment="Center"
-                          IsChecked="{Binding Ch10, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            </DockPanel>
-        </DockPanel>
+        <ItemsControl Grid.Row="11" Grid.Column="1" Grid.ColumnSpan="100" ItemsSource="{Binding RoundSelections}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel Margin="0 0 8 0">
+                        <Label VerticalAlignment="Center" Content="{Binding Label}"/>
+                        <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
         <Label Grid.Row="14" Grid.Column="1">Skupina</Label>
         <ComboBox Grid.Row="14" Grid.Column="2" Margin="5 2" MinWidth="100px"
@@ -200,7 +158,6 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         <!-- Pridanei hráča -->
         <Button Grid.Row="16" Grid.Column="1"
                 Content="Pridať hráča"
-                CommandParameter="{Binding ElementName=AddPlayer}"
                 Command="{Binding AddPlayerCommand}"
                 Visibility="{Binding AddPlayerVisibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}"
                 MinWidth="100" Height="20" Margin="5 0"/>
@@ -221,7 +178,6 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         <!-- Úprava hráča -->
         <Button Grid.Row="16" Grid.Column="1"
                 Content="OK"
-                CommandParameter="{Binding ElementName=AddPlayer}"
                 Command="{Binding EditPlayerCommand}"
                 Visibility="{Binding EditPlayerVisibility, Converter={StaticResource BoolToVis}, UpdateSourceTrigger=PropertyChanged}"
                 MinWidth="100" Height="20" Margin="5 0"/>

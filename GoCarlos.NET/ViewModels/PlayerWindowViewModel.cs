@@ -19,30 +19,42 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using GoCarlos.NET.Events;
 using GoCarlos.NET.Interfaces;
-using GoCarlos.NET.Messages;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
 using Newtonsoft.Json;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 
 namespace GoCarlos.NET.ViewModels;
 
-public partial class PlayerWindowViewModel : ObservableRecipient, IRecipient<EGDSelectionMessage>
+public partial class PlayerWindowViewModel : ObservableRecipient
 {
     private const string SuperGroup = "Super group";
     private const string TopGroup = "Top group";
     private const string Default = "Predvolené";
 
-    private readonly PlayerViewModel? pvm;
+    private readonly PlayerViewModel? _pvm;
+    private readonly IEgdService _egdService;
+    private readonly INotificationService _notificationService;
+    private readonly IEgdSelectionDialogService _dialogService;
+    private EgdDataViewModel? _subscribedDataViewModel;
+    private ObservableCollection<RoundSelectionViewModel> _roundSelection = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Pin_Player), nameof(Name), nameof(LastName), nameof(Gor), nameof(Grade), nameof(Country_Code), nameof(Club), nameof(RatingGrade))]
-    public partial EGD_Data Data { get; set; } = new();
+    [NotifyCanExecuteChangedFor(nameof(SearchByPinCommand), nameof(SearchByDataCommand))]
+    public partial bool IsBusy { get; set; }
+
+    public event EventHandler? CloseRequested;
+
+    [ObservableProperty]
+    public partial EgdDataViewModel Data { get; set; } = new();
 
     [ObservableProperty]
     public partial sbyte NumberOfRounds { get; set; }
@@ -51,100 +63,102 @@ public partial class PlayerWindowViewModel : ObservableRecipient, IRecipient<EGD
     public partial Group GroupType { get; set; } = Group.Default;
 
     [ObservableProperty]
-    public partial bool Ch1 { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Ch2 { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Ch3 { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Ch4 { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Ch5 { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Ch6 { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Ch7 { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Ch8 { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Ch9 { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool Ch10 { get; set; } = true;
-
-    [ObservableProperty]
     public partial bool AddOneMore { get; set; }
 
     public PlayerWindowViewModel(PlayerViewModel? pvm, sbyte numberOfRounds, bool addOneMore)
+        : this(pvm, numberOfRounds, addOneMore, new EgdService(),
+              new WpfNotificationService(), new WpfEgdSelectionDialogService())
     {
-        AddOneMore = addOneMore;
-
-        this.pvm = pvm;
-        NumberOfRounds = numberOfRounds;
-
-        if (pvm is not null)
-        {
-            Data = new(pvm.Player.Data);
-            GroupType = pvm.Player.Group;
-
-            if (!pvm.Player.RoundsPlaying.Contains(0))
-                Ch1 = false;
-            if (!pvm.Player.RoundsPlaying.Contains(1))
-                Ch2 = false;
-            if (!pvm.Player.RoundsPlaying.Contains(2))
-                Ch3 = false;
-            if (!pvm.Player.RoundsPlaying.Contains(3))
-                Ch4 = false;
-            if (!pvm.Player.RoundsPlaying.Contains(4))
-                Ch5 = false;
-            if (!pvm.Player.RoundsPlaying.Contains(5))
-                Ch6 = false;
-            if (!pvm.Player.RoundsPlaying.Contains(6))
-                Ch7 = false;
-            if (!pvm.Player.RoundsPlaying.Contains(7))
-                Ch8 = false;
-            if (!pvm.Player.RoundsPlaying.Contains(8))
-                Ch9 = false;
-            if (!pvm.Player.RoundsPlaying.Contains(9))
-                Ch10 = false;
-        }
     }
 
-    public event EventHandler<PlayerEventArgs>? AddPlayerEvent;
-    public event EventHandler<PlayerEventArgs>? EditPlayerEvent;
+    public PlayerWindowViewModel(PlayerViewModel? pvm, sbyte numberOfRounds, bool addOneMore,
+        IEgdService egdService, INotificationService notificationService)
+        : this(pvm, numberOfRounds, addOneMore, egdService, notificationService,
+              new WpfEgdSelectionDialogService())
+    {
+    }
 
-    #region Visibility properties
+    public PlayerWindowViewModel(
+        PlayerViewModel? pvm,
+        sbyte numberOfRounds,
+        bool addOneMore,
+        IEgdService egdService,
+        INotificationService notificationService,
+        IEgdSelectionDialogService dialogService)
+    {
+        ArgumentNullException.ThrowIfNull(egdService);
+        ArgumentNullException.ThrowIfNull(notificationService);
+        ArgumentNullException.ThrowIfNull(dialogService);
 
-    public bool CHK2_Visibility { get => NumberOfRounds > 1; }
-    public bool CHK3_Visibility { get => NumberOfRounds > 2; }
-    public bool CHK4_Visibility { get => NumberOfRounds > 3; }
-    public bool CHK5_Visibility { get => NumberOfRounds > 4; }
-    public bool CHK6_Visibility { get => NumberOfRounds > 5; }
-    public bool CHK7_Visibility { get => NumberOfRounds > 6; }
-    public bool CHK8_Visibility { get => NumberOfRounds > 7; }
-    public bool CHK9_Visibility { get => NumberOfRounds > 8; }
-    public bool CHK10_Visibility { get => NumberOfRounds > 9; }
-    public bool AddPlayerVisibility { get => pvm is null; }
-    public bool EditPlayerVisibility { get => pvm is not null; }
+        _egdService = egdService;
+        _notificationService = notificationService;
+        _dialogService = dialogService;
 
-    #endregion
+        AddOneMore = addOneMore;
 
-    #region Player properties and linking for UI
+        _pvm = pvm;
+        NumberOfRounds = numberOfRounds;
 
-    public ObservableCollection<string> GroupCollection { get; private set; } =
-    [
-        SuperGroup,
-        TopGroup,
-        Default,
-    ];
+        if (_pvm is not null)
+        {
+            Data = new(_pvm.Player.Data);
+            GroupType = _pvm.Player.Group;
+        }
+
+        OnDataChanged(Data);
+        RebuildRoundSelections(NumberOfRounds);
+    }
+
+    partial void OnDataChanged(EgdDataViewModel value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (_subscribedDataViewModel is not null)
+            _subscribedDataViewModel.PropertyChanged -= OnEgdDataViewModelPropertyChanged;
+
+        _subscribedDataViewModel = value;
+        _subscribedDataViewModel.PropertyChanged += OnEgdDataViewModelPropertyChanged;
+
+        SearchByPinCommand.NotifyCanExecuteChanged();
+        SearchByDataCommand.NotifyCanExecuteChanged();
+        AddPlayerCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(RatingGrade));
+    }
+
+    private void OnEgdDataViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        SearchByPinCommand.NotifyCanExecuteChanged();
+        SearchByDataCommand.NotifyCanExecuteChanged();
+        AddPlayerCommand.NotifyCanExecuteChanged();
+
+        if (e.PropertyName == nameof(EgdDataViewModel.Gor))
+            OnPropertyChanged(nameof(RatingGrade));
+    }
+
+    partial void OnNumberOfRoundsChanged(sbyte value)
+    {
+        RebuildRoundSelections(value);
+    }
+
+    private void RebuildRoundSelections(sbyte numberOfRounds)
+    {
+        Dictionary<sbyte, bool> existingSelections = _roundSelection.ToDictionary(
+            selection => selection.RoundNumber,
+            selection => selection.IsSelected);
+
+        _roundSelection = [
+            .. Enumerable.Range(0, numberOfRounds).Select(round => {
+                sbyte roundNumber = (sbyte)round;
+                bool isSelected = existingSelections.TryGetValue(roundNumber, out bool selected)
+                    ? selected : _pvm?.Player.RoundsPlaying.Contains(roundNumber) ?? true;
+                return new RoundSelectionViewModel(roundNumber, isSelected);
+            })
+        ];
+
+        OnPropertyChanged(nameof(RoundSelections));
+    }
+
+    public ObservableCollection<RoundSelectionViewModel> RoundSelections => _roundSelection;
 
     public string SelectedGroup
     {
@@ -162,225 +176,167 @@ public partial class PlayerWindowViewModel : ObservableRecipient, IRecipient<EGD
         };
     }
 
-    public string Pin_Player
-    {
-        get => Data.Pin_Player;
-        set
-        {
-            Data.Pin_Player = value;
-            OnPropertyChanged(nameof(Pin_Player));
-        }
-    }
-    public string Name
-    {
-        get => Data.Name;
-        set
-        {
-            Data.Name = value;
-            OnPropertyChanged(nameof(Name));
-        }
-    }
-    public string LastName
-    {
-        get => Data.Last_Name;
-        set
-        {
-            Data.Last_Name = value;
-            OnPropertyChanged(nameof(LastName));
-        }
-    }
-    public string Gor
-    {
-        get => Data.Gor;
-        set
-        {
-            Data.Gor = value;
-            OnPropertyChanged(nameof(Gor));
-            OnPropertyChanged(nameof(RatingGrade));
-        }
-    }
-    public string Grade
-    {
-        get => Data.Grade;
-        set
-        {
-            Data.Grade = value;
-            OnPropertyChanged(nameof(Grade));
-        }
-    }
-    public string Country_Code
-    {
-        get => Data.Country_Code;
-        set
-        {
-            Data.Country_Code = value;
-            OnPropertyChanged(nameof(Country_Code));
-        }
-    }
-    public string Club
-    {
-        get => Data.Club;
-        set
-        {
-            Data.Club = value;
-            OnPropertyChanged(nameof(Club));
-        }
-    }
     public string RatingGrade
     {
         get
         {
             if (!int.TryParse(Data.Gor, out int rating))
                 rating = -1000;
-
             return Utils.GetGradeFromRating(rating);
         }
     }
 
-    #endregion
+    public bool AddPlayerVisibility { get => _pvm is null; }
+    public bool EditPlayerVisibility { get => _pvm is not null; }
 
-    [RelayCommand]
+    public ObservableCollection<string> GroupCollection { get; private set; } =
+    [
+        SuperGroup,
+        TopGroup,
+        Default
+    ];
+
+    public Func<Player, bool>? TryAddPlayer { get; set; }
+    public Func<Player, bool>? TryEditPlayer { get; set; }
+
+    [RelayCommand(CanExecute = nameof(CanSearchByPin))]
     private async Task SearchByPinAsync()
     {
+        if (!CanSearchByPin()) return;
+
         try
         {
-            string json = await EGDService.SearchByPinAsync(Data.Pin_Player.Trim());
-            EGD_Data? data = JsonConvert.DeserializeObject<EGD_Data>(json);
+            IsBusy = true;
+            EGD_Data? data = await _egdService.SearchByPinAsync(Data.Pin_Player.Trim());
 
             if (data is not null && data.Retcode == "Ok")
-                Data = data;
-
+                Data.ApplyForm(data);
             else if (data is null)
-                MessageBox.Show("Chyba odpovedi z EGD", "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
-
+                _notificationService.ShowError("Chyba odpovedi z EGD");
             else
-                MessageBox.Show("EGD retcode: " + data.Retcode, "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
+                _notificationService.ShowError("EGD retcode: " + data.Retcode);
         }
 
         catch (Exception e)
         {
-            MessageBox.Show(e.Message, "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
+            _notificationService.ShowError(e.Message);
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
-    [RelayCommand]
+    private bool CanSearchByPin() => !IsBusy && !string.IsNullOrWhiteSpace(Data.Pin_Player.Trim());
+
+    [RelayCommand(CanExecute = nameof(CanSearchByData))]
     private async Task SearchByDataAsync()
     {
+        if (!CanSearchByData()) return;
+
         try
         {
-            string json = await EGDService.SearchByDataAsync(Data.Last_Name.Trim(), Data.Name.Trim());
-            EGD_DataList? data_list = JsonConvert.DeserializeObject<EGD_DataList>(json);
+            IsBusy = true;
+            EGD_DataList? dataList = await _egdService.SearchByDataAsync(Data.Last_Name.Trim(), Data.Name.Trim());
 
-            if (data_list is null)
+            if (dataList is null)
+                _notificationService.ShowError("Chyba odpovedi z EGD");
+            else if (dataList.Retcode == "Ok")
             {
-                MessageBox.Show("Chyba odpovedi z EGD", "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            else if (data_list.Retcode == "Ok")
-            {
-                if (data_list.Players is null || data_list.Players.Length == 0)
+                if (dataList.Players is null || dataList.Players.Length == 0)
+                    _notificationService.ShowWarning("Hráč nebol nájdený");
+                else if (dataList.Players.Length > 1)
                 {
-                    MessageBox.Show("Hráč nebol nájdený", "Chyba", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    EGD_Data? selected = _dialogService.ShowSelection(dataList.Players);
+                    if (selected is not null)
+                        Data.ApplyForm(selected);
                 }
-
-                else if (data_list.Players.Length > 1)
-                {
-                    IsActive = true;
-                    EGDSelectionViewModel viewModel = new(data_list.Players);
-                    EGDSelectionWindow listViewWindow = new(viewModel);
-                    listViewWindow.ShowDialog();
-
-                    IsActive = false;
-                }
-
                 else
-                {
-                    Data = data_list.Players.First();
-                }
+                    Data.ApplyForm(dataList.Players.First());
             }
-
             else
-            {
-                MessageBox.Show("EGD retcode: " + data_list.Retcode, "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+                _notificationService.ShowError("EGD retcode: " + dataList.Retcode);
         }
 
         catch (Exception e)
         {
-            MessageBox.Show(e.Message, "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
+            _notificationService.ShowError(e.Message);
         }
-    }
-
-    [RelayCommand]
-    private void EditPlayer(ICloseable window)
-    {
-        if (pvm is not null)
+        finally
         {
-            Player player = pvm.Player;
-
-            player.Data = Data;
-            player.Grade = Data.Grade;
-            player.Rating = int.TryParse(Data.Gor, out int r) ? r : Utils.GetRating(Data.Grade);
-            player.Group = GroupType;
-
-            SetPlayingRounds(player);
-            EditPlayerEvent?.Invoke(this, new PlayerEventArgs(player));
+            IsBusy = false;
         }
-
-        window?.Close();
     }
 
-    [RelayCommand]
-    private void AddPlayer(ICloseable window)
+    private bool CanSearchByData() => !IsBusy
+        && Data.Last_Name.Trim().Length > 1
+        && Data.Name.Trim().Length >= 0;
+
+    [RelayCommand(CanExecute = nameof(CanEditPlayer))]
+    private void EditPlayer()
+    {
+        if (_pvm is not null)
+        {
+            HashSet<sbyte> rounds = [.. RoundSelections
+                .Where(selection => selection.IsSelected)
+                .Select(selection => selection.RoundNumber)];
+            Player editedPlayer = new(Data.ToEgdData(), rounds)
+            {
+                Grade = Data.Grade,
+                Rating = int.TryParse(Data.Gor, out int r) ? r : Utils.GetRating(Data.Grade),
+                Group = GroupType
+            };
+
+            if (TryEditPlayer is not null && !TryEditPlayer(editedPlayer)) return;
+        }
+
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool CanEditPlayer() => _pvm is not null;
+
+    [RelayCommand(CanExecute = nameof(CanAddPlayer))]
+    private void AddPlayer()
     {
         if (!string.IsNullOrWhiteSpace(Data.Name) && !string.IsNullOrWhiteSpace(Data.Last_Name))
         {
-            Player player = new(Data, NumberOfRounds)
+            Player player = new(Data.ToEgdData(), NumberOfRounds)
             {
                 Group = GroupType,
             };
 
             SetPlayingRounds(player);
 
-            AddPlayerEvent?.Invoke(this, new PlayerEventArgs(player)
-            {
-                Bool = AddOneMore,
-            });
+            if (TryAddPlayer is not null && !TryAddPlayer(player)) return;
 
-            window?.Close();
+            CloseRequested?.Invoke(this, EventArgs.Empty);
         }
-
         else
-        {
-            MessageBox.Show("Chýbajú údaje o hráčovi! \n (Meno alebo priezvisko)", "Chyba", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
+            _notificationService.ShowWarning("Chýbajú údaje o hráčovi! \n (Meno alebo priezvisko)");
     }
+
+    private bool CanAddPlayer() => !string.IsNullOrWhiteSpace(Data.Name.Trim())
+        && !string.IsNullOrWhiteSpace(Data.Last_Name.Trim());
 
     private void SetPlayingRounds(Player player)
     {
-        _ = Ch1 && NumberOfRounds > 0 ? player.RoundsPlaying.Add(0) : player.RoundsPlaying.Remove(0);
-        _ = Ch2 && NumberOfRounds > 1 ? player.RoundsPlaying.Add(1) : player.RoundsPlaying.Remove(1);
-        _ = Ch3 && NumberOfRounds > 2 ? player.RoundsPlaying.Add(2) : player.RoundsPlaying.Remove(2);
-        _ = Ch4 && NumberOfRounds > 3 ? player.RoundsPlaying.Add(3) : player.RoundsPlaying.Remove(3);
-        _ = Ch5 && NumberOfRounds > 4 ? player.RoundsPlaying.Add(4) : player.RoundsPlaying.Remove(4);
-        _ = Ch6 && NumberOfRounds > 5 ? player.RoundsPlaying.Add(5) : player.RoundsPlaying.Remove(5);
-        _ = Ch7 && NumberOfRounds > 6 ? player.RoundsPlaying.Add(6) : player.RoundsPlaying.Remove(6);
-        _ = Ch8 && NumberOfRounds > 7 ? player.RoundsPlaying.Add(7) : player.RoundsPlaying.Remove(7);
-        _ = Ch9 && NumberOfRounds > 8 ? player.RoundsPlaying.Add(8) : player.RoundsPlaying.Remove(8);
-        _ = Ch10 && NumberOfRounds > 9 ? player.RoundsPlaying.Add(9) : player.RoundsPlaying.Remove(9);
-    }
+        player.RoundsPlaying.Clear();
 
-    public void Receive(EGDSelectionMessage message)
-    {
-        Data = message.Value;
+        foreach (RoundSelectionViewModel selection in RoundSelections)
+        {
+            if (selection.IsSelected)
+                player.RoundsPlaying.Add(selection.RoundNumber);
+        }
     }
 
     protected override void OnActivated()
     {
-        Messenger.Register(this);
+        OnDataChanged(Data);
     }
 
     protected override void OnDeactivated()
     {
-        Messenger.Unregister<EGDSelectionMessage>(this);
+        _subscribedDataViewModel?.PropertyChanged -= OnEgdDataViewModelPropertyChanged;
+        _subscribedDataViewModel = null;
     }
 }

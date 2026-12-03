@@ -16,7 +16,6 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GoCarlos.NET.Events;
 using GoCarlos.NET.Export;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
@@ -57,7 +56,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSuitableToDelete))]
-    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPlayerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditSelectedPlayerCommand), nameof(DeleteSelectedPlayerCommand))]
     public partial PlayerViewModel? SelectedPlayer { get; set; }
 
     [ObservableProperty]
@@ -343,34 +342,23 @@ public partial class MainViewModel : ObservableObject
         bool addOneMore = param ?? false;
 
         PlayerWindowViewModel pwvm = new(null, tournament.NumberOfRounds, addOneMore);
-        pwvm.AddPlayerEvent += OnAddPlayer;
-
-        PlayerWindow playerWindow = new()
+        pwvm.TryAddPlayer = player =>
         {
-            Title = "Pridať hráča",
-            DataContext = pwvm,
+            AddPlayer(player);
+            RefreshCurrentRound();
+
+            if (pwvm.AddOneMore)
+                AddPlayerWindowCommand.Execute(true);
+
+            return true;
         };
 
-        void OnPlayerWindowClosed(object? sender, EventArgs e)
+        PlayerWindow playerWindow = new(pwvm)
         {
-            pwvm.AddPlayerEvent -= OnAddPlayer;
-            playerWindow.Closed -= OnPlayerWindowClosed;
-        }
+            Title = "Pridať hráča"
+        };
 
-        playerWindow.Closed += OnPlayerWindowClosed;
         playerWindow.Show();
-    }
-    private void OnAddPlayer(object? sender, PlayerEventArgs args)
-    {
-        AddPlayer(args.Player);
-        RefreshCurrentRound();
-
-        bool param = args.Bool ?? false;
-
-        if (param)
-        {
-            AddPlayerWindowCommand.Execute(param);
-        }
     }
 
     private void AddPlayer(Player player)
@@ -541,24 +529,39 @@ public partial class MainViewModel : ObservableObject
         RefreshCurrentRound();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditSelectedPlayer))]
     private void EditSelectedPlayer()
     {
-        if (SelectedPlayer is not null)
+        if (!CanEditSelectedPlayer()) return;
+
+        Player existingPlayer = SelectedPlayer!.Player;
+        PlayerWindowViewModel pwvm = new(SelectedPlayer, tournament.NumberOfRounds, false)
         {
-            PlayerWindowViewModel pwvm = new(SelectedPlayer, tournament.NumberOfRounds, false);
-            pwvm.EditPlayerEvent += OnEditPlayer;
-
-            PlayerWindow playerWindow = new()
+            TryEditPlayer = editedPlayer =>
             {
-                Title = SelectedPlayer.FullName,
-                DataContext = pwvm,
-            };
-            playerWindow.ShowDialog();
+                existingPlayer.Data = editedPlayer.Data;
+                existingPlayer.Grade = editedPlayer.Grade;
+                existingPlayer.Rating = editedPlayer.Rating;
+                existingPlayer.Group = editedPlayer.Group;
+                existingPlayer.RoundsPlaying.Clear();
+                foreach (sbyte round in editedPlayer.RoundsPlaying)
+                    existingPlayer.RoundsPlaying.Add(round);
 
-            pwvm.EditPlayerEvent -= OnEditPlayer;
-        }
+                RefreshCurrentRound();
+                return true;
+            }
+        };
+
+        PlayerWindow playerWindow = new(pwvm)
+        {
+            Title = SelectedPlayer.FullName
+        };
+        playerWindow.ShowDialog();
+
     }
+
+    private bool CanEditSelectedPlayer() => SelectedPlayer is not null;
+
 
     [RelayCommand(CanExecute = nameof(CanDeleteSelectedPlayer))]
     private void DeleteSelectedPlayer()
@@ -580,12 +583,6 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool CanDeleteSelectedPlayer() => SelectedPlayer is not null && SelectedPlayer.Player.Pairings.Count == 0;
-
-    private void OnEditPlayer(object? sender, PlayerEventArgs args)
-    {
-        tournament.UpdatePlayerPlayingRounds(args.Player);
-        RefreshCurrentRound();
-    }
 
     private void OnSelectedPairingDelete(object? sender, EventArgs args)
     {

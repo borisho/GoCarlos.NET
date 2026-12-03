@@ -18,6 +18,7 @@ using GoCarlos.NET.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace GoCarlos.NET.Views;
 
@@ -26,14 +27,6 @@ public partial class WallistUserControl : UserControl
     public WallistUserControl()
     {
         InitializeComponent();
-    }
-
-    private void DataGrid_MouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (e.OriginalSource is ScrollViewer)
-        {
-            ((DataGrid)sender).UnselectAll();
-        }
     }
 
     private void DataGridCell_PreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -52,19 +45,41 @@ public partial class WallistUserControl : UserControl
         }
     }
 
-    private void WallList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    private void WallList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not DataGrid grid || DataContext is not MainViewModel viewModel)
-        {
-            return;
-        }
+        if (sender is not DataGrid grid || DataContext is not MainViewModel viewModel) return;
 
-        var row = ItemsControl.ContainerFromElement(grid, e.OriginalSource as DependencyObject) as DataGridRow;
+        DataGridRow? row = e.OriginalSource is not DependencyObject source
+            ? null : ItemsControl.ContainerFromElement(grid, source) as DataGridRow;
+
+        if (row is null)
+        {
+            grid.UnselectAll();
+            viewModel.SelectedPlayer = null;
+        }
+    }
+
+    private void WallList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not DataGrid grid || DataContext is not MainViewModel viewModel) return;
+
+        Point position = Mouse.GetPosition(grid);
+        HitTestResult hitTest = VisualTreeHelper.HitTest(grid, position);
+        DependencyObject? source = hitTest?.VisualHit;
+        DataGridRow? row = source is null ? null : ItemsControl.ContainerFromElement(grid, source) as DataGridRow;
 
         if (row?.Item is PlayerViewModel player)
         {
             grid.SelectedItem = player;
             viewModel.SelectedPlayer = player;
+            viewModel.EditSelectedPlayerCommand.NotifyCanExecuteChanged();
+            viewModel.DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
+        }
+        else
+        {
+            grid.UnselectAll();
+            viewModel.SelectedPlayer = null;
+            e.Handled = true;
         }
     }
 }
