@@ -23,31 +23,35 @@ using System.Windows.Input;
 
 namespace GoCarlos.NET;
 
-public partial class EGDSelectionWindow : Window
+public partial class EgdSelectionWindow : Window
 {
-    private EGDSelectionViewModel? _subscribedViewModel;
+    private EgdSelectionViewModel? _subscribedViewModel;
 
-    public EGDSelectionWindow()
+    public EgdSelectionWindow()
     {
         InitializeComponent();
     }
 
-    public EGDSelectionWindow(EGDSelectionViewModel viewModel) : this()
+    public EgdSelectionWindow(EgdSelectionViewModel viewModel) : this()
     {
         DataContext = viewModel;
         _subscribedViewModel = viewModel;
         _subscribedViewModel.CloseRequested += OnCloseRequested;
     }
 
-    private void OnCloseRequested(object? sender, EventArgs e) => Close();
+    private void OnCloseRequested(object? sender, EventArgs e)
+    {
+        DialogResult = true;
+        Close();
+    }
 
     private void ListViewItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is ListBoxItem listBoxItem)
+        if (sender is ListViewItem listViewItem)
         {
-            if (DataContext is EGDSelectionViewModel viewModel)
+            if (DataContext is EgdSelectionViewModel viewModel)
             {
-                EGD_Data? selectedItem = listBoxItem.DataContext as EGD_Data;
+                EGD_Data? selectedItem = listViewItem.DataContext as EGD_Data;
                 if (selectedItem is not null)
                 {
                     bool wasAlreadySelected = ReferenceEquals(viewModel.SelectedItem, selectedItem);

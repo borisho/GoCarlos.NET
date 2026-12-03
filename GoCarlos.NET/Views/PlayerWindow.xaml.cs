@@ -14,15 +14,39 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Interfaces;
+using GoCarlos.NET.ViewModels;
+using System;
 using System.Windows;
 
 namespace GoCarlos.NET;
 
-public partial class PlayerWindow : Window, ICloseable
+public partial class PlayerWindow : Window
 {
+    private PlayerWindowViewModel? _subscribedViewModel;
+
     public PlayerWindow()
     {
         InitializeComponent();
+    }
+
+    public PlayerWindow(PlayerWindowViewModel viewModel) : this()
+    {
+        DataContext = viewModel;
+        _subscribedViewModel = viewModel;
+        _subscribedViewModel.CloseRequested += OnCloseRequested;
+    }
+
+    private void OnCloseRequested(object? sender, EventArgs e) => Close();
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.IsActive = false;
+            _subscribedViewModel.CloseRequested -= OnCloseRequested;
+            _subscribedViewModel = null;
+        }
+
+        base.OnClosed(e);
     }
 }

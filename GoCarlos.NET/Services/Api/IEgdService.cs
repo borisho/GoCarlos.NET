@@ -14,11 +14,13 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using CommunityToolkit.Mvvm.Messaging.Messages;
 using GoCarlos.NET.Models;
+using System.Threading.Tasks;
 
-namespace GoCarlos.NET.Messages;
+namespace GoCarlos.NET.Services.Api;
 
-public class EGDSelectionMessage(EGD_Data value) : ValueChangedMessage<EGD_Data>(value)
+public interface IEgdService
 {
+    Task<EGD_Data?> SearchByPinAsync(string pin);
+    Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName);
 }

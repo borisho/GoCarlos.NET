@@ -14,45 +14,46 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
+using GoCarlos.NET.Models;
+using GoCarlos.NET.Services.Api;
+using Newtonsoft.Json;
 using System;
 using System.Net.Http;
 using System.Threading.Tasks;
 
 namespace GoCarlos.NET.Services.Impl;
 
-public static class EGDService
+public sealed class EgdService : IEgdService
 {
-    private static readonly HttpClient client;
+    private readonly HttpClient _client;
 
-    static EGDService()
+    public EgdService()
     {
-        var socketsHandler = new SocketsHttpHandler
+        SocketsHttpHandler socketsHandler = new()
         {
             PooledConnectionLifetime = TimeSpan.FromSeconds(90)
         };
 
-        client = new HttpClient(socketsHandler);
+        _client = new HttpClient(socketsHandler);
     }
 
-    public static Task<string> SearchByPinAsync(string pin)
+    public async Task<EGD_Data?> SearchByPinAsync(string pin)
     {
-        string url = "https://www.europeangodatabase.eu/EGD/GetPlayerDataByPIN.php?pin="
-            + Uri.EscapeDataString(pin);
-        return GetJsonAsync(url);
+        string json = await GetJsonAsync("https://www.europeangodatabase.eu/EGD/GetPlayerDataByPIN.php?pin="
+            + Uri.EscapeDataString(pin));
+        return JsonConvert.DeserializeObject<EGD_Data>(json);
     }
 
-    public static Task<string> SearchByDataAsync(string lastName, string name)
+    public async Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName)
     {
-        string url = "https://www.europeangodatabase.eu/EGD/GetPlayerDataByData.php?lastname="
-            + Uri.EscapeDataString(lastName)
-            + "&name="
-            + Uri.EscapeDataString(name);
-        return GetJsonAsync(url);
+        string json = await GetJsonAsync("https://www.europeangodatabase.eu/EGD/GetPlayerDataByData.php?lastname="
+            + Uri.EscapeDataString(lastName) + "&name=" + Uri.EscapeDataString(firstName));
+        return JsonConvert.DeserializeObject<EGD_DataList>(json);
     }
 
-    private static async Task<string> GetJsonAsync(string url)
+    private async Task<string> GetJsonAsync(string url)
     {
-        using HttpResponseMessage response = await client.GetAsync(url).ConfigureAwait(false);
+        using HttpResponseMessage response = await _client.GetAsync(url).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
     }

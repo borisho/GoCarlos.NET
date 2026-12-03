@@ -16,7 +16,6 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GoCarlos.NET.Events;
 using GoCarlos.NET.Export;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
@@ -343,34 +342,23 @@ public partial class MainViewModel : ObservableObject
         bool addOneMore = param ?? false;
 
         PlayerWindowViewModel pwvm = new(null, tournament.NumberOfRounds, addOneMore);
-        pwvm.AddPlayerEvent += OnAddPlayer;
+        pwvm.TryAddPlayer = player =>
+        {
+            AddPlayer(player);
+            RefreshCurrentRound();
+
+            if (pwvm.AddOneMore)
+                AddPlayerWindowCommand.Execute(true);
+
+            return true;
+        };
 
         PlayerWindow playerWindow = new()
         {
-            Title = "Pridať hráča",
-            DataContext = pwvm,
+            Title = "Pridať hráča"
         };
 
-        void OnPlayerWindowClosed(object? sender, EventArgs e)
-        {
-            pwvm.AddPlayerEvent -= OnAddPlayer;
-            playerWindow.Closed -= OnPlayerWindowClosed;
-        }
-
-        playerWindow.Closed += OnPlayerWindowClosed;
         playerWindow.Show();
-    }
-    private void OnAddPlayer(object? sender, PlayerEventArgs args)
-    {
-        AddPlayer(args.Player);
-        RefreshCurrentRound();
-
-        bool param = args.Bool ?? false;
-
-        if (param)
-        {
-            AddPlayerWindowCommand.Execute(param);
-        }
     }
 
     private void AddPlayer(Player player)
@@ -546,17 +534,29 @@ public partial class MainViewModel : ObservableObject
     {
         if (SelectedPlayer is not null)
         {
-            PlayerWindowViewModel pwvm = new(SelectedPlayer, tournament.NumberOfRounds, false);
-            pwvm.EditPlayerEvent += OnEditPlayer;
-
-            PlayerWindow playerWindow = new()
+            Player existingPlayer = SelectedPlayer.Player;
+            PlayerWindowViewModel pwvm = new(SelectedPlayer, tournament.NumberOfRounds, false)
             {
-                Title = SelectedPlayer.FullName,
-                DataContext = pwvm,
+                TryEditPlayer = editedPlayer =>
+                {
+                    existingPlayer.Data = editedPlayer.Data;
+                    existingPlayer.Grade = editedPlayer.Grade;
+                    existingPlayer.Rating = editedPlayer.Rating;
+                    existingPlayer.Group = editedPlayer.Group;
+                    existingPlayer.RoundsPlaying.Clear();
+                    foreach (sbyte round in editedPlayer.RoundsPlaying)
+                        existingPlayer.RoundsPlaying.Add(round);
+
+                    RefreshCurrentRound();
+                    return true;
+                }
+            };
+
+            PlayerWindow playerWindow = new(pwvm)
+            {
+                Title = SelectedPlayer.FullName
             };
             playerWindow.ShowDialog();
-
-            pwvm.EditPlayerEvent -= OnEditPlayer;
         }
     }
 
@@ -580,12 +580,6 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool CanDeleteSelectedPlayer() => SelectedPlayer is not null && SelectedPlayer.Player.Pairings.Count == 0;
-
-    private void OnEditPlayer(object? sender, PlayerEventArgs args)
-    {
-        tournament.UpdatePlayerPlayingRounds(args.Player);
-        RefreshCurrentRound();
-    }
 
     private void OnSelectedPairingDelete(object? sender, EventArgs args)
     {
