@@ -353,7 +353,7 @@ public partial class MainViewModel : ObservableObject
             return true;
         };
 
-        PlayerWindow playerWindow = new()
+        PlayerWindow playerWindow = new(pwvm)
         {
             Title = "Pridať hráča"
         };

@@ -270,7 +270,7 @@ public partial class PlayerWindowViewModel : ObservableRecipient
 
     private bool CanSearchByData() => !IsBusy
         && Data.Last_Name.Trim().Length > 1
-        && Data.Name.Trim().Length > 0;
+        && Data.Name.Trim().Length >= 0;
 
     [RelayCommand(CanExecute = nameof(CanEditPlayer))]
     private void EditPlayer()

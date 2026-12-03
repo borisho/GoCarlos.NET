@@ -134,11 +134,11 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
         <!-- Výber kôl -->
         <ItemsControl Grid.Row="11" Grid.Column="1" Grid.ColumnSpan="100" ItemsSource="{Binding RoundSelections}">
-            <ItemsControl.ItemPanel>
+            <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                     <StackPanel Orientation="Horizontal"/>
                 </ItemsPanelTemplate>
-            </ItemsControl.ItemPanel>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <DockPanel Margin="0 0 8 0">
