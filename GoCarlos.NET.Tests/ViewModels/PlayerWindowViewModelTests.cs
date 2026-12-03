@@ -221,12 +221,52 @@ public class PlayerWindowViewModelTests
         Assert.NotSame(originalData, committedData);
     }
 
+    [Fact]
+    public void SearchByDataAsync_WhitespaceName_IsEnabled()
+    {
+        PlayerWindowViewModel viewModel = new(null, 5, false,
+            new FakeEgdService(), new FakeNotificationService());
+        viewModel.Data.Last_Name = "Player";
+        viewModel.Data.Name = "  ";
+
+        Assert.True(viewModel.SearchByDataCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task SearchByPinAsync_Deactivation_CancelsRequest()
+    {
+        FakeEgdService egd = new()
+        {
+            PinSearchCompletion = new TaskCompletionSource<EGD_Data?>(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
+        PlayerWindowViewModel viewModel = new(null, 5, false, egd, new FakeNotificationService());
+        viewModel.Data.Pin_Player = "12345";
+
+        Task search = viewModel.SearchByPinCommand.ExecuteAsync(null);
+        viewModel.IsActive = true;
+        viewModel.IsActive = false;
+
+        Assert.NotNull(egd.PinCancellationToken);
+        Assert.True(egd.PinCancellationToken.Value.IsCancellationRequested);
+
+        egd.PinSearchCompletion.SetResult(null);
+        await search;
+    }
+
     private sealed class FakeEgdService : IEgdService
     {
         public string PinJson { get; set; } = "{\"Retcode\":\"Ok\"}";
+        public TaskCompletionSource<EGD_Data?>? PinSearchCompletion { get; set; }
+        public CancellationToken? PinCancellationToken { get; private set; }
 
         public Task<EGD_Data?> SearchByPinAsync(string pin)
-            => Task.FromResult<EGD_Data?>(JsonConvert.DeserializeObject<EGD_Data>(PinJson));
+            => Task.FromResult(JsonConvert.DeserializeObject<EGD_Data>(PinJson));
+
+        public Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token)
+        {
+            PinCancellationToken = token;
+            return PinSearchCompletion?.Task ?? Task.FromResult(JsonConvert.DeserializeObject<EGD_Data>(PinJson));
+        }
 
         public Task<EGD_DataList?> SearchByDataAsync(string lastName, string name)
             => Task.FromResult<EGD_DataList?>(new EGD_DataList { Retcode = "Ok", Players = [] });

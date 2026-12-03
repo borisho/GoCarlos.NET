@@ -67,7 +67,7 @@ public partial class MainViewModel : ObservableObject
     public partial int PersistenceProgress { get; set; }
 
     [ObservableProperty]
-    public partial string PersistanceStatus { get; set; } = string.Empty;
+    public partial string PersistenceStatus { get; set; } = string.Empty;
 
     public Visibility BarVisibility => IsPersistenceOperationInProgress ? Visibility.Visible : Visibility.Collapsed;
 
@@ -894,7 +894,7 @@ public partial class MainViewModel : ObservableObject
     private void StartPersistenceOperation(string status)
     {
         PersistenceProgress = 0;
-        PersistanceStatus = status;
+        PersistenceStatus = status;
         IsPersistenceOperationInProgress = true;
     }
 
@@ -902,7 +902,7 @@ public partial class MainViewModel : ObservableObject
     {
         IsPersistenceOperationInProgress = false;
         PersistenceProgress = 100;
-        PersistanceStatus = string.Empty;
+        PersistenceStatus = string.Empty;
     }
 
     private void UpdatePersistenceProgress(int progress)

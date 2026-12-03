@@ -110,7 +110,7 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                              Value="{Binding PersistenceProgress}" Visibility="{Binding BarVisibility}"/>
             </StatusBarItem>
             <StatusBarItem>
-                <TextBlock Text="{Binding PersistanceStatus}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding PersistenceStatus}" VerticalAlignment="Center"/>
             </StatusBarItem>
         </StatusBar>
     </Grid>
