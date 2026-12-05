@@ -22,7 +22,7 @@ using System.Collections.Generic;
 
 namespace GoCarlos.NET.ViewModels;
 
-public partial class PlayerViewModel(Tournament tournament, Player player) : ObservableObject, IEquatable<PlayerViewModel?>
+public partial class PlayerViewModel(Tournament tournament, Player player) : ObservableObject
 {
     private readonly Tournament tournament = tournament;
     private readonly Player player = player;
@@ -58,9 +58,10 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
 
     internal bool IsPlayingRound(sbyte roundNumber) => player.RoundsPlaying.Contains(roundNumber);
     internal void Refresh() => OnPropertyChanged(string.Empty);
-    internal void ApplyExit(Player editedPlayer)
+    internal void ApplyEdit(Player editedPlayer)
     {
         ArgumentNullException.ThrowIfNull(editedPlayer);
+        ArgumentNullException.ThrowIfNull(editedPlayer.Data);
 
         player.Data = new EGD_Data(editedPlayer.Data);
         player.Grade = editedPlayer.Grade;
@@ -176,31 +177,6 @@ public partial class PlayerViewModel(Tournament tournament, Player player) : Obs
         return pairing.Handicap == 0
             ? $"{opponent.Place}{result}/{color}"
             : $"{opponent.Place}{result}/{color}{pairing.Handicap}";
-    }
-
-    public override bool Equals(object? obj)
-    {
-        return obj is PlayerViewModel pvm &&
-            EqualityComparer<Player>.Default.Equals(player, pvm.player) &&
-               CurrentRound == pvm.CurrentRound;
-    }
-    public bool Equals(PlayerViewModel? other)
-    {
-        return other is not null &&
-               EqualityComparer<Player>.Default.Equals(player, other.player) &&
-               CurrentRound == other.CurrentRound;
-    }
-    public override int GetHashCode()
-    {
-        return HashCode.Combine(player);
-    }
-    public static bool operator ==(PlayerViewModel? left, PlayerViewModel? right)
-    {
-        return EqualityComparer<PlayerViewModel>.Default.Equals(left, right);
-    }
-    public static bool operator !=(PlayerViewModel? left, PlayerViewModel? right)
-    {
-        return !(left == right);
     }
 
     internal EGD_Data EgdData => new(player.Data);
