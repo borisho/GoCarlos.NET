@@ -237,7 +237,7 @@ public class MainViewModelTests
         AddPairingToFirstRound(viewModel);
         PairingViewModel pairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
 
-        Result[] expected = 
+        Result[] expected =
         [
             Result.BLACK_WON,
             Result.WHITE_WON,

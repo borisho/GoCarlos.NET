@@ -21,7 +21,7 @@ using System.Collections.Generic;
 
 namespace GoCarlos.NET.Models;
 
-public class Player()
+public sealed class Player() : IEquatable<Player?>
 {
     public Player(EGD_Data data, sbyte numberOfRounds) : this(data)
     {
@@ -114,14 +114,11 @@ public class Player()
         return pb;
     }
 
-    public override bool Equals(object? obj)
-    {
-        return obj is Player player && Guid.Equals(player.Guid);
-    }
-    public override int GetHashCode()
-    {
-        return HashCode.Combine(Guid);
-    }
+    public override bool Equals(object? obj) => Equals(obj as Player);
+    public bool Equals(Player? other) => other is not null && Guid.Equals(other.Guid);
+    public override int GetHashCode() => Guid.GetHashCode();
+    public static bool operator ==(Player? left, Player? right) => EqualityComparer<Player>.Default.Equals(left, right);
+    public static bool operator !=(Player? left, Player? right) => !(left == right);
     public override string? ToString()
     {
         return string.Format("Player {0}: {1} {2} {3}, Rating: {4}", Guid, Data.Name, Data.Last_Name, Grade, Rating);

@@ -25,7 +25,7 @@ using static GoCarlos.NET.Models.Utils;
 
 namespace GoCarlos.NET.Models;
 
-public class Round(sbyte roundIndex) : IEquatable<Round?>
+public sealed class Round(sbyte roundIndex) : IEquatable<Round?>
 {
     [JsonProperty] public sbyte RoundIndex { get => roundIndex; }
     public HashSet<Player> Players { get; set; } = [];
@@ -41,7 +41,7 @@ public class Round(sbyte roundIndex) : IEquatable<Round?>
             Debug.WriteLine($"INFO: Player {player.FullName} is already part of round {roundIndex}.");
             return;
         }
-        
+
         if (!player.Pairings.ContainsKey(roundIndex))
             UnpairedPlayers.Add(player);
     }
@@ -241,28 +241,11 @@ public class Round(sbyte roundIndex) : IEquatable<Round?>
         return false;
     }
 
-    public override bool Equals(object? obj)
-    {
-        return obj is Round round &&
-               roundIndex == round.RoundIndex;
-    }
-    public bool Equals(Round? other)
-    {
-        return other is not null &&
-            other.RoundIndex == roundIndex;
-    }
-    public override int GetHashCode()
-    {
-        return HashCode.Combine(roundIndex);
-    }
-    public static bool operator ==(Round? left, Round? right)
-    {
-        return EqualityComparer<Round>.Default.Equals(left, right);
-    }
-    public static bool operator !=(Round? left, Round? right)
-    {
-        return !(left == right);
-    }
+    public override bool Equals(object? obj) => Equals(obj as Round);
+    public bool Equals(Round? other) => other is not null && RoundIndex.Equals(other.RoundIndex);
+    public override int GetHashCode() => RoundIndex.GetHashCode();
+    public static bool operator ==(Round? left, Round? right) => EqualityComparer<Round>.Default.Equals(left, right);
+    public static bool operator !=(Round? left, Round? right) => !(left == right);
     public override string? ToString()
     {
         return string.Format("Round {0}", roundIndex);

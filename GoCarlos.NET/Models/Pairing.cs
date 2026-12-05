@@ -21,7 +21,7 @@ using System.Collections.Generic;
 
 namespace GoCarlos.NET.Models;
 
-public class Pairing() : IEquatable<Pairing?>
+public sealed class Pairing() : IEquatable<Pairing?>
 {
     [JsonProperty]
     private readonly Guid uuid = Guid.NewGuid();
@@ -97,27 +97,11 @@ public class Pairing() : IEquatable<Pairing?>
         return player == black || player == white;
     }
 
-    public override bool Equals(object? obj)
-    {
-        return Equals(obj as Pairing);
-    }
-    public bool Equals(Pairing? other)
-    {
-        return other is not null &&
-               uuid.Equals(other.uuid);
-    }
-    public override int GetHashCode()
-    {
-        return HashCode.Combine(uuid);
-    }
-    public static bool operator ==(Pairing? left, Pairing? right)
-    {
-        return EqualityComparer<Pairing>.Default.Equals(left, right);
-    }
-    public static bool operator !=(Pairing? left, Pairing? right)
-    {
-        return !(left == right);
-    }
+    public override bool Equals(object? obj) => Equals(obj as Pairing);
+    public bool Equals(Pairing? other) => other is not null && Guid.Equals(other.Guid);
+    public override int GetHashCode() => Guid.GetHashCode();
+    public static bool operator ==(Pairing? left, Pairing? right) => EqualityComparer<Pairing>.Default.Equals(left, right);
+    public static bool operator !=(Pairing? left, Pairing? right) => !(left == right);
     public override string? ToString()
     {
         return string.Format("Pairing {0}: {1} {2} vs {3} {4}", uuid, black.Data.Name, black.Data.Last_Name, white.Data.Name, white.Data.Last_Name);
