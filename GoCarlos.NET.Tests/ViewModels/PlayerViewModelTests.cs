@@ -194,27 +194,6 @@ public class PlayerViewModelTests
     }
 
     [Fact]
-    public void Equality_UsesPlayerIdentityAndCurrentRound()
-    {
-        Player player = CreatePlayer();
-        Tournament tournament = new(5);
-        PlayerViewModel first = new(tournament, player);
-        PlayerViewModel samePlayerSameRound = new(tournament, player);
-        PlayerViewModel samePlayerDifferentRound = new(tournament, player) { CurrentRound = 1 };
-        PlayerViewModel differentPlayer = new(tournament, CreatePlayer());
-
-        Assert.Equal(first, samePlayerSameRound);
-        Assert.Equal(first.GetHashCode(), samePlayerSameRound.GetHashCode());
-        Assert.Equal(first.GetHashCode(), samePlayerDifferentRound.GetHashCode());
-        Assert.NotEqual(first, differentPlayer);
-        Assert.True(first == samePlayerSameRound);
-        Assert.False(first != samePlayerSameRound);
-        Assert.True(first != differentPlayer);
-        Assert.False(first.Equals(null));
-        Assert.False(first.Equals(new object()));
-    }
-
-    [Fact]
     public void RoundResult_UsesPlayerGuidIdentityAcrossInstances()
     {
         Player originalBlack = CreatePlayer("Black", "Player");

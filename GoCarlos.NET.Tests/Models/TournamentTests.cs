@@ -711,4 +711,20 @@ public class TournamentTests
         Assert.Throws<ArgumentOutOfRangeException>(() => tournament.ApplySettings(settings));
         Assert.Equal(originalReduction, tournament.HandicapReduction);
     }
+
+    [Fact]
+    public void RemovePlayer_RemovesFromTournamentAndAllRounds()
+    {
+        foreach (Round r in tournament.Rounds)
+            r.AddPlayer(player);
+
+        Assert.False(tournament.RemovePlayer(new()));
+        Assert.Contains(player, tournament.Players);
+        Assert.All(tournament.Rounds, r => Assert.Contains(player, r.Players));
+
+        Assert.True(tournament.RemovePlayer(player));
+        Assert.DoesNotContain(player, tournament.Players);
+        Assert.All(tournament.Rounds, r => Assert.DoesNotContain(player, r.Players));
+        Assert.False(tournament.RemovePlayer(player));
+    }
 }

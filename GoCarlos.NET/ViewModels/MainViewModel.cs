@@ -546,7 +546,7 @@ public partial class MainViewModel : ObservableObject
         {
             TryEditPlayer = editedPlayer =>
             {
-                selectedPlayer.ApplyExit(editedPlayer);
+                selectedPlayer.ApplyEdit(editedPlayer);
                 RefreshCurrentRound();
                 return true;
             }
@@ -570,14 +570,10 @@ public partial class MainViewModel : ObservableObject
 
         PlayerViewModel pvm = SelectedPlayer!;
 
-        foreach (Round r in tournament.Rounds)
-        {
-            r.RemovePlayer(pvm.Player);
-        }
+        if (!tournament.RemovePlayer(pvm.Player)) return;
 
         SelectedPlayer = null;
         playerViewModel.Remove(pvm);
-        tournament.Players.Remove(pvm.Player);
 
         RefreshCurrentRound();
     }

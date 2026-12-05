@@ -190,6 +190,18 @@ public class Tournament()
         }
     }
 
+    public bool RemovePlayer(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+
+        if (!Players.Remove(player)) return false;
+
+        foreach (Round r in Rounds)
+            r.RemovePlayer(player);
+
+        return true;
+    }
+
     public void CalculateCriteria(sbyte roundNumber)
     {
         if (AutomaticTopGroupBar)
