@@ -26,6 +26,9 @@ namespace GoCarlos.NET.Models;
 [method: JsonConstructor]
 public class Tournament()
 {
+    [JsonProperty(nameof(Rounds))]
+    private List<Round> _rounds = [];
+
     [JsonProperty]
     public Player ByePlayer { get; private set; } = new() { Group = Group.Bye };
 
@@ -37,7 +40,8 @@ public class Tournament()
     public string Name { get; set; } = "Turnaj";
 
     public List<Player> Players { get; set; } = [];
-    public List<Round> Rounds { get; set; } = [];
+    [JsonIgnore]
+    public IReadOnlyList<Round> Rounds => _rounds.AsReadOnly();
     public CriteriaSettings CriteriaSettings { get; set; } = new([
             CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
             CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
@@ -66,7 +70,7 @@ public class Tournament()
             {
                 throw new ArgumentException("Number of rounds must be at least 1!");
             }
-            
+
             if (value > 10)
             {
                 throw new ArgumentException("Number of rounds must be at most 10!");
@@ -88,7 +92,7 @@ public class Tournament()
 
         if (settings.NumberOfRounds is < 1 or > 10)
         {
-            throw new ArgumentOutOfRangeException(nameof(settings), 
+            throw new ArgumentOutOfRangeException(nameof(settings),
                 "Number of rounds must be between 1 and 10.");
         }
 
@@ -132,22 +136,22 @@ public class Tournament()
 
     public void UpdatePlayerPlayingRounds(Player player)
     {
-        for (sbyte i = 0; i < Rounds.Count; i++)
+        for (sbyte i = 0; i < _rounds.Count; i++)
         {
             if (player.RoundsPlaying.Contains(i))
             {
-                Rounds[i].AddPlayer(player);
+                _rounds[i].AddPlayer(player);
             }
             else
             {
-                Rounds[i].RemovePlayer(player);
+                _rounds[i].RemovePlayer(player);
             }
         }
     }
 
     public void UpdatePairingHandicaps()
     {
-        foreach (Round round in Rounds)
+        foreach (Round round in _rounds)
         {
             foreach (Pairing pairing in round.Pairings)
             {
@@ -160,34 +164,55 @@ public class Tournament()
         }
     }
 
+    public void ValidateRoundCollection()
+    {
+        if (_rounds.Count != NumberOfRounds)
+            throw new InvalidOperationException(
+                "The tournament round count does not match actual round count.");
+
+        for (int i = 0; i < _rounds.Count; i++)
+        {
+            Round r = _rounds[i] ?? throw new InvalidOperationException(
+                "The tournament cannot contain a null round.");
+
+            if (r.RoundIndex != i)
+                throw new InvalidOperationException(
+                    $"Round at position {i} has RoundNumber {r.RoundIndex}");
+        }
+    }
+
     public void AddOrRemoveRounds()
     {
-        if (Rounds.Count > NumberOfRounds)
+        if (_rounds.Count > NumberOfRounds)
         {
-            for (sbyte i = (sbyte)(Rounds.Count - 1); i > NumberOfRounds - 1; i--)
+            while (_rounds.Count > NumberOfRounds)
             {
-                Round round = Rounds[i];
+                Round round = Rounds[^1];
 
                 foreach (Player player in Players)
                 {
                     round.RemovePlayer(player);
                 }
 
-                Rounds.Remove(round);
+                _rounds.RemoveAt(_rounds.Count - 1);
             }
         }
         else
         {
-            for (sbyte i = (sbyte)Rounds.Count; i < NumberOfRounds; i++)
+            while (_rounds.Count < NumberOfRounds)
             {
-                Rounds.Add(new(i));
+                sbyte roundIndex = (sbyte)_rounds.Count;
+                Round r = new(roundIndex);
+                _rounds.Add(r);
 
                 foreach (Player player in Players)
                 {
-                    Rounds[i].AddPlayer(player);
+                    r.AddPlayer(player);
                 }
             }
         }
+
+        ValidateRoundCollection();
     }
 
     public bool RemovePlayer(Player player)
@@ -196,7 +221,7 @@ public class Tournament()
 
         if (!Players.Remove(player)) return false;
 
-        foreach (Round r in Rounds)
+        foreach (Round r in _rounds)
             r.RemovePlayer(player);
 
         return true;
@@ -343,7 +368,7 @@ public class Tournament()
     public void ResetBoardNumbers()
     {
         int boardNumber = 1;
-        List<Pairing> orderedPairings = [.. Rounds[CurrentRound].Pairings.OrderBy(p => p.White.Group == Group.Bye)
+        List<Pairing> orderedPairings = [.. _rounds[CurrentRound].Pairings.OrderBy(p => p.White.Group == Group.Bye)
             .ThenBy(p => Math.Min(p.Black.Place, p.White.Place))
             .ThenByDescending(p => Math.Max(p.Black.Rating, p.White.Rating))];
 

@@ -52,7 +52,7 @@ public class RoundTests
         Round round = new(1);
         round.AddPlayer(player);
 
-        Assert.Contains(round.RoundNumber, player.RoundsPlaying);
+        Assert.Contains(round.RoundIndex, player.RoundsPlaying);
         Assert.Contains(player, round.Players);
         Assert.Contains(player, round.UnpairedPlayers);
     }
@@ -64,17 +64,17 @@ public class RoundTests
         round.AddPlayer(player);
         round.AddPlayer(opponent);
         round.AddPairing(player, opponent, 9, true, false);
-        var originalPairing = player.Pairings[round.RoundNumber];
+        var originalPairing = player.Pairings[round.RoundIndex];
         var originalPairingCount = round.Pairings.Count;
-        player.RoundsPlaying.Remove(round.RoundNumber);
+        player.RoundsPlaying.Remove(round.RoundIndex);
 
         round.AddPlayer(player);
 
-        Assert.Contains(round.RoundNumber, player.RoundsPlaying);
+        Assert.Contains(round.RoundIndex, player.RoundsPlaying);
         Assert.Contains(player, round.Players);
         Assert.DoesNotContain(player, round.UnpairedPlayers);
         Assert.Single(round.Pairings);
-        Assert.Same(originalPairing, player.Pairings[round.RoundNumber]);
+        Assert.Same(originalPairing, player.Pairings[round.RoundIndex]);
         Assert.Equal(originalPairingCount, round.Pairings.Count);
     }
 
@@ -116,7 +116,7 @@ public class RoundTests
         };
         round.RemovePlayer(player);
 
-        Assert.DoesNotContain(round.RoundNumber, player.RoundsPlaying);
+        Assert.DoesNotContain(round.RoundIndex, player.RoundsPlaying);
         Assert.DoesNotContain(player, round.Players);
         Assert.DoesNotContain(player, round.UnpairedPlayers);
     }
@@ -139,7 +139,7 @@ public class RoundTests
         Assert.Empty(round.Pairings);
         Assert.Empty(player.Pairings);
         Assert.Empty(opponent.Pairings);
-        Assert.DoesNotContain(round.RoundNumber, player.RoundsPlaying);
+        Assert.DoesNotContain(round.RoundIndex, player.RoundsPlaying);
         Assert.DoesNotContain(player, round.Players);
         Assert.DoesNotContain(player, round.UnpairedPlayers);
         Assert.False(player.Opponents.ContainsKey(1));
@@ -250,8 +250,8 @@ public class RoundTests
         Assert.DoesNotContain(bye, round.UnpairedPlayers);
         Assert.DoesNotContain(bye, round.Players);
 
-        Assert.Equal(bye, player.Opponents[round.RoundNumber]);
-        Assert.Equal(player, bye.Opponents[round.RoundNumber]);
+        Assert.Equal(bye, player.Opponents[round.RoundIndex]);
+        Assert.Equal(player, bye.Opponents[round.RoundIndex]);
 
         Assert.Equal(-1, player.ColorBalancer[1]);
         Assert.Equal(1, player.ByeBalancer);
@@ -368,8 +368,8 @@ public class RoundTests
         Assert.Contains(pairing, round.Pairings);
         Assert.DoesNotContain(player, round.UnpairedPlayers);
         Assert.DoesNotContain(opponent, round.UnpairedPlayers);
-        Assert.Same(opponent, player.Opponents[round.RoundNumber]);
-        Assert.Same(player, opponent.Opponents[round.RoundNumber]);
+        Assert.Same(opponent, player.Opponents[round.RoundIndex]);
+        Assert.Same(player, opponent.Opponents[round.RoundIndex]);
     }
 
     [Fact]
@@ -405,8 +405,8 @@ public class RoundTests
         Pairing? pairing = round.AddPairing(player, opponent, 9, true, false);
 
         Assert.NotNull(pairing);
-        Assert.Equal(expectedPlayerBalancer, player.PairingBalancer.GetValueOrDefault(round.RoundNumber));
-        Assert.Equal(expectedOpponentBalancer, opponent.PairingBalancer.GetValueOrDefault(round.RoundNumber));
+        Assert.Equal(expectedPlayerBalancer, player.PairingBalancer.GetValueOrDefault(round.RoundIndex));
+        Assert.Equal(expectedOpponentBalancer, opponent.PairingBalancer.GetValueOrDefault(round.RoundIndex));
     }
 
     [Fact]
@@ -510,15 +510,15 @@ public class RoundTests
         Assert.Contains(pairing.Black, round.UnpairedPlayers);
         Assert.Contains(pairing.White, round.UnpairedPlayers);
 
-        Assert.False(pairing.Black.Pairings.ContainsKey(round.RoundNumber));
-        Assert.False(pairing.White.Pairings.ContainsKey(round.RoundNumber));
-        Assert.False(pairing.Black.Opponents.ContainsKey(round.RoundNumber));
-        Assert.False(pairing.White.Opponents.ContainsKey(round.RoundNumber));
+        Assert.False(pairing.Black.Pairings.ContainsKey(round.RoundIndex));
+        Assert.False(pairing.White.Pairings.ContainsKey(round.RoundIndex));
+        Assert.False(pairing.Black.Opponents.ContainsKey(round.RoundIndex));
+        Assert.False(pairing.White.Opponents.ContainsKey(round.RoundIndex));
 
-        Assert.Equal(0, pairing.Black.PairingBalancer[round.RoundNumber]);
-        Assert.Equal(0, pairing.White.PairingBalancer[round.RoundNumber]);
-        Assert.Equal(0, pairing.Black.ColorBalancer[round.RoundNumber]);
-        Assert.Equal(0, pairing.White.ColorBalancer[round.RoundNumber]);
+        Assert.Equal(0, pairing.Black.PairingBalancer[round.RoundIndex]);
+        Assert.Equal(0, pairing.White.PairingBalancer[round.RoundIndex]);
+        Assert.Equal(0, pairing.Black.ColorBalancer[round.RoundIndex]);
+        Assert.Equal(0, pairing.White.ColorBalancer[round.RoundIndex]);
     }
 
     [Fact]
@@ -541,15 +541,15 @@ public class RoundTests
         Assert.Contains(pairing.Black, round.UnpairedPlayers);
         Assert.DoesNotContain(pairing.White, round.UnpairedPlayers);
 
-        Assert.False(pairing.Black.Pairings.ContainsKey(round.RoundNumber));
-        Assert.False(pairing.White.Pairings.ContainsKey(round.RoundNumber));
-        Assert.False(pairing.Black.Opponents.ContainsKey(round.RoundNumber));
-        Assert.False(pairing.White.Opponents.ContainsKey(round.RoundNumber));
+        Assert.False(pairing.Black.Pairings.ContainsKey(round.RoundIndex));
+        Assert.False(pairing.White.Pairings.ContainsKey(round.RoundIndex));
+        Assert.False(pairing.Black.Opponents.ContainsKey(round.RoundIndex));
+        Assert.False(pairing.White.Opponents.ContainsKey(round.RoundIndex));
 
-        Assert.Equal(0, pairing.Black.PairingBalancer[round.RoundNumber]);
-        Assert.Equal(0, pairing.White.PairingBalancer[round.RoundNumber]);
-        Assert.Equal(0, pairing.Black.ColorBalancer[round.RoundNumber]);
-        Assert.Equal(0, pairing.White.ColorBalancer[round.RoundNumber]);
+        Assert.Equal(0, pairing.Black.PairingBalancer[round.RoundIndex]);
+        Assert.Equal(0, pairing.White.PairingBalancer[round.RoundIndex]);
+        Assert.Equal(0, pairing.Black.ColorBalancer[round.RoundIndex]);
+        Assert.Equal(0, pairing.White.ColorBalancer[round.RoundIndex]);
     }
 
     [Fact]

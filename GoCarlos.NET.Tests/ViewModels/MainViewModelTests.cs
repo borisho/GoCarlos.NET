@@ -22,6 +22,7 @@ using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using System.Reflection;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
@@ -40,13 +41,12 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public void GoToAndRefreshRound_RoundBeyondConfiguredCount_IsRejectedEvenIfRoundExists()
+    public void GoToAndRefreshRound_RoundBeyondConfiguredCount_IsRejected()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.Tournament.Rounds.Add(new Round(5));
         viewModel.GoToAndRefreshRound(2);
 
-        viewModel.GoToAndRefreshRound(5);
+        viewModel.GoToAndRefreshRound(viewModel.Tournament.NumberOfRounds);
 
         Assert.Equal(2, viewModel.CurrentRoundNumber);
     }
@@ -366,9 +366,13 @@ public class MainViewModelTests
         round.AddPlayer(player);
         viewModel.GoToAndRefreshRound(0);
 
-        viewModel.Tournament.Rounds[0] = null!;
+        FieldInfo roundsField = typeof(Tournament).GetField("rounds",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        List<Round> rounds = (List<Round>)roundsField.GetValue(viewModel.Tournament)!;
+
+        rounds[0] = null!;
         viewModel.MakePairingsCommand.Execute(null);
-        viewModel.Tournament.Rounds[0] = round;
+        rounds[0] = round;
 
         Assert.Single(errors);
         Assert.Contains("neočakávaná chyba", errors[0]);

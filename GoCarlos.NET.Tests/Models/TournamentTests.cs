@@ -74,6 +74,18 @@ public class TournamentTests
     }
 
     [Fact]
+    public void Rounds_AreReadOnlyAndSequential()
+    {
+        Assert.Equal(tournament.NumberOfRounds, tournament.Rounds.Count);
+
+        for (int i = 0; i < tournament.Rounds.Count; i++)
+            Assert.Equal(i, tournament.Rounds[i].RoundIndex);
+
+        IList<Round> mutableView = Assert.IsAssignableFrom<IList<Round>>(tournament.Rounds);
+        Assert.Throws<NotSupportedException>(() => mutableView.Add(new(99)));
+    }
+
+        [Fact]
     public void RoundCount_ExpansionAddsPlayersAndContractionRemovesRounds()
     {
         tournament.NumberOfRounds = 5;
