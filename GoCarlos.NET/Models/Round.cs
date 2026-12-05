@@ -25,30 +25,30 @@ using static GoCarlos.NET.Models.Utils;
 
 namespace GoCarlos.NET.Models;
 
-public class Round(sbyte roundNumber) : IEquatable<Round?>
+public class Round(sbyte roundIndex) : IEquatable<Round?>
 {
-    [JsonProperty] public sbyte RoundNumber { get => roundNumber; }
+    [JsonProperty] public sbyte RoundIndex { get => roundIndex; }
     public HashSet<Player> Players { get; set; } = [];
     public HashSet<Player> UnpairedPlayers { get; set; } = [];
     public List<Pairing> Pairings { get; set; } = [];
 
     public void AddPlayer(Player player)
     {
-        player.RoundsPlaying.Add(roundNumber);
+        player.RoundsPlaying.Add(roundIndex);
 
         if (!Players.Add(player))
         {
-            Debug.WriteLine($"INFO: Player {player.FullName} is already part of round {roundNumber}.");
+            Debug.WriteLine($"INFO: Player {player.FullName} is already part of round {roundIndex}.");
             return;
         }
         
-        if (!player.Pairings.ContainsKey(roundNumber))
+        if (!player.Pairings.ContainsKey(roundIndex))
             UnpairedPlayers.Add(player);
     }
 
     public void RemovePlayer(Player player)
     {
-        player.RoundsPlaying.Remove(roundNumber);
+        player.RoundsPlaying.Remove(roundIndex);
 
         Pairing? pairing = Pairings.FirstOrDefault(p => p.IsPlayerPaired(player));
 
@@ -63,24 +63,24 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
 
     private Pairing AddPairing(Player black, Player white, int handicap, string comment)
     {
-        black.Opponents.Add(roundNumber, white);
-        white.Opponents.Add(roundNumber, black);
+        black.Opponents.Add(roundIndex, white);
+        white.Opponents.Add(roundIndex, black);
 
         // Update balancers
-        black.ColorBalancer[roundNumber] = -1;
+        black.ColorBalancer[roundIndex] = -1;
 
         if (white.Group == Group.Bye) black.ByeBalancer++;
         else
         {
-            white.ColorBalancer[roundNumber] = 1;
-            AdjustPairingBalancer(black, white, roundNumber);
+            white.ColorBalancer[roundIndex] = 1;
+            AdjustPairingBalancer(black, white, roundIndex);
         }
 
-        Pairing pairing = new(black, white, handicap, comment, roundNumber);
+        Pairing pairing = new(black, white, handicap, comment, roundIndex);
 
         Pairings.Add(pairing);
-        black.Pairings.Add(roundNumber, pairing);
-        white.Pairings.Add(roundNumber, pairing);
+        black.Pairings.Add(roundIndex, pairing);
+        white.Pairings.Add(roundIndex, pairing);
 
         UnpairedPlayers.Remove(black);
         UnpairedPlayers.Remove(white);
@@ -118,24 +118,24 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
 
         if (!Players.Contains(p1) || (p2.Group != Group.Bye && !Players.Contains(p2)))
         {
-            Debug.WriteLine($"The first player and any non-BYE opponent must be in round {roundNumber} before they can be paired.");
+            Debug.WriteLine($"The first player and any non-BYE opponent must be in round {roundIndex} before they can be paired.");
             return null;
         }
 
         if (!UnpairedPlayers.Contains(p1)
             || (p2.Group != Group.Bye && !UnpairedPlayers.Contains(p2))
-            || p1.Pairings.ContainsKey(roundNumber)
-            || p2.Pairings.ContainsKey(roundNumber))
+            || p1.Pairings.ContainsKey(roundIndex)
+            || p2.Pairings.ContainsKey(roundIndex))
         {
-            Debug.WriteLine($"A player is already paired in round {roundNumber}, or the pairing is invalid.");
+            Debug.WriteLine($"A player is already paired in round {roundIndex}, or the pairing is invalid.");
             return null;
         }
 
         if (p2.Group == Group.Bye)
         {
-            if (p2.Opponents.ContainsKey(roundNumber))
+            if (p2.Opponents.ContainsKey(roundIndex))
             {
-                Debug.WriteLine($"BYE player has already been paired in round {roundNumber}.");
+                Debug.WriteLine($"BYE player has already been paired in round {roundIndex}.");
                 return null;
             }
 
@@ -193,18 +193,18 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
             Player black = pairing.Black;
             Player white = pairing.White;
 
-            black.Pairings.Remove(roundNumber);
-            black.Opponents.Remove(roundNumber);
+            black.Pairings.Remove(roundIndex);
+            black.Opponents.Remove(roundIndex);
             UnpairedPlayers.Add(black);
 
             // Reset balancers
-            black.PairingBalancer[roundNumber] = 0;
-            white.PairingBalancer[roundNumber] = 0;
-            black.ColorBalancer[roundNumber] = 0;
-            white.ColorBalancer[roundNumber] = 0;
+            black.PairingBalancer[roundIndex] = 0;
+            white.PairingBalancer[roundIndex] = 0;
+            black.ColorBalancer[roundIndex] = 0;
+            white.ColorBalancer[roundIndex] = 0;
 
-            white.Pairings.Remove(roundNumber);
-            white.Opponents.Remove(roundNumber);
+            white.Pairings.Remove(roundIndex);
+            white.Opponents.Remove(roundIndex);
 
             if (white.Group == Group.Bye)
             {
@@ -244,16 +244,16 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
     public override bool Equals(object? obj)
     {
         return obj is Round round &&
-               roundNumber == round.RoundNumber;
+               roundIndex == round.RoundIndex;
     }
     public bool Equals(Round? other)
     {
         return other is not null &&
-            other.RoundNumber == roundNumber;
+            other.RoundIndex == roundIndex;
     }
     public override int GetHashCode()
     {
-        return HashCode.Combine(roundNumber);
+        return HashCode.Combine(roundIndex);
     }
     public static bool operator ==(Round? left, Round? right)
     {
@@ -265,6 +265,6 @@ public class Round(sbyte roundNumber) : IEquatable<Round?>
     }
     public override string? ToString()
     {
-        return string.Format("Round {0}", roundNumber);
+        return string.Format("Round {0}", roundIndex);
     }
 }

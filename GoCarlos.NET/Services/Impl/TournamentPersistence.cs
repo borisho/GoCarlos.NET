@@ -17,6 +17,7 @@
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using Newtonsoft.Json;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -38,6 +39,16 @@ public static class TournamentPersistence
 
     private static void Validate(Tournament tournament)
     {
+        try
+        {
+            tournament.ValidateRoundCollection();
+        }
+        catch (InvalidOperationException e)
+        {
+            throw new JsonSerializationException(
+                "The tournament file contains invalid round data.", e);
+        }
+
         if (tournament.CurrentRound < 0
             || tournament.CurrentRound >= tournament.NumberOfRounds
             || tournament.Rounds is null
@@ -76,7 +87,7 @@ public static class TournamentPersistence
         for (int i = 0; i < tournament.Rounds.Count; i++)
         {
             Round round = tournament.Rounds[i];
-            if (round.RoundNumber != i
+            if (round.RoundIndex != i
                 || round.Players.Any(player => !tournamentPlayers.Contains(player))
                 || round.UnpairedPlayers.Any(player => !round.Players.Contains(player))
                 || !round.Players.SetEquals(tournament.Players.Where(player => player.RoundsPlaying.Contains((sbyte)i))))

@@ -60,12 +60,12 @@ public static class Generator
         _pairingMethod = pp.PairingMethod;
         _additionMethod = pp.AdditionMethod;
 
-        Debug.WriteLine("\nCurrentRound: " + _round.RoundNumber);
+        Debug.WriteLine("\nCurrentRound: " + _round.RoundIndex);
         Debug.WriteLine("\nPairingMethod: " + _pairingMethod);
         Debug.WriteLine("\nAdditionMethod: " + _additionMethod);
 
         List<PlayerWrapper> players = [.. orderedPlayers.Select(p => new PlayerWrapper(p) {
-            PairingBalancer = p.CalculatePairingBalancer(_round.RoundNumber)
+            PairingBalancer = p.CalculatePairingBalancer(_round.RoundIndex)
         })];
         Debug.WriteLine("\nOrdered players: ");
         PrintPlayers(players);
@@ -197,7 +197,7 @@ public static class Generator
 
         if (pool.Count == 0) return false;
 
-        if (_avoidSameCityPairing && _round!.RoundNumber < 2)
+        if (_avoidSameCityPairing && _round!.RoundIndex < 2)
             pool = TryAvoidSameClub(wrapper, pool);
 
         PlayerWrapper opponent = OpponentSelection(_pairingMethod, pool);
@@ -219,7 +219,7 @@ public static class Generator
         // Try to pair lowest pairing balancer first
         pool = TryGetMinMetric(pool, w => w.PairingBalancer);
 
-        if (_avoidSameCityPairing && _round!.RoundNumber < 2)
+        if (_avoidSameCityPairing && _round!.RoundIndex < 2)
             pool = TryAvoidSameClub(wrapper, pool);
 
         PlayerWrapper opponent = OpponentSelection(_additionMethod, pool);
@@ -244,7 +244,7 @@ public static class Generator
                 _handicapBasedMm,
                 _handicapMaxNine));
 
-        if (_avoidSameCityPairing && _round!.RoundNumber < 2)
+        if (_avoidSameCityPairing && _round!.RoundIndex < 2)
             pool = TryAvoidSameClub(wrapper, pool);
 
         PlayerWrapper opponent = OpponentSelection(_additionMethod, pool);
