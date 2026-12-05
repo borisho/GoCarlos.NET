@@ -15,12 +15,13 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace GoCarlos.NET.Pairings;
 
-public sealed class PlayerWrapper(Player player)
+public sealed class PlayerWrapper(Player player) : IEquatable<PlayerWrapper?>
 {
     public bool IsPaired { get; set; } = false;
     public Player Player { get; set; } = player;
@@ -32,12 +33,10 @@ public sealed class PlayerWrapper(Player player)
     public bool PlayedDown { get; } = player.PairingBalancer.Values.Any(p => p < 0);
     public bool PlayedUp { get; } = player.PairingBalancer.Values.Any(p => p > 0);
 
-    public override bool Equals(object? obj)
-    {
-        return obj is PlayerWrapper wrapper && Player.Equals(wrapper.Player);
-    }
-
+    public override bool Equals(object? obj) => Equals(obj as PlayerWrapper);
+    public bool Equals(PlayerWrapper? other) => other is not null && EqualityComparer<Player>.Default.Equals(Player, other.Player);
     public override int GetHashCode() => Player.GetHashCode();
-
+    public static bool operator ==(PlayerWrapper? left, PlayerWrapper? right) => left is null ? right is null : left.Equals(right);
+    public static bool operator !=(PlayerWrapper? left, PlayerWrapper? right) => !(left == right);
     public override string? ToString() => Player.ToString();
 }

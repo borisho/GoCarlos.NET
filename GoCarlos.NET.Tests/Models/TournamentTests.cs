@@ -85,7 +85,7 @@ public class TournamentTests
         Assert.Throws<NotSupportedException>(() => mutableView.Add(new(99)));
     }
 
-        [Fact]
+    [Fact]
     public void RoundCount_ExpansionAddsPlayersAndContractionRemovesRounds()
     {
         tournament.NumberOfRounds = 5;
