@@ -42,13 +42,17 @@ namespace GoCarlos.NET.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
-    private readonly ObservableCollection<PlayerViewModel> playerViewModel;
-    private readonly ObservableCollection<PairingViewModel> pairingViewModel;
-    private readonly ObservableCollection<PlayerViewModel> unpairedPlayers;
-    private readonly ITournamentFileService tournamentFileService;
-    private readonly Action<string> showPersistenceError;
-    private readonly Action<string> showPairingError;
-    private readonly SemaphoreSlim tournamentSaveSemaphore = new(1, 1);
+    private readonly ObservableCollection<PlayerViewModel> _playerViewModel;
+    private readonly ObservableCollection<PairingViewModel> _pairingViewModel;
+    private readonly ObservableCollection<PlayerViewModel> _unpairedPlayers;
+    private readonly ITournamentFileService _tournamentFileService;
+
+    private readonly Action<string> _showPersistenceError;
+    private readonly Action<string> _showPairingError;
+
+    private readonly SemaphoreSlim _persistenceSemaphore = new(1, 1);
+    private readonly Lock _activePersistenceLock = new();
+    private TaskCompletionSource? _activePersistenceCompletion;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedPairing), nameof(SelectedPairingIsBye))]
@@ -93,22 +97,22 @@ public partial class MainViewModel : ObservableObject
         Action<string> showPersistenceError,
         Action<string> showPairingError)
     {
-        this.tournamentFileService = tournamentFileService;
-        this.showPersistenceError = showPersistenceError;
-        this.showPairingError = showPairingError;
+        _tournamentFileService = tournamentFileService;
+        _showPersistenceError = showPersistenceError;
+        _showPairingError = showPairingError;
 
         SetTournament(new(5));
 
-        playerViewModel = [];
-        PlayerData = CollectionViewSource.GetDefaultView(playerViewModel);
+        _playerViewModel = [];
+        PlayerData = CollectionViewSource.GetDefaultView(_playerViewModel);
         PlayerData.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Place), ListSortDirection.Ascending));
 
-        pairingViewModel = [];
-        PairingData = CollectionViewSource.GetDefaultView(pairingViewModel);
+        _pairingViewModel = [];
+        PairingData = CollectionViewSource.GetDefaultView(_pairingViewModel);
         PairingData.SortDescriptions.Add(new SortDescription(nameof(PairingViewModel.Board), ListSortDirection.Ascending));
 
-        unpairedPlayers = [];
-        UnpairedPlayers = CollectionViewSource.GetDefaultView(unpairedPlayers);
+        _unpairedPlayers = [];
+        UnpairedPlayers = CollectionViewSource.GetDefaultView(_unpairedPlayers);
         UnpairedPlayers.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Score), ListSortDirection.Descending));
         UnpairedPlayers.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Gor), ListSortDirection.Descending));
     }
@@ -217,30 +221,23 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task LoadTournamentAsync()
     {
-        LoadedTournamentState loadedState;
-        StartPersistenceOperation("Načítavam turnaj...");
-        Progress<int> progress = new(UpdatePersistenceProgress);
-
-        try
+        await RunPersistenceOperationAsync("Načítavam turnaj...", async () =>
         {
-            Tournament? loadedTournament = await tournamentFileService.LoadTournamentAsync(progress);
-            if (loadedTournament is null)
+            Progress<int> progress = new(UpdatePersistenceProgress);
+
+            try
             {
-                FinishPersistenceOperation();
-                return;
+                Tournament? loadedTournament = await _tournamentFileService.LoadTournamentAsync(progress);
+                if (loadedTournament is null) return;
+
+                LoadedTournamentState loadedState = PrepareLoadedTournament(loadedTournament);
+                CommitLoadedTournament(loadedState);
             }
-
-            loadedState = PrepareLoadedTournament(loadedTournament);
-        }
-        catch (Exception ex)
-        {
-            FinishPersistenceOperation();
-            showPersistenceError("Nepodarilo sa načítať turnaj zo súboru!\n\n" + ex.Message);
-            return;
-        }
-
-        CommitLoadedTournament(loadedState);
-        FinishPersistenceOperation();
+            catch (Exception ex)
+            {
+                _showPersistenceError("Nepodarilo sa načítať turnaj zo súboru!\n\n" + ex.Message);
+            }
+        });
     }
 
     private LoadedTournamentState PrepareLoadedTournament(Tournament loadedTournament)
@@ -270,27 +267,21 @@ public partial class MainViewModel : ObservableObject
 
         foreach (PlayerViewModel player in loadedState.Players)
         {
-            playerViewModel.Add(player);
+            _playerViewModel.Add(player);
         }
 
         foreach (PairingViewModel pairing in loadedState.Pairings)
         {
-            pairingViewModel.Add(pairing);
+            _pairingViewModel.Add(pairing);
         }
 
         foreach (PlayerViewModel player in loadedState.UnpairedPlayers)
         {
-            unpairedPlayers.Add(player);
+            _unpairedPlayers.Add(player);
         }
 
         CallPropertyChangedEvent();
     }
-
-    private sealed record LoadedTournamentState(
-        Tournament Tournament,
-        List<PlayerViewModel> Players,
-        List<PairingViewModel> Pairings,
-        List<PlayerViewModel> UnpairedPlayers);
 
     private static void ShowPersistenceError(string message) => MessageBox.Show(message,
         "Chyba!",
@@ -305,40 +296,29 @@ public partial class MainViewModel : ObservableObject
     private void HandlePairingError(Exception exception)
     {
         Trace.TraceError("Pairing generation failed: {0}", exception);
-        showPairingError("Pri vytváraní párovania nastala neočakávaná chyba.\n\n" + exception.Message);
-    }
-
-    public async Task WaitForActiveTournamentSaveAsync()
-    {
-        await tournamentSaveSemaphore.WaitAsync();
-        tournamentSaveSemaphore.Release();
+        _showPairingError("Pri vytváraní párovania nastala neočakávaná chyba.\n\n" + exception.Message);
     }
 
     [RelayCommand]
     private async Task SaveTournamentAsync()
     {
-        if (!await tournamentSaveSemaphore.WaitAsync(0)) return;
+        await RunPersistenceOperationAsync("Ukladám turnaj...", async () =>
+        {
+            Progress<int> progress = new(UpdatePersistenceProgress);
 
-        StartPersistenceOperation("Ukladám turnaj...");
-        Progress<int> progress = new(UpdatePersistenceProgress);
-
-        try
-        {
-            await tournamentFileService.SaveTournamentAsync(tournament, progress);
-        }
-        catch (OperationCanceledException)
-        {
-            showPersistenceError("Nepodarilo sa uložiť turnaj do súboru: operácia trvala dlhšie ako 30 sekúnd.");
-        }
-        catch (Exception ex)
-        {
-            showPersistenceError("Nepodarilo sa uložiť turnaj do súboru!\n\n" + ex.Message);
-        }
-        finally
-        {
-            FinishPersistenceOperation();
-            tournamentSaveSemaphore.Release();
-        }
+            try
+            {
+                await _tournamentFileService.SaveTournamentAsync(tournament, progress);
+            }
+            catch (OperationCanceledException)
+            {
+                _showPersistenceError("Nepodarilo sa uložiť turnaj do súboru: operácia trvala dlhšie ako 30 sekúnd.");
+            }
+            catch (Exception ex)
+            {
+                _showPersistenceError("Nepodarilo sa uložiť turnaj do súboru!\n\n" + ex.Message);
+            }
+        });
     }
 
     [RelayCommand]
@@ -374,7 +354,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         tournament.Players.Add(player);
-        playerViewModel.Add(new(tournament, player));
+        _playerViewModel.Add(new(tournament, player));
     }
 
     private void AddPlayerBatch(List<Player> players)
@@ -407,7 +387,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            showPersistenceError("Nepodarilo sa aplikovať nastavenia turnaja!\n\n" + ex.Message);
+            _showPersistenceError("Nepodarilo sa aplikovať nastavenia turnaja!\n\n" + ex.Message);
             return false;
         }
     }
@@ -416,7 +396,7 @@ public partial class MainViewModel : ObservableObject
     private void MakeMsrPairings()
     {
         List<Player> players = [.. Utils.GetOrderedPlayerList(tournament.CriteriaSettings,
-            [.. unpairedPlayers.Select(pvm => pvm.Player)], tournament.CountCurrentRound)];
+            [.. _unpairedPlayers.Select(pvm => pvm.Player)], tournament.CountCurrentRound)];
 
         // Add BYE player if ODD number of Players
         if (players.Count % 2 == 1) players.Add(tournament.ByePlayer);
@@ -434,7 +414,7 @@ public partial class MainViewModel : ObservableObject
 
         if (pairings is null)
         {
-            showPairingError("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!");
+            _showPairingError("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!");
             return;
         }
 
@@ -454,7 +434,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void MakePairings()
     {
-        MakePairings([.. unpairedPlayers.Select(pvm => pvm.Player)]);
+        MakePairings([.. _unpairedPlayers.Select(pvm => pvm.Player)]);
     }
 
     [RelayCommand]
@@ -512,7 +492,7 @@ public partial class MainViewModel : ObservableObject
 
         if (result.Status == PairingGenerationStatus.NoValidPairing)
         {
-            showPairingError("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!");
+            _showPairingError("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!");
             return;
         }
 
@@ -573,7 +553,7 @@ public partial class MainViewModel : ObservableObject
         if (!tournament.RemovePlayer(pvm.Player)) return;
 
         SelectedPlayer = null;
-        playerViewModel.Remove(pvm);
+        _playerViewModel.Remove(pvm);
 
         RefreshCurrentRound();
     }
@@ -619,7 +599,7 @@ public partial class MainViewModel : ObservableObject
 
     private static bool CanEditPairingResult(PairingViewModel? pairing)
     {
-        return pairing is not null 
+        return pairing is not null
             && pairing.Pairing.Black.Group != Group.Bye
             && pairing.Pairing.White.Group != Group.Bye;
     }
@@ -654,15 +634,15 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ExportWallist() => ExportToFile(playerViewModel.Count == 0, "Prázdny wallist!",
+    private void ExportWallist() => ExportToFile(_playerViewModel.Count == 0, "Prázdny wallist!",
         writer => TournamentExportWriter.WriteWallist(writer, tournament, PlayerData.Cast<PlayerViewModel>()));
 
     [RelayCommand]
-    private void ExportPairing() => ExportToFile(pairingViewModel.Count == 0, "Prázdne párovanie!",
+    private void ExportPairing() => ExportToFile(_pairingViewModel.Count == 0, "Prázdne párovanie!",
         writer => TournamentExportWriter.WritePairings(writer, tournament, PairingData.Cast<PairingViewModel>()));
 
     [RelayCommand]
-    private void ExportEgd() => ExportToFile(playerViewModel.Count == 0, "Prázdny wallist!",
+    private void ExportEgd() => ExportToFile(_playerViewModel.Count == 0, "Prázdny wallist!",
         writer => TournamentExportWriter.WriteEgd(writer, tournament, PlayerData.Cast<PlayerViewModel>()));
 
     private static void ExportToFile(bool isEmpty, string emptyMessage, Action<StreamWriter> write)
@@ -760,7 +740,7 @@ public partial class MainViewModel : ObservableObject
         tournament.CurrentRound = round;
         CalculateCriteria();
 
-        foreach (PlayerViewModel pvm in playerViewModel)
+        foreach (PlayerViewModel pvm in _playerViewModel)
         {
             pvm.CurrentRound = CurrentRoundNumber;
         }
@@ -776,7 +756,7 @@ public partial class MainViewModel : ObservableObject
     {
         PairingViewModel? newSelectedPairing = selectedPairing is null
             ? null
-            : pairingViewModel.FirstOrDefault(pvm => ReferenceEquals(pvm.Pairing, selectedPairing));
+            : _pairingViewModel.FirstOrDefault(pvm => ReferenceEquals(pvm.Pairing, selectedPairing));
 
         if (!ReferenceEquals(SelectedPairing, newSelectedPairing))
         {
@@ -786,7 +766,7 @@ public partial class MainViewModel : ObservableObject
 
         PlayerViewModel? newSelectedPlayer = selectedPlayer is null
             ? null
-            : playerViewModel.FirstOrDefault(p => ReferenceEquals(p.Player, selectedPlayer));
+            : _playerViewModel.FirstOrDefault(p => ReferenceEquals(p.Player, selectedPlayer));
 
         if (!ReferenceEquals(SelectedPlayer, newSelectedPlayer))
         {
@@ -821,25 +801,25 @@ public partial class MainViewModel : ObservableObject
 
     private void ClearPairingViewModels()
     {
-        foreach (PairingViewModel pairing in pairingViewModel)
+        foreach (PairingViewModel pairing in _pairingViewModel)
         {
             pairing.DeletePairingRequested -= OnSelectedPairingDelete;
         }
 
-        pairingViewModel.Clear();
+        _pairingViewModel.Clear();
     }
 
     private void ClearObservables()
     {
-        playerViewModel.Clear();
+        _playerViewModel.Clear();
         ClearPairingViewModels();
-        unpairedPlayers.Clear();
+        _unpairedPlayers.Clear();
     }
 
     private void ClearAndFillPairings(Round round)
     {
         ClearPairingViewModels();
-        unpairedPlayers.Clear();
+        _unpairedPlayers.Clear();
 
         foreach (Pairing p in round.Pairings)
         {
@@ -847,12 +827,12 @@ public partial class MainViewModel : ObservableObject
 
             pvm.DeletePairingRequested += OnSelectedPairingDelete;
 
-            pairingViewModel.Add(pvm);
+            _pairingViewModel.Add(pvm);
         }
 
         foreach (Player p in round.UnpairedPlayers)
         {
-            unpairedPlayers.Add(new(tournament, p));
+            _unpairedPlayers.Add(new(tournament, p));
         }
     }
 
@@ -894,18 +874,49 @@ public partial class MainViewModel : ObservableObject
         RaiseCriteriaVisibilityChanged();
     }
 
-    private void StartPersistenceOperation(string status)
+    public Task WaitForActivePersistenceAsnyc()
     {
-        PersistenceProgress = 0;
-        PersistenceStatus = status;
-        IsPersistenceOperationInProgress = true;
+        lock (_activePersistenceLock)
+        {
+            return _activePersistenceCompletion?.Task ?? Task.CompletedTask;
+        }
     }
 
-    private void FinishPersistenceOperation()
+    private async Task RunPersistenceOperationAsync(string status, Func<Task> operation)
     {
-        IsPersistenceOperationInProgress = false;
-        PersistenceProgress = 100;
-        PersistenceStatus = string.Empty;
+        if (!await _persistenceSemaphore.WaitAsync(0)) return;
+
+        TaskCompletionSource completion;
+        lock (_activePersistenceLock)
+        {
+            completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _activePersistenceCompletion = completion;
+        }
+
+        try
+        {
+            PersistenceProgress = 0;
+            PersistenceStatus = status;
+            IsPersistenceOperationInProgress = true;
+
+            await operation();
+        }
+        finally
+        {
+            IsPersistenceOperationInProgress = false;
+            PersistenceProgress = 100;
+            PersistenceStatus = string.Empty;
+
+            lock (_activePersistenceLock)
+            {
+                if (ReferenceEquals(_activePersistenceCompletion, completion))
+                    _activePersistenceCompletion = null;
+
+                completion.TrySetResult();
+            }
+
+            _persistenceSemaphore.Release();
+        }
     }
 
     private void UpdatePersistenceProgress(int progress)

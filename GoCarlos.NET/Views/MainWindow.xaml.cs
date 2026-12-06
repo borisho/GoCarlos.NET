@@ -48,7 +48,7 @@ public partial class MainWindow : Window, ICloseable
 
         try
         {
-            await viewModel.WaitForActiveTournamentSaveAsync();
+            await viewModel.WaitForActivePersistenceAsnyc();
             closeAfterSave = true;
             await Dispatcher.InvokeAsync(Close);
         }

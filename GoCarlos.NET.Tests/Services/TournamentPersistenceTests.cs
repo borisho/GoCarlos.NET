@@ -19,7 +19,7 @@ using GoCarlos.NET.Services.Impl;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace GoCarlos.NET.Tests.Persistence;
+namespace GoCarlos.NET.Tests.Services;
 
 public class TournamentPersistenceTests
 {
@@ -63,7 +63,7 @@ public class TournamentPersistenceTests
     public void Deserialize_RoundNumberDoesNotMatchItsPosition_ThrowsJsonSerializationException()
     {
         JObject tournamentJson = JObject.Parse(TournamentPersistence.Serialize(CreateTournament()));
-        tournamentJson["Rounds"]![0]!["RoundNumber"] = 1;
+        tournamentJson["Rounds"]![0]!["RoundIndex"] = 1;
 
         Assert.Throws<JsonSerializationException>(() =>
             TournamentPersistence.Deserialize(tournamentJson.ToString()));
