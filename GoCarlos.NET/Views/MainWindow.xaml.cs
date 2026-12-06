@@ -48,7 +48,7 @@ public partial class MainWindow : Window, ICloseable
 
         try
         {
-            await viewModel.WaitForActivePersistenceAsnyc();
+            await viewModel.WaitForActivePersistenceAsync();
             closeAfterSave = true;
             await Dispatcher.InvokeAsync(Close);
         }

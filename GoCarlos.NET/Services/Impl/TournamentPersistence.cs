@@ -16,6 +16,7 @@
 
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -25,6 +26,14 @@ namespace GoCarlos.NET.Services.Impl;
 
 public static class TournamentPersistence
 {
+    public static TournamentSnapshot CreateSnapshot(Tournament tournament)
+    {
+        ArgumentNullException.ThrowIfNull(tournament);
+
+        string json = Serialize(tournament);
+        return new(Deserialize(json));
+    }
+
     public static Tournament Deserialize(string json)
     {
         Tournament tournament = JsonConvert.DeserializeObject<Tournament>(json, Utils.JsonSerializerSettings)

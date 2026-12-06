@@ -77,7 +77,9 @@ public class CriteriaTests
         Assert.NotNull(restored);
         Assert.Equal("{\"Type\":2}", json);
         Assert.Equal(CriteriaSettings.AllCriteriaDict[CriteriaType.MMS], restored);
-        Assert.Equal("MMS", restored.Abbreviation);
+        Assert.Equal(original.Abbreviation, restored.Abbreviation);
+        Assert.NotEqual(original.Name, restored.Name);
+        Assert.NotEqual(original.Description, restored.Description);
     }
 
     [Fact]

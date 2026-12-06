@@ -12,9 +12,10 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License along
-// with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
+// with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.ôl
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
 using Microsoft.Win32;
 using System;
@@ -54,30 +55,48 @@ public sealed class TournamentFileService : ITournamentFileService
         });
     }
 
-    public Task SaveTournamentAsync(Tournament tournament) => SaveTournamentAsync(tournament, null);
-
     public async Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress)
     {
-        SaveFileDialog dialog = new()
-        {
-            Title = "Uložiť turnaj do",
-            DefaultExt = ".json",
-            Filter = "JsonFiles (*.json)|*.json"
-        };
+        ArgumentNullException.ThrowIfNull(tournament);
 
+        SaveFileDialog dialog = CreateSaveFileDialog();
         if (dialog.ShowDialog() != true) return;
 
         progress?.Report(10);
-        string filename = dialog.FileName;
+
+        TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(tournament);
+        await SaveSnapshotAsync(snapshot, dialog.FileName, progress);
+    }
+
+    private static async Task SaveSnapshotAsync(
+        TournamentSnapshot snapshot,
+        string filename,
+        IProgress<int>? progress)
+    {
         using CancellationTokenSource tokenSource = new(Timeout);
+        CancellationToken cancellationToken = tokenSource.Token;
 
         await Task.Run(async () =>
         {
             progress?.Report(25);
-            string json = TournamentPersistence.Serialize(tournament);
+            Task<string> serializationTask = Task.Run(
+                () => TournamentPersistence.Serialize(snapshot.Tournament),
+                cancellationToken);
+
+            string json = await serializationTask.WaitAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
             progress?.Report(75);
-            await File.WriteAllTextAsync(filename, json, tokenSource.Token);
+            await File.WriteAllTextAsync(filename, json, cancellationToken);
+
             progress?.Report(100);
-        }, tokenSource.Token);
+        }, cancellationToken).WaitAsync(cancellationToken);
     }
+
+    private static SaveFileDialog CreateSaveFileDialog() => new()
+    {
+        Title = "Uložiť turnaj do",
+        DefaultExt = ".json",
+        Filter = "JsonFiles (*.json)|*.json"
+    };
 }

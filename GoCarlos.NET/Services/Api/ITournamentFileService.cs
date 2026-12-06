@@ -23,7 +23,6 @@ namespace GoCarlos.NET.Services.Api;
 public interface ITournamentFileService
 {
     Task<Tournament?> LoadTournamentAsync();
-    Task SaveTournamentAsync(Tournament tournament);
     Task<Tournament?> LoadTournamentAsync(IProgress<int>? progress) => LoadTournamentAsync();
-    Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress) => SaveTournamentAsync(tournament);
+    Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress);
 }
