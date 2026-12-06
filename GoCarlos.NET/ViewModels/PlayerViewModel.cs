@@ -25,9 +25,6 @@ namespace GoCarlos.NET.ViewModels;
 public sealed partial class PlayerViewModel(Tournament tournament, Player player)
     : ObservableObject, IEquatable<PlayerViewModel?>
 {
-    private readonly Tournament _tournament = tournament;
-    private readonly Player _player = player;
-
     [ObservableProperty]
     public partial sbyte CurrentRound { get; set; } = tournament.CurrentRound;
 
@@ -36,42 +33,45 @@ public sealed partial class PlayerViewModel(Tournament tournament, Player player
         Refresh();
     }
 
-    internal Player Player { get => _player; }
+    internal Player Player => player;
 
-    public int Place { get => _player.Place; }
-    public string FullName { get => _player.FullName; }
-    public string State { get => _player.Data.Country_Code; }
-    public string Club { get => _player.Data.Club; }
-    public string Grade { get => _player.Grade; }
-    public int Gor { get => _player.Rating; }
-    public bool SharedPlace { get => _player.SharedPlace; }
+    public int Place => player.Place;
+    public string FullName => player.FullName;
+    public string State => player.Data.Country_Code;
+    public string Club => player.Data.Club;
+    public string Grade => player.Grade;
+    public int Gor => player.Rating;
+    public bool SharedPlace => player.SharedPlace;
     public Group GroupColor
     {
-        get => _player.Group;
+        get => player.Group;
         set
         {
-            if (_player.Group == value) return;
+            if (player.Group == value) return;
 
-            _player.Group = value;
+            player.Group = value;
             OnPropertyChanged(nameof(GroupColor));
         }
     }
 
-    internal bool IsPlayingRound(sbyte roundNumber) => _player.RoundsPlaying.Contains(roundNumber);
+    internal bool IsPlayingRound(sbyte roundNumber) => player.RoundsPlaying.Contains(roundNumber);
     internal void Refresh() => OnPropertyChanged(string.Empty);
     internal void ApplyEdit(Player editedPlayer)
     {
         ArgumentNullException.ThrowIfNull(editedPlayer);
         ArgumentNullException.ThrowIfNull(editedPlayer.Data);
 
-        _player.Data = new EGD_Data(editedPlayer.Data);
-        _player.Grade = editedPlayer.Grade;
-        _player.Rating = editedPlayer.Rating;
-        _player.Group = editedPlayer.Group;
+        player.Data = new EGD_Data(editedPlayer.Data);
+        player.Grade = editedPlayer.Grade;
+        player.Rating = editedPlayer.Rating;
+        player.Group = editedPlayer.Group;
 
-        _player.RoundsPlaying.Clear();
+        player.RoundsPlaying.Clear();
         foreach (sbyte roundNumber in editedPlayer.RoundsPlaying)
-            _player.RoundsPlaying.Add(roundNumber);
+            player.RoundsPlaying.Add(roundNumber);
+
+        tournament.UpdatePlayerPlayingRounds(player);
+
 
         Refresh();
     }
@@ -92,9 +92,9 @@ public sealed partial class PlayerViewModel(Tournament tournament, Player player
         {
             sbyte roundNumber = CurrentRound;
 
-            if (!_tournament.CountCurrentRound) roundNumber--;
+            if (!tournament.CountCurrentRound) roundNumber--;
 
-            return _player.CalculateTotalPlayedWhite(roundNumber);
+            return player.CalculateTotalPlayedWhite(roundNumber);
         }
     }
     public int PairingBalancer
@@ -103,25 +103,25 @@ public sealed partial class PlayerViewModel(Tournament tournament, Player player
         {
             sbyte roundNumber = CurrentRound;
 
-            if (!_tournament.CountCurrentRound) roundNumber--;
+            if (!tournament.CountCurrentRound) roundNumber--;
 
-            return _player.CalculatePairingBalancer(roundNumber);
+            return player.CalculatePairingBalancer(roundNumber);
         }
     }
 
-    public decimal Points { get => _player.Points; }
-    public decimal Score { get => _player.Score; }
-    public decimal ScoreX { get => _player.ScoreX; }
-    public decimal SOS { get => _player.SOS; }
-    public decimal SOSOS { get => _player.SOSOS; }
-    public decimal SODOS { get => _player.SODOS; }
+    public decimal Points => player.Points;
+    public decimal Score => player.Score;
+    public decimal ScoreX => player.ScoreX;
+    public decimal SOS => player.SOS;
+    public decimal SOSOS => player.SOSOS;
+    public decimal SODOS => player.SODOS;
 
-    public string EGDPoints { get => ToEGD(_player.Points); }
-    public string EGDScore { get => ToEGD(_player.Score); }
-    public string EGDScoreX { get => ToEGD(_player.ScoreX); }
-    public string EGDSOS { get => ToEGD(_player.SOS); }
-    public string EGDSOSOS { get => ToEGD(_player.SOSOS); }
-    public string EGDSODOS { get => ToEGD(_player.SODOS); }
+    public string EGDPoints => ToEGD(player.Points);
+    public string EGDScore => ToEGD(player.Score);
+    public string EGDScoreX => ToEGD(player.ScoreX);
+    public string EGDSOS => ToEGD(player.SOS);
+    public string EGDSOSOS => ToEGD(player.SOSOS);
+    public string EGDSODOS => ToEGD(player.SODOS);
 
     public string RoundResult(int roundIndex)
     {
@@ -136,31 +136,23 @@ public sealed partial class PlayerViewModel(Tournament tournament, Player player
 
     private string GetRoundResult(sbyte roundNumber)
     {
-        if (_player.RoundsPlaying.Contains(roundNumber))
+        if (player.RoundsPlaying.Contains(roundNumber))
         {
-            if (_player.Pairings.TryGetValue(roundNumber, out Pairing? pairing))
+            if (player.Pairings.TryGetValue(roundNumber, out Pairing? pairing))
             {
                 return GetPairingResult(pairing);
             }
-
-            else
-            {
-                return Utils.QUESTION_MARK;
-            }
+            return Utils.QUESTION_MARK;
         }
-
-        else
-        {
-            return Utils.DASH;
-        }
+        return Utils.DASH;
     }
 
     private string GetPairingResult(Pairing pairing)
     {
-        if (!_player.Equals(pairing.Black) && !_player.Equals(pairing.White))
+        if (!player.Equals(pairing.Black) && !player.Equals(pairing.White))
             return Utils.EXCLAMATION_MARK;
 
-        var isBlack = _player.Equals(pairing.Black);
+        var isBlack = player.Equals(pairing.Black);
         var opponent = isBlack ? pairing.White : pairing.Black;
         var color = isBlack ? "b" : "w";
 
@@ -180,12 +172,12 @@ public sealed partial class PlayerViewModel(Tournament tournament, Player player
             : $"{opponent.Place}{result}/{color}{pairing.Handicap}";
     }
 
-    internal EGD_Data EgdData => new(_player.Data);
+    internal EGD_Data EgdData => new(player.Data);
 
     public override bool Equals(object? obj) => Equals(obj as PlayerViewModel);
-    public bool Equals(PlayerViewModel? other) => other is not null 
+    public bool Equals(PlayerViewModel? other) => other is not null
         && EqualityComparer<Player>.Default.Equals(Player, other.Player);
-    public override int GetHashCode() => _player.GetHashCode();
+    public override int GetHashCode() => player.GetHashCode();
     public static bool operator ==(PlayerViewModel? left, PlayerViewModel? right)
         => left is null ? right is null : left.Equals(right);
     public static bool operator !=(PlayerViewModel? left, PlayerViewModel? right)
