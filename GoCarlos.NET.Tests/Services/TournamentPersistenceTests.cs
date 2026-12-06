@@ -15,9 +15,12 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Impl;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using System.Windows.Xps.Serialization;
 
 namespace GoCarlos.NET.Tests.Services;
 
@@ -60,7 +63,7 @@ public class TournamentPersistenceTests
     }
 
     [Fact]
-    public void Deserialize_RoundNumberDoesNotMatchItsPosition_ThrowsJsonSerializationException()
+    public void Deserialize_RoundIndexDoesNotMatchItsPosition_ThrowsJsonSerializationException()
     {
         JObject tournamentJson = JObject.Parse(TournamentPersistence.Serialize(CreateTournament()));
         tournamentJson["Rounds"]![0]!["RoundIndex"] = 1;
@@ -109,6 +112,90 @@ public class TournamentPersistenceTests
 
         Assert.Throws<JsonSerializationException>(() =>
             TournamentPersistence.Deserialize(tournamentJson.ToString()));
+    }
+
+    [Fact]
+    public void CreateSnapshot_MutatingOriginalDoesNotChangeSnapshot()
+    {
+        Tournament original = CreateTournament();
+
+        TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
+        original.Name = "Changed after snapshot";
+        original.Players.Clear();
+
+        Assert.Equal("Cup", snapshot.Tournament.Name);
+        Assert.Equal(2, snapshot.Tournament.Players.Count);
+        Assert.NotSame(original, snapshot.Tournament);
+    }
+
+    [Fact]
+    public void Serialize_DoesNotMutateState()
+    {
+        Tournament tournament = CreateTournament();
+        int originalPlayerCount = tournament.Players.Count;
+        sbyte originalCurrentRound = tournament.CurrentRound;
+        decimal originalScore = tournament.Players[0].Score;
+        CriteriaType[] originalCriteria = [.. tournament.CriteriaSettings.Criterias.Select(c => c.Type)];
+
+        string json = TournamentPersistence.Serialize(tournament);
+
+        Assert.False(string.IsNullOrWhiteSpace(json));
+        Assert.Equal("Cup", tournament.Name);
+        Assert.Equal(originalPlayerCount, tournament.Players.Count);
+        Assert.Equal(originalCurrentRound, tournament.CurrentRound);
+        Assert.Equal(originalScore, tournament.Players[0].Score);
+        Assert.Equal(originalCriteria, tournament.CriteriaSettings.Criterias.Select(c =>c.Type));
+    }
+
+    [Fact]
+    public async Task SerializeSnapshot_MutationWhileSerializationBlocked_PreservedPreSaveJson()
+    {
+        Tournament original = CreateTournament();
+        original.Name = "Pre-save name";
+
+        TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
+
+        TaskCompletionSource serializationStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource serializationRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Task<string> serialization = Task.Run(async () =>
+        {
+            serializationStarted.SetResult();
+            await serializationRelease.Task;
+            return TournamentPersistence.Serialize(snapshot.Tournament);
+        });
+
+        await serializationStarted.Task;
+        original.Name = "Post-save name";
+        original.Players.Clear();
+        original.Players.Add(CreatePlayer("PostSave"));
+
+        serializationRelease.SetResult();
+        string persistedJson = await serialization;
+
+        JObject persistedTournament = JObject.Parse(persistedJson);
+        Assert.Equal("Pre-save name", (string?)persistedTournament["Name"]);
+
+        JArray persistedPlayers = Assert.IsType<JArray>(persistedTournament["Players"]);
+        Assert.Equal(2, persistedPlayers.Count);
+        Assert.DoesNotContain(persistedPlayers, player => (string?)player["Data"]?["Name"] == "PostSave");
+    }
+
+    [Fact]
+    public async Task CreateSnapshotAndSerialize_FromThreadPool_DoesNotRequieWpf()
+    {
+        Tournament original = CreateTournament();
+
+        string json = await Task.Run(() =>
+        {
+            TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
+            original.Name = "ThreadPool";
+            return TournamentPersistence.Serialize(snapshot.Tournament);
+        });
+
+        JObject persistedTournament = JObject.Parse(json);
+        Assert.Equal("Cup", (string?)persistedTournament["Name"]);
+        Assert.Equal("ThreadPool", original.Name);
     }
 
     private static Tournament CreateTournament()

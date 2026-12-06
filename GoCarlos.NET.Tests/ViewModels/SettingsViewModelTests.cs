@@ -378,7 +378,7 @@ public class SettingsViewModelTests
     {
         public Task<Tournament?> LoadTournamentAsync() => Task.FromResult<Tournament?>(null);
 
-        public Task SaveTournamentAsync(Tournament tournament) => Task.CompletedTask;
+        public Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress) => Task.CompletedTask;
     }
 
     private sealed class FakeNotificationService : INotificationService

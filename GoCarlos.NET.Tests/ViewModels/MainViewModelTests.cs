@@ -516,13 +516,12 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public async Task SaveTournament_PassesTournamentToFileService()
+    public async Task SaveTournament_Saves_RecievesSnapshot()
     {
         Tournament? savedTournament = null;
         string? error = null;
         MainViewModel viewModel = new(
-            new FakeTournamentFileService(saveAsync: (saved) =>
-            {
+            new FakeTournamentFileService(saveAsync: (saved) => {
                 savedTournament = saved;
                 return Task.CompletedTask;
             }),
@@ -530,8 +529,59 @@ public class MainViewModelTests
 
         await viewModel.SaveTournamentCommand.ExecuteAsync(null);
 
-        Assert.Same(viewModel.Tournament, savedTournament);
+        Assert.NotSame(viewModel.Tournament, savedTournament);
+        Assert.Equal(viewModel.Tournament.Name, savedTournament?.Name);
+        Assert.Equal(viewModel.Tournament.Players.Select(p => p.FullName),
+            savedTournament?.Players.Select(p => p.FullName));
+        Assert.Equal(viewModel.Tournament.Rounds.Select(r => r.Pairings.Count),
+            savedTournament?.Rounds.Select(r => r.Pairings.Count));
+        Assert.Equal(viewModel.Tournament.CurrentRound, savedTournament?.CurrentRound);
         Assert.Null(error);
+        Assert.False(viewModel.IsPersistenceOperationInProgress);
+        Assert.Equal(string.Empty, viewModel.PersistenceStatus);
+        Assert.Equal(100, viewModel.PersistenceProgress);
+    }
+
+    [Fact]
+    public async Task SaveTournament_MutationAfterStartDoesNotChangeSnapshot()
+    {
+        Tournament? savedTournament = null;
+        TaskCompletionSource saveStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        MainViewModel viewModel = new(
+            new FakeTournamentFileService(saveAsync: (saved) => {
+                savedTournament = saved;
+                saveStarted.SetResult();
+                return Task.CompletedTask;
+            }));
+
+        viewModel.Tournament.Name = "Before save";
+        Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        await saveStarted.Task;
+
+        viewModel.Tournament.Name = "After save";
+        viewModel.Tournament.Players.Add(CreatePlayer("Added", "After"));
+
+        Assert.NotNull(savedTournament);
+        Assert.Equal("Before save", savedTournament.Name);
+        Assert.Empty(savedTournament.Players);
+
+        saveCompletion.SetResult();
+        await save;
+    }
+
+    [Fact]
+    public async Task SaveTournament_JsonFailure()
+    {
+        string? error = null;
+        MainViewModel viewModel = new(
+            new FakeTournamentFileService(saveAsync: (_) => Task.FromException(
+                new JsonSerializationException("Invalid"))), message => error = message);
+
+        await viewModel.SaveTournamentCommand.ExecuteAsync(null);
+
+        Assert.Contains("Nepodarilo sa pripraviť alebo serializovať turnaj!", error);
+        Assert.Contains("Invalid", error);
         Assert.False(viewModel.IsPersistenceOperationInProgress);
         Assert.Equal(string.Empty, viewModel.PersistenceStatus);
         Assert.Equal(100, viewModel.PersistenceProgress);
@@ -581,7 +631,7 @@ public class MainViewModelTests
         MainViewModel viewModel = new(new FakeTournamentFileService(loadAsync: () => loadCompletion.Task));
 
         Task load = viewModel.LoadTournamentCommand.ExecuteAsync(null);
-        Task waitForPersistence = viewModel.WaitForActivePersistenceAsnyc();
+        Task waitForPersistence = viewModel.WaitForActivePersistenceAsync();
 
         Assert.False(waitForPersistence.IsCompleted);
         loadCompletion.SetResult(null);
@@ -595,7 +645,7 @@ public class MainViewModelTests
         MainViewModel viewModel = new(new FakeTournamentFileService(saveAsync: (_) => saveCompletion.Task));
 
         Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
-        Task waitForPersistence = viewModel.WaitForActivePersistenceAsnyc();
+        Task waitForPersistence = viewModel.WaitForActivePersistenceAsync();
 
         Assert.False(waitForPersistence.IsCompleted);
         saveCompletion.SetResult();
@@ -607,7 +657,7 @@ public class MainViewModelTests
     {
         MainViewModel viewModel = CreateDefaultViewModel();
 
-        Task waitForPersistence = viewModel.WaitForActivePersistenceAsnyc();
+        Task waitForPersistence = viewModel.WaitForActivePersistenceAsync();
 
         await waitForPersistence;
         Assert.True(waitForPersistence.IsCompletedSuccessfully);
@@ -774,7 +824,7 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public async Task LoadAndSave_IngoreWhileOtherRunning()
+    public async Task LoadAndSave_IgnoreWhileOtherRunning()
     {
         int loadCount = 0, saveCount = 0;
         TaskCompletionSource<Tournament?> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -902,9 +952,7 @@ public class MainViewModelTests
             ?? Task.FromResult<Tournament?>(null);
         public Task<Tournament?> LoadTournamentAsync(IProgress<int>? progress)
             => LoadTournamentAsync();
-        public Task SaveTournamentAsync(Tournament tournament) =>
-            saveAsync?.Invoke(tournament) ?? Task.CompletedTask;
-        public Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress)
-            => SaveTournamentAsync(tournament);
+        public Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress) =>
+            saveAsync?.Invoke(TournamentPersistence.CreateSnapshot(tournament).Tournament) ?? Task.CompletedTask;
     }
 }

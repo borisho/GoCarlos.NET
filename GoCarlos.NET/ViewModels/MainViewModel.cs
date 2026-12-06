@@ -23,6 +23,7 @@ using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
 using GoCarlos.NET.Services.Api;
 using Microsoft.Win32;
+using Newtonsoft.Json;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -313,6 +314,10 @@ public partial class MainViewModel : ObservableObject
             catch (OperationCanceledException)
             {
                 _showPersistenceError("Nepodarilo sa uložiť turnaj do súboru: operácia trvala dlhšie ako 30 sekúnd.");
+            }
+            catch (JsonException ex)
+            {
+                _showPersistenceError("Nepodarilo sa pripraviť alebo serializovať turnaj!\n\n" + ex.Message);
             }
             catch (Exception ex)
             {
@@ -874,7 +879,7 @@ public partial class MainViewModel : ObservableObject
         RaiseCriteriaVisibilityChanged();
     }
 
-    public Task WaitForActivePersistenceAsnyc()
+    public Task WaitForActivePersistenceAsync()
     {
         lock (_activePersistenceLock)
         {
