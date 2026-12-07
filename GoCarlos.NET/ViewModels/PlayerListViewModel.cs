@@ -20,7 +20,6 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
-using GoCarlos.NET.ViewModels;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -28,7 +27,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Data;
 
-namespace GoCarlos.NET.Tests.ViewModels;
+namespace GoCarlos.NET.ViewModels;
 
 public sealed partial class PlayerListViewModel : ObservableObject
 {

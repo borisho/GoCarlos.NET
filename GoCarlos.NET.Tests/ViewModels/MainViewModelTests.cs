@@ -23,6 +23,7 @@ using GoCarlos.NET.ViewModels;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Reflection;
+using System.Windows;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
@@ -618,6 +619,18 @@ public class MainViewModelTests
         Assert.NotNull(viewModel.DeleteSelectedPairingCommand);
         Assert.NotNull(viewModel.EditPlayerGroupCommand);
         Assert.NotNull(viewModel.GeneratePlayersCommand);
+    }
+
+    [Fact]
+    public void TournamentSettingsViewModel_IsExposedThroughProps()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+
+        Assert.NotNull(viewModel.GoToSettingsCommand);
+        Assert.Equal(Visibility.Visible, viewModel.MM);
+        Assert.Equal(Visibility.Visible, viewModel.SOS);
+        Assert.Equal(Visibility.Collapsed, viewModel.SOSOS);
+        Assert.Equal(Visibility.Visible, viewModel.SODOS);
     }
 
     private static Pairing AddPairingToFirstRound(MainViewModel viewModel)
