@@ -40,6 +40,7 @@ public partial class MainViewModel : ObservableObject
     private readonly PairingListViewModel _pairingListViewModel;
     private readonly RoundViewModel _roundViewModel;
 
+    private readonly ITournamentExportService _tournamentExportService;
     private readonly ITournamentFileService _tournamentFileService;
     private readonly ITournamentState _tournamentState;
 
@@ -74,18 +75,50 @@ public partial class MainViewModel : ObservableObject
 
     public Visibility BarVisibility => IsPersistenceOperationInProgress ? Visibility.Visible : Visibility.Collapsed;
 
-    public MainViewModel(ITournamentFileService tournamentFileService) : this(tournamentFileService,
-        new TournamentState(new(5)), new PairingService(), ShowPersistenceError, ShowPairingError)
+    public MainViewModel(ITournamentFileService tournamentFileService) : this(
+        new TournamentExportService(),
+        tournamentFileService,
+        new TournamentState(new(5)),
+        new PairingService(),
+        ShowPersistenceError,
+        ShowPairingError)
     {
     }
 
-    public MainViewModel(ITournamentFileService tournamentFileService, ITournamentState tournamentState)
-        : this(tournamentFileService, tournamentState, new PairingService(), ShowPersistenceError, ShowPairingError)
+    public MainViewModel(
+        ITournamentFileService tournamentFileService,
+        ITournamentState tournamentState) 
+        : this(new TournamentExportService(), 
+              tournamentFileService,
+              tournamentState,
+              new PairingService(),
+              ShowPersistenceError,
+              ShowPairingError)
     {
     }
 
-    internal MainViewModel(ITournamentFileService tournamentFileService, Action<string> showPersistenceError)
-        : this(tournamentFileService, new TournamentState(new(5)), new PairingService(), showPersistenceError, ShowPairingError)
+    public MainViewModel(
+        ITournamentExportService tournamentExportService,
+        ITournamentFileService tournamentFileService,
+        ITournamentState tournamentState)
+        : this(tournamentExportService,
+              tournamentFileService,
+              tournamentState,
+              new PairingService(),
+              ShowPersistenceError,
+              ShowPairingError)
+    {
+    }
+
+    internal MainViewModel(
+        ITournamentFileService tournamentFileService,
+        Action<string> showPersistenceError)
+        : this(new TournamentExportService(), 
+              tournamentFileService,
+              new TournamentState(new(5)),
+              new PairingService(),
+              showPersistenceError,
+              ShowPairingError)
     {
     }
 
@@ -93,21 +126,29 @@ public partial class MainViewModel : ObservableObject
         ITournamentFileService tournamentFileService,
         Action<string> showPersistenceError,
         Action<string> showPairingError)
-        : this(tournamentFileService, new TournamentState(new(5)), new PairingService(), showPersistenceError, showPairingError)
+        : this(new TournamentExportService(),
+              tournamentFileService,
+              new TournamentState(new(5)),
+              new PairingService(),
+              showPersistenceError,
+              showPairingError)
     {
     }
 
     internal MainViewModel(
+        ITournamentExportService tournamentExportService,
         ITournamentFileService tournamentFileService,
         ITournamentState tournamentState,
         IPairingService pairingService,
         Action<string> showPersistenceError,
         Action<string> showPairingError)
     {
+        ArgumentNullException.ThrowIfNull(tournamentExportService);
         ArgumentNullException.ThrowIfNull(tournamentFileService);
         ArgumentNullException.ThrowIfNull(tournamentState);
         ArgumentNullException.ThrowIfNull(pairingService);
 
+        _tournamentExportService = tournamentExportService;
         _tournamentFileService = tournamentFileService;
         _tournamentState = tournamentState;
 
@@ -280,42 +321,16 @@ public partial class MainViewModel : ObservableObject
     public IRelayCommand SwapColorsCommand => _pairingListViewModel.SwapColorsCommand;
     public IRelayCommand EditPairingResultCommand => _pairingListViewModel.EditPairingResultCommand;
     public IRelayCommand DeleteSelectedPairingCommand => _pairingListViewModel.DeleteSelectedPairingCommand;
-
-    [RelayCommand]
-    private void ExportWallist() => ExportToFile(_playerListViewModel.Count == 0, "Prázdny wallist!",
-        writer => TournamentExportWriter.WriteWallist(writer, Tournament, PlayerData.Cast<PlayerViewModel>()));
-
-    [RelayCommand]
-    private void ExportPairing() => ExportToFile(!_pairingListViewModel.Pairings.Any(), "Prázdne párovanie!",
-        writer => TournamentExportWriter.WritePairings(writer, Tournament, _pairingListViewModel.Pairings));
-
-    [RelayCommand]
-    private void ExportEgd() => ExportToFile(_playerListViewModel.Count == 0, "Prázdny wallist!",
-        writer => TournamentExportWriter.WriteEgd(writer, Tournament, PlayerData.Cast<PlayerViewModel>()));
-
-    private static void ExportToFile(bool isEmpty, string emptyMessage, Action<StreamWriter> write)
-    {
-        if (isEmpty)
-        {
-            MessageBox.Show(emptyMessage, "Výpis", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        SaveFileDialog sfd = new()
-        {
-            Title = "Exportovať do",
-            DefaultExt = ".txt",
-            Filter = "Text documents (.txt)|*.txt"
-        };
-
-        if (sfd.ShowDialog() != true) return;
-
-        using Stream myStream = sfd.OpenFile();
-        using StreamWriter writer = new(myStream);
-        write(writer);
-    }
-
     public IRelayCommand IncreaseRoundCommand => _roundViewModel.IncreaseRoundCommand;
     public IRelayCommand DecreaseRoundCommand => _roundViewModel.DecreaseRoundCommand;
+
+    [RelayCommand]
+    private void ExportWallist() => _tournamentExportService.ExportWallist(Tournament, PlayerData.Cast<PlayerViewModel>());
+    [RelayCommand]
+    private void ExportPairing() => _tournamentExportService.ExportPairings(Tournament, _pairingListViewModel.Pairings);
+    [RelayCommand]
+    private void ExportEgd() => _tournamentExportService.ExportEgd(Tournament, PlayerData.Cast<PlayerViewModel>());
+
     public void GoToAndRefreshRound(sbyte round) => _roundViewModel.GoToAndRefreshRound(round);
     private void RefreshRound(sbyte round, sbyte previousRound)
     {

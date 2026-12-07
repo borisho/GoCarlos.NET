@@ -36,7 +36,7 @@ public static class TournamentExportWriter
         int sodosLength = Math.Max(5, players.Max(p => p.SODOS.ToString().Length));
         int nameLength = Math.Max(4, players.Max(p => p.FullName.Length));
         int clubLength = Math.Max(4, players.Max(p => p.Club.Length));
-        int[] roundLengths = [.. Enumerable.Range(0,10).Select(i 
+        int[] roundLengths = [.. Enumerable.Range(0,10).Select(i
             => players.Max(players => players.RoundResult(i).Length))];
 
         string ccr = tournament.CountCurrentRound ? "Po " : "Pred ";

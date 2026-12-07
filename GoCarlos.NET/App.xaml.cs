@@ -60,6 +60,7 @@ public partial class App : Application
         _host = Host.CreateDefaultBuilder()
             .ConfigureServices(services =>
             {
+                services.AddSingleton<ITournamentExportService, TournamentExportService>();
                 services.AddSingleton<ITournamentFileService, TournamentFileService>();
                 services.AddSingleton<ITournamentState>(new TournamentState(new Tournament(5)));
                 services.AddSingleton<IPairingService, PairingService>();
