@@ -18,16 +18,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GoCarlos.NET.Export;
 using GoCarlos.NET.Models;
-using GoCarlos.NET.Models.Enums;
-using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
-using GoCarlos.NET.Tests.ViewModels;
 using Microsoft.Win32;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -39,6 +35,7 @@ namespace GoCarlos.NET.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
+    private readonly TournamentSettingsViewModel _settingsViewModel;
     private readonly PlayerListViewModel _playerListViewModel;
     private readonly PairingListViewModel _pairingListViewModel;
     private readonly RoundViewModel _roundViewModel;
@@ -55,8 +52,8 @@ public partial class MainViewModel : ObservableObject
 
     public PairingViewModel? SelectedPairing
     {
-        get => _pairingListViewModel?.SelectedPairing;
-        set => _pairingListViewModel?.SelectedPairing = value;
+        get => _pairingListViewModel.SelectedPairing;
+        set => _pairingListViewModel.SelectedPairing = value;
     }
 
     public PlayerViewModel? SelectedPlayer
@@ -113,7 +110,6 @@ public partial class MainViewModel : ObservableObject
 
         _tournamentFileService = tournamentFileService;
         _tournamentState = tournamentState;
-        _tournamentState.TournamentChanged += OnTournamentChanged;
 
         _showPersistenceError = showPersistenceError;
         _showPairingError = showPairingError;
@@ -137,17 +133,22 @@ public partial class MainViewModel : ObservableObject
 
         _roundViewModel = new RoundViewModel(_tournamentState, RefreshRound);
         _roundViewModel.PropertyChanged += OnRoundPropertyChanged;
+
+        _settingsViewModel = new TournamentSettingsViewModel(
+            _tournamentState, RefreshCurrentRound, _showPersistenceError);
+        _settingsViewModel.PropertyChanged += OnTournamentSettingsPropertyChanged;
     }
 
     public ICollectionView PlayerData { get; }
     public ICollectionView PairingData { get; }
     public ICollectionView UnpairedPlayers { get; }
 
-    public bool HasSelectedPairing => _pairingListViewModel.HasSelectedPairing;
+    public ITournamentState TournamentState => _tournamentState;
+    public Tournament Tournament => _tournamentState.Tournament;
+
     public Visibility SelectedPairingIsBye => _pairingListViewModel.SelectedPairingIsBye;
     public Visibility IsSuitableToDelete => _playerListViewModel.IsSuitableToDelete;
-    public Tournament Tournament => _tournamentState.Tournament;
-    public ITournamentState TournamentState => _tournamentState;
+    public bool HasSelectedPairing => _pairingListViewModel.HasSelectedPairing;
     public bool IsCurrentRoundCounting
     {
         get => Tournament.CountCurrentRound;
@@ -169,13 +170,10 @@ public partial class MainViewModel : ObservableObject
     public IReadOnlyList<RoundMenuItem> RoundMenuItems => _roundViewModel.RoundMenuItems;
     public int DisplayedRoundCount => _roundViewModel.DisplayedRoundCount;
 
-    public Visibility MM => CriteriaVisibility(CriteriaType.MMS);
-    public Visibility SOS => CriteriaVisibility(CriteriaType.SOS);
-    public Visibility SOSOS => CriteriaVisibility(CriteriaType.SSS);
-    public Visibility SODOS => CriteriaVisibility(CriteriaType.SDS);
-
-    private Visibility CriteriaVisibility(CriteriaType type) => Tournament.CriteriaSettings.Criterias
-        .Any(c => c.Type == type) ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MM => _settingsViewModel.MM;
+    public Visibility SOS => _settingsViewModel.SOS;
+    public Visibility SOSOS => _settingsViewModel.SOSOS;
+    public Visibility SODOS => _settingsViewModel.SODOS;
 
     [RelayCommand]
     private void CreateNewTournament()
@@ -273,34 +271,7 @@ public partial class MainViewModel : ObservableObject
     public IRelayCommand DeleteSelectedPlayerCommand => _playerListViewModel.DeleteSelectedPlayerCommand;
     public IRelayCommand EditPlayerGroupCommand => _playerListViewModel.EditPlayerGroupCommand;
     public IRelayCommand<int> GeneratePlayersCommand => _playerListViewModel.GeneratePlayersCommand;
-
-    [RelayCommand]
-    private void GoToSettings()
-    {
-        TournamentSettings initialSettings = TournamentSettings.FromTournament(Tournament);
-        SettingsViewModel viewModel = new(initialSettings)
-        {
-            TryApplySettings = ApplyTournamentSettings
-        };
-        SettingsWindow settingsWindow = new(viewModel);
-        settingsWindow.ShowDialog();
-    }
-
-    private bool ApplyTournamentSettings(TournamentSettings settings)
-    {
-        try
-        {
-            Tournament.ApplySettings(settings);
-            RefreshCurrentRound();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            _showPersistenceError("Nepodarilo sa aplikovať nastavenia turnaja!\n\n" + ex.Message);
-            return false;
-        }
-    }
-
+    public IRelayCommand GoToSettingsCommand => _settingsViewModel.GoToSettingsCommand;
     public IRelayCommand MakeMsrPairingsCommand => _pairingListViewModel.MakeMsrPairingsCommand;
     public IRelayCommand MakePairingsCommand => _pairingListViewModel.MakePairingsCommand;
     public IRelayCommand DropPairingsCommand => _pairingListViewModel.DropPairingsCommand;
@@ -404,17 +375,6 @@ public partial class MainViewModel : ObservableObject
         DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
     }
 
-    private void OnCriteriasChanged(object? sender, NotifyCollectionChangedEventArgs e)
-        => RaiseCriteriaVisibilityChanged();
-
-    private void RaiseCriteriaVisibilityChanged()
-    {
-        OnPropertyChanged(nameof(MM));
-        OnPropertyChanged(nameof(SOS));
-        OnPropertyChanged(nameof(SOSOS));
-        OnPropertyChanged(nameof(SODOS));
-    }
-
     private void SetTournament(Tournament newTournament)
     {
         ArgumentNullException.ThrowIfNull(newTournament);
@@ -423,24 +383,6 @@ public partial class MainViewModel : ObservableObject
         {
             _tournamentState.Replace(newTournament);
         }
-        else
-        {
-            ConfigureTournament(_tournamentState.Tournament);
-        }
-    }
-
-    private void OnTournamentChanged(object? sender, TournamentChangedEventArgs e)
-        => ConfigureTournament(e.Previous, e.Current);
-
-    private void ConfigureTournament(Tournament previous, Tournament? current = null)
-    {
-        Tournament t = current ?? previous;
-
-        previous.CriteriaSettings.Criterias.CollectionChanged -= OnCriteriasChanged;
-        t.CriteriaSettings.Criterias.CollectionChanged += OnCriteriasChanged;
-        OnPropertyChanged(nameof(RoundMenuItems));
-        OnPropertyChanged(nameof(DisplayedRoundCount));
-        RaiseCriteriaVisibilityChanged();
     }
 
     public Task WaitForActivePersistenceAsync()
@@ -493,6 +435,13 @@ public partial class MainViewModel : ObservableObject
         PersistenceProgress = Math.Clamp(progress, 0, 100);
     }
 
+    private void OnTournamentSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(MM));
+        OnPropertyChanged(nameof(SOS));
+        OnPropertyChanged(nameof(SOSOS));
+        OnPropertyChanged(nameof(SODOS));
+    }
     private void OnPairingListPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PairingListViewModel.SelectedPairing)
