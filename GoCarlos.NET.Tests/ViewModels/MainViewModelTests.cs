@@ -633,6 +633,26 @@ public class MainViewModelTests
         Assert.Equal(Visibility.Visible, viewModel.SODOS);
     }
 
+    [Fact]
+    public void ExportCommands_DelegateToTournamentExportService()
+    {
+        TournamentState state = new(new Tournament(2));
+        FakeTournamentExportService exportService = new();
+        MainViewModel viewModel = new(exportService, new FakeTournamentFileService(), state);
+
+        viewModel.GeneratePlayersCommand.Execute(2);
+        viewModel.MakePairingsCommand.Execute(null);
+
+        viewModel.ExportWallistCommand.Execute(null);
+        viewModel.ExportPairingCommand.Execute(null);
+        viewModel.ExportEgdCommand.Execute(null);
+
+        Assert.Equal(1, exportService.WallistCount);
+        Assert.Equal(1, exportService.PairingCount);
+        Assert.Equal(1, exportService.EgdCount);
+        Assert.Same(state.Tournament, exportService.LastTournament);
+    }
+
     private static Pairing AddPairingToFirstRound(MainViewModel viewModel)
     {
         Round round = viewModel.Tournament.Rounds[0];
@@ -707,5 +727,34 @@ public class MainViewModelTests
             => LoadTournamentAsync();
         public Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress) =>
             saveAsync?.Invoke(TournamentPersistence.CreateSnapshot(tournament).Tournament) ?? Task.CompletedTask;
+    }
+
+    private sealed class FakeTournamentExportService : ITournamentExportService
+    {
+        public int WallistCount { get; private set; }
+        public int PairingCount { get; private set; }
+        public int EgdCount { get; private set; }
+        public Tournament? LastTournament { get; private set; }
+
+        public bool ExportWallist(Tournament tournament, IEnumerable<PlayerViewModel> players)
+        {
+            LastTournament = tournament;
+            WallistCount++;
+            return true;
+        }
+
+        public bool ExportPairings(Tournament tournament, IEnumerable<PairingViewModel> pairings)
+        {
+            LastTournament = tournament;
+            PairingCount++;
+            return true;
+        }
+
+        public bool ExportEgd(Tournament tournament, IEnumerable<PlayerViewModel> players)
+        {
+            LastTournament = tournament;
+            EgdCount++;
+            return true;
+        }
     }
 }
