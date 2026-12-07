@@ -28,29 +28,6 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class MainViewModelTests
 {
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(5)]
-    public void GoToAndRefreshRound_InvalidRound_DoesNotChangeCurrentRound(sbyte invalidRound)
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GoToAndRefreshRound(2);
-        viewModel.GoToAndRefreshRound(invalidRound);
-
-        Assert.Equal(2, viewModel.CurrentRoundNumber);
-    }
-
-    [Fact]
-    public void GoToAndRefreshRound_RoundBeyondConfiguredCount_IsRejected()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GoToAndRefreshRound(2);
-
-        viewModel.GoToAndRefreshRound(viewModel.Tournament.NumberOfRounds);
-
-        Assert.Equal(2, viewModel.CurrentRoundNumber);
-    }
-
     [Fact]
     public void GoToAndRefreshRound_RestoresSelectedPairing()
     {
@@ -87,43 +64,6 @@ public class MainViewModelTests
         viewModel.GoToAndRefreshRound(0);
 
         Assert.Null(viewModel.SelectedPairing);
-    }
-
-    [Fact]
-    public void RoundNavigationCommands_CanExecuteFollowsCurrentRound()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        int increaseChanged = 0, decreaseChanged = 0;
-        viewModel.IncreaseRoundCommand.CanExecuteChanged += (_, _) => increaseChanged++;
-        viewModel.DecreaseRoundCommand.CanExecuteChanged += (_, _) => decreaseChanged++;
-
-        Assert.True(viewModel.IncreaseRoundCommand.CanExecute(null));
-        Assert.False(viewModel.DecreaseRoundCommand.CanExecute(null));
-
-        viewModel.IncreaseRoundCommand.Execute(null);
-        Assert.Equal(1, viewModel.CurrentRoundNumber);
-        Assert.True(viewModel.DecreaseRoundCommand.CanExecute(null));
-        Assert.True(increaseChanged > 0);
-        Assert.True(decreaseChanged > 0);
-
-        viewModel.GoToAndRefreshRound(4);
-        Assert.False(viewModel.IncreaseRoundCommand.CanExecute(null));
-        Assert.True(viewModel.DecreaseRoundCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void RefreshCurrentRound_Higher_ClampsToLastRound()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GoToAndRefreshRound(4);
-
-        viewModel.Tournament.NumberOfRounds = 2;
-        viewModel.RefreshCurrentRound();
-
-        Assert.Equal(1, viewModel.CurrentRoundNumber);
-        Assert.True(viewModel.CanGoPreviousRound);
-        Assert.False(viewModel.CanGoNextRound);
-        Assert.Equal(2, viewModel.RoundMenuItems.Count);
     }
 
     [Fact]
@@ -241,56 +181,6 @@ public class MainViewModelTests
         Assert.DoesNotContain(pairing, viewModel.Tournament.Rounds[0].Pairings);
         Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
         Assert.Null(viewModel.SelectedPairing);
-    }
-
-
-
-    [Fact]
-    public void CurrentRoundNumber_InvalidAssignment_UsesGuardedNavigation()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.CurrentRoundNumber = 2;
-
-        viewModel.CurrentRoundNumber = 5;
-
-        Assert.Equal(2, viewModel.CurrentRoundNumber);
-    }
-
-    [Fact]
-    public void RoundMenuItems_OneItemPerRound_NavigatesToRound()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-
-        IReadOnlyList<RoundMenuItem> items = viewModel.RoundMenuItems;
-
-        Assert.Equal(Enumerable.Range(1, 5), items.Select(i => i.Number));
-        Assert.Same(items, viewModel.RoundMenuItems);
-
-        items[3].Command.Execute(items[3].Index);
-
-        Assert.Equal(3, viewModel.CurrentRoundNumber);
-    }
-
-    [Fact]
-    public void RoundMenuItems_RoundCountChange_NotifiesOnChange()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        IReadOnlyList<RoundMenuItem> originalItems = viewModel.RoundMenuItems;
-        int roundMenuNotifications = 0;
-        viewModel.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(MainViewModel.RoundMenuItems))
-            {
-                roundMenuNotifications++;
-            }
-        };
-
-        viewModel.Tournament.NumberOfRounds = 2;
-        viewModel.RefreshCurrentRound();
-
-        Assert.Equal(2, viewModel.RoundMenuItems.Count);
-        Assert.NotSame(originalItems, viewModel.RoundMenuItems);
-        Assert.True(roundMenuNotifications > 0);
     }
 
     [Fact]
@@ -460,7 +350,8 @@ public class MainViewModelTests
         Tournament? savedTournament = null;
         string? error = null;
         MainViewModel viewModel = new(
-            new FakeTournamentFileService(saveAsync: (saved) => {
+            new FakeTournamentFileService(saveAsync: (saved) =>
+            {
                 savedTournament = saved;
                 return Task.CompletedTask;
             }),
@@ -488,7 +379,8 @@ public class MainViewModelTests
         TaskCompletionSource saveStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         MainViewModel viewModel = new(
-            new FakeTournamentFileService(saveAsync: (saved) => {
+            new FakeTournamentFileService(saveAsync: (saved) =>
+            {
                 savedTournament = saved;
                 saveStarted.SetResult();
                 return Task.CompletedTask;

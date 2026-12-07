@@ -45,6 +45,7 @@ namespace GoCarlos.NET.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly PlayerListViewModel _playerListViewModel;
+    private readonly RoundViewModel _roundViewModel;
 
     private readonly ObservableCollection<PairingViewModel> _pairingViewModel;
     private readonly ObservableCollection<PlayerViewModel> _unpairedPlayers;
@@ -139,6 +140,9 @@ public partial class MainViewModel : ObservableObject
         UnpairedPlayers = CollectionViewSource.GetDefaultView(_unpairedPlayers);
         UnpairedPlayers.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Score), ListSortDirection.Descending));
         UnpairedPlayers.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Gor), ListSortDirection.Descending));
+
+        _roundViewModel = new RoundViewModel(_tournamentState, RefreshRound);
+        _roundViewModel.PropertyChanged += OnRoundPropertyChanged;
     }
 
     public ICollectionView PlayerData { get; }
@@ -178,41 +182,25 @@ public partial class MainViewModel : ObservableObject
             RefreshCurrentRound();
         }
     }
-    public bool CanGoNextRound { get => Tournament.CurrentRound < Tournament.NumberOfRounds - 1; }
-    public bool CanGoPreviousRound { get => Tournament.CurrentRound > 0; }
+    public bool CanGoNextRound => _roundViewModel.CanGoNextRound;
+    public bool CanGoPreviousRound => _roundViewModel.CanGoPreviousRound;
     public sbyte CurrentRoundNumber
     {
-        get => Tournament.CurrentRound;
-        set => GoToAndRefreshRound(value);
+        get => _roundViewModel.CurrentRoundNumber;
+        set => _roundViewModel.CurrentRoundNumber = value;
     }
-    public string Title { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (Tournament.CurrentRound + 1).ToString(); }
+    public string Title { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (Tournament.CurrentRound + 1); }
 
-    private IReadOnlyList<RoundMenuItem> _roundMenuItems = [];
-
-    public IReadOnlyList<RoundMenuItem> RoundMenuItems
-    {
-        get
-        {
-            if (_roundMenuItems.Count != Tournament.NumberOfRounds)
-            {
-                _roundMenuItems = [.. Enumerable.Range(0, Tournament.NumberOfRounds)
-                    .Select(i => new RoundMenuItem((sbyte)i, GoToAndRefreshRoundCommand))];
-            }
-            return _roundMenuItems;
-        }
-    }
-
-    public int DisplayedRoundCount => Tournament.CurrentRound + 1;
+    public IReadOnlyList<RoundMenuItem> RoundMenuItems => _roundViewModel.RoundMenuItems;
+    public int DisplayedRoundCount => _roundViewModel.DisplayedRoundCount;
 
     public Visibility MM => CriteriaVisibility(CriteriaType.MMS);
     public Visibility SOS => CriteriaVisibility(CriteriaType.SOS);
     public Visibility SOSOS => CriteriaVisibility(CriteriaType.SSS);
     public Visibility SODOS => CriteriaVisibility(CriteriaType.SDS);
 
-    private Visibility CriteriaVisibility(CriteriaType type)
-        => Tournament.CriteriaSettings.Criterias.Any(c => c.Type == type)
-        ? Visibility.Visible
-        : Visibility.Collapsed;
+    private Visibility CriteriaVisibility(CriteriaType type) => Tournament.CriteriaSettings.Criterias
+        .Any(c => c.Type == type) ? Visibility.Visible : Visibility.Collapsed;
 
     [RelayCommand]
     private void CreateNewTournament()
@@ -573,31 +561,18 @@ public partial class MainViewModel : ObservableObject
         write(writer);
     }
 
-    [RelayCommand(CanExecute = nameof(CanGoNextRound))]
-    private void IncreaseRound() { GoToAndRefreshRound((sbyte)(CurrentRoundNumber + 1)); }
-
-    [RelayCommand(CanExecute = nameof(CanGoPreviousRound))]
-    private void DecreaseRound() { GoToAndRefreshRound((sbyte)(CurrentRoundNumber - 1)); }
-
-    [RelayCommand]
-    public void GoToAndRefreshRound(sbyte round)
+    public IRelayCommand IncreaseRoundCommand => _roundViewModel.IncreaseRoundCommand;
+    public IRelayCommand DecreaseRoundCommand => _roundViewModel.DecreaseRoundCommand;
+    public void GoToAndRefreshRound(sbyte round) => _roundViewModel.GoToAndRefreshRound(round);
+    private void RefreshRound(sbyte round, sbyte previousRound)
     {
-        if (round < 0 || round >= Tournament.NumberOfRounds || round >= Tournament.Rounds.Count)
-        {
-            Debug.WriteLine($"Ignoring invalid round number {round}.");
-            return;
-        }
-
-        bool isSameRound = round == Tournament.CurrentRound;
+        bool isSameRound = round == previousRound;
         Pairing? selectedPairing = isSameRound ? SelectedPairing?.Pairing : null;
         Player? selectedPlayer = SelectedPlayer?.Player;
 
-        Tournament.CurrentRound = round;
         CalculateCriteria();
-
         _playerListViewModel.RefreshCollection();
-
-        ClearAndFillPairings(Tournament.Rounds[CurrentRoundNumber]);
+        ClearAndFillPairings(Tournament.Rounds[round]);
         RestoreSelection(selectedPairing, selectedPlayer);
         CallPropertyChangedEvent();
     }
@@ -610,7 +585,7 @@ public partial class MainViewModel : ObservableObject
 
         if (!ReferenceEquals(SelectedPairing, newSelectedPairing))
         {
-            SelectedPairing = null; // Needed to trigger PropertyChanged event
+            SelectedPairing = null;
             SelectedPairing = newSelectedPairing;
         }
 
@@ -620,34 +595,12 @@ public partial class MainViewModel : ObservableObject
 
         if (!ReferenceEquals(SelectedPlayer, newSelectedPlayer))
         {
-            SelectedPlayer = null; // Needed to trigger PropertyChanged event
+            SelectedPlayer = null;
             SelectedPlayer = newSelectedPlayer;
         }
     }
 
-    internal void RefreshCurrentRound()
-    {
-        sbyte lastRound = (sbyte)(Math.Min(Tournament.NumberOfRounds, Tournament.Rounds.Count) - 1);
-        GoToAndRefreshRound(Math.Clamp(CurrentRoundNumber, (sbyte)0, lastRound));
-    }
-
-    [RelayCommand]
-    private void CountCurrentRound()
-    {
-        IsCurrentRoundCounting = !IsCurrentRoundCounting;
-    }
-
-    [RelayCommand]
-    private static void Exit()
-    {
-        if (MessageBox.Show("Ukončiť program? Neuložené zmeny budú navždy stratené!",
-            "Ukončiť program",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning) == MessageBoxResult.Yes)
-        {
-            Application.Current.MainWindow?.Close();
-        }
-    }
+    internal void RefreshCurrentRound() => _roundViewModel.RefreshCurrentRound();
 
     private void ClearPairingViewModels()
     {
@@ -731,7 +684,6 @@ public partial class MainViewModel : ObservableObject
 
         previous.CriteriaSettings.Criterias.CollectionChanged -= OnCriteriasChanged;
         t.CriteriaSettings.Criterias.CollectionChanged += OnCriteriasChanged;
-        _roundMenuItems = [];
         OnPropertyChanged(nameof(RoundMenuItems));
         OnPropertyChanged(nameof(DisplayedRoundCount));
         RaiseCriteriaVisibilityChanged();
@@ -796,6 +748,33 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(IsSuitableToDelete));
             EditSelectedPlayerCommand.NotifyCanExecuteChanged();
             DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private void OnRoundPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(CurrentRoundNumber));
+        OnPropertyChanged(nameof(CanGoNextRound));
+        OnPropertyChanged(nameof(CanGoPreviousRound));
+        OnPropertyChanged(nameof(RoundMenuItems));
+        OnPropertyChanged(nameof(DisplayedRoundCount));
+        OnPropertyChanged(nameof(Title));
+    }
+
+    [RelayCommand]
+    private void CountCurrentRound()
+    {
+        IsCurrentRoundCounting = !IsCurrentRoundCounting;
+    }
+
+    [RelayCommand]
+    private static void Exit()
+    {
+        if (MessageBox.Show("Ukončiť program? Neuložené zmeny budú navždy stratené!",
+            "Ukončiť program",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+        {
+            Application.Current.MainWindow?.Close();
         }
     }
 }
