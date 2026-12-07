@@ -1,0 +1,191 @@
+﻿// Copyright (C) 2023 Boris Dovčík
+// This file is part of GoCarlos.NET.
+//
+// GoCarlos.NET is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License as published by the
+// Free Software Foundation, either version 3, or (at your option) any
+// later version.
+//
+// GoCarlos.NET is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along
+// with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
+
+using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Services.Impl;
+using GoCarlos.NET.ViewModels;
+
+namespace GoCarlos.NET.Tests.ViewModels;
+
+public class PairingListViewModelTests
+{
+    [Fact]
+    public void RefreshCollection_RebuildsPairingsAndUnpairedPlayers()
+    {
+        TournamentState state = new(new Tournament(2));
+        PairingListViewModel viewModel = CreateViewModel(state);
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        state.Tournament.Players.Add(black);
+        state.Tournament.Players.Add(white);
+        state.Tournament.Rounds[0].AddPlayer(black);
+        state.Tournament.Rounds[0].AddPlayer(white);
+
+        state.Tournament.Rounds[0].AddPairing(black, white, 0, true, false);
+        viewModel.RefreshCollection(state.Tournament.Rounds[0]);
+
+        PairingViewModel pairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.True(ReferenceEquals(black, pairing.Pairing.Black) || ReferenceEquals(white, pairing.Pairing.Black));
+        Assert.Empty(viewModel.UnpairedPlayers.Cast<PlayerViewModel>());
+
+        state.Tournament.Rounds[0].RemovePairing(pairing.Pairing);
+        viewModel.RefreshCollection(state.Tournament.Rounds[0]);
+
+        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.Equal(2, viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Count());
+    }
+
+    [Fact]
+    public void DropPairings_RemovesPairingsAndRestoresUnpairedPlayers()
+    {
+        TournamentState state = new(new Tournament(2));
+        PairingListViewModel viewModel = CreateViewModel(state);
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        state.Tournament.Rounds[0].AddPlayer(black);
+        state.Tournament.Rounds[0].AddPlayer(white);
+        Pairing pairing = Assert.IsType<Pairing>(state.Tournament.Rounds[0].AddPairing(black, white, 0, true, false));
+        viewModel.RefreshCollection(state.Tournament.Rounds[0]);
+        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+
+        viewModel.DropPairingsCommand.Execute(null);
+
+        Assert.Empty(state.Tournament.Rounds[0].Pairings);
+        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.Null(viewModel.SelectedPairing);
+        Assert.Equal(2, viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Count());
+        Assert.Contains(pairing.Black, viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Select(p => p.Player));
+        Assert.Contains(pairing.White, viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Select(p => p.Player));
+    }
+
+    [Fact]
+    public void EditPairingResult_CyclesResultAndKeepsSelection()
+    {
+        TournamentState state = new(new Tournament(2));
+        PairingListViewModel viewModel = CreateViewModel(state);
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        state.Tournament.Rounds[0].AddPlayer(black);
+        state.Tournament.Rounds[0].AddPlayer(white);
+        state.Tournament.Rounds[0].AddPairing(black, white, 0, true, false);
+        viewModel.RefreshCollection(state.Tournament.Rounds[0]);
+        PairingViewModel pairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        viewModel.SelectedPairing = pairing;
+
+        viewModel.EditPairingResultCommand.Execute(pairing);
+
+        Assert.Equal(Result.BLACK_WON, pairing.Pairing.Result);
+        Assert.Same(pairing, viewModel.SelectedPairing);
+        Assert.True(viewModel.EditPairingResultCommand.CanExecute(pairing));
+
+        viewModel.SelectedPairing = null;
+        Assert.True(viewModel.EditPairingResultCommand.CanExecute(pairing));
+    }
+
+    [Fact]
+    public void DeleteSelectedPairing_RestoresBothUnpairedPlayers()
+    {
+        TournamentState state = new(new Tournament(2));
+        PairingListViewModel viewModel = CreateViewModel(state);
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        state.Tournament.Rounds[0].AddPlayer(black);
+        state.Tournament.Rounds[0].AddPlayer(white);
+        state.Tournament.Rounds[0].AddPairing(black, white, 0, true, false);
+        viewModel.RefreshCollection(state.Tournament.Rounds[0]);
+        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+
+        viewModel.DeleteSelectedPairingCommand.Execute(null);
+
+        Assert.Empty(state.Tournament.Rounds[0].Pairings);
+        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.Null(viewModel.SelectedPairing);
+        Assert.Equal(2, viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Count());
+    }
+
+    [Fact]
+    public void MakePairingSelection_UsesSelectedPlayers()
+    {
+        TournamentState state = new(new Tournament(2));
+        PairingListViewModel viewModel = CreateViewModel(state);
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        state.Tournament.Rounds[0].AddPlayer(black);
+        state.Tournament.Rounds[0].AddPlayer(white);
+        viewModel.RefreshCollection(state.Tournament.Rounds[0]);
+        List<PlayerViewModel> selection = [.. viewModel.UnpairedPlayers.Cast<PlayerViewModel>()];
+
+        viewModel.MakePairingSelectionCommand.Execute(selection);
+
+        Assert.Single(state.Tournament.Rounds[0].Pairings);
+    }
+
+    [Fact]
+    public void TournamentReplacement_RebuildsCollections()
+    {
+        TournamentState state = new(new Tournament(2));
+        PairingListViewModel viewModel = CreateViewModel(state);
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        Tournament replacement = new(2);
+        replacement.Players.Add(black);
+        replacement.Players.Add(white);
+        replacement.Rounds[0].AddPlayer(black);
+        replacement.Rounds[0].AddPlayer(white);
+        replacement.Rounds[0].AddPairing(black, white, 0, true, false);
+
+        state.Replace(replacement);
+
+        Assert.Same(replacement, state.Tournament);
+        Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+    }
+
+    [Fact]
+    public void EditPairingResult_NullOrByePairing_CannotExecute()
+    {
+        TournamentState state = new(new Tournament(2));
+        PairingListViewModel viewModel = CreateViewModel(state);
+
+        Assert.False(viewModel.EditPairingResultCommand.CanExecute(null));
+
+        Player black = CreatePlayer("Alice", "Black");
+        Player bye = new() { Group = Group.Bye };
+        PairingViewModel byeViewModel = new(new Pairing(black, bye, 0, string.Empty, 0));
+
+        Assert.False(viewModel.EditPairingResultCommand.CanExecute(byeViewModel));
+        viewModel.EditPairingResultCommand.Execute(byeViewModel);
+        Assert.Equal(Result.NONE, byeViewModel.Pairing.Result);
+    }
+
+    private static PairingListViewModel CreateViewModel(TournamentState state)
+    {
+        PairingListViewModel? viewModel = null;
+        viewModel = new(state, new PairingService(),
+            () => viewModel!.RefreshCollection(state.Tournament.Rounds[state.Tournament.CurrentRound]),
+            _ => { });
+        return viewModel;
+    }
+
+    private static Player CreatePlayer(string name, string lastName)
+        => new(new EGD_Data
+        {
+            Name = name,
+            Last_Name = lastName,
+            Grade = "1d",
+            Gor = "2100",
+        }, 2);
+}

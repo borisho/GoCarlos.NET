@@ -62,6 +62,7 @@ public partial class App : Application
             {
                 services.AddSingleton<ITournamentFileService, TournamentFileService>();
                 services.AddSingleton<ITournamentState>(new TournamentState(new Tournament(5)));
+                services.AddSingleton<IPairingService, PairingService>();
                 services.AddSingleton<MainViewModel>();
             })
             .Build();
