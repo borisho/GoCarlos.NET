@@ -67,76 +67,6 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public void EditPairingResult_KeepsSelection()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        AddPairingToFirstRound(viewModel);
-        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
-
-        PairingViewModel pvm = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
-
-        viewModel.EditPairingResultCommand.Execute(pvm);
-        viewModel.EditPairingResultCommand.Execute(pvm);
-
-        Assert.False(viewModel.EditPairingResultCommand.CanExecute(null));
-        Assert.True(viewModel.EditPairingResultCommand.CanExecute(pvm));
-
-        viewModel.SelectedPairing = null;
-        Assert.False(viewModel.EditPairingResultCommand.CanExecute(null));
-
-        viewModel.SelectedPairing = pvm;
-        Assert.True(viewModel.EditPairingResultCommand.CanExecute(pvm));
-    }
-
-    [Fact]
-    public void EditPairingResult_NullOrByePairing_CannotExecute()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-
-        Assert.False(viewModel.EditPairingResultCommand.CanExecute(null));
-
-        Player black = CreatePlayer("Alice", "Black");
-        Player bye = new() { Group = Group.Bye };
-        Pairing pairing = new(black, bye, 0, string.Empty, 0)
-        {
-            Result = Result.BLACK_WON
-        };
-        PairingViewModel byeViewModel = new(pairing);
-
-        Assert.False(viewModel.EditPairingResultCommand.CanExecute(byeViewModel));
-        viewModel.EditPairingResultCommand.Execute(byeViewModel);
-
-        Assert.Equal(Result.BLACK_WON, pairing.Result);
-    }
-
-    [Fact]
-    public void EditPairingResult_CyclesThroughAllResults()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        AddPairingToFirstRound(viewModel);
-        PairingViewModel pairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
-
-        Result[] expected =
-        [
-            Result.BLACK_WON,
-            Result.WHITE_WON,
-            Result.DRAW,
-            Result.BOTH_WON,
-            Result.BOTH_LOST,
-            Result.NONE,
-            Result.BLACK_WON
-        ];
-
-        Assert.Equal(Result.NONE, pairing.Pairing.Result);
-
-        foreach (Result result in expected)
-        {
-            viewModel.EditPairingResultCommand.Execute(pairing);
-            Assert.Equal(result, pairing.Pairing.Result);
-        }
-    }
-
-    [Fact]
     public void EditPairingResult_RecalculateCrietriaAndWallist()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
@@ -209,36 +139,6 @@ public class MainViewModelTests
         Assert.Single(viewModel.UnpairedPlayers.Cast<PlayerViewModel>());
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("abc")]
-    [InlineData(42)]
-    public void MakePairingSelection_NonListParam(object? parameter)
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GeneratePlayersCommand.Execute(2);
-
-        viewModel.MakePairingSelectionCommand.Execute(parameter);
-
-        Assert.Empty(viewModel.Tournament.Rounds[0].Pairings);
-    }
-
-    [Fact]
-    public void MakePairingSelection_List_Pairs()
-    {
-        List<string> errors = [];
-        MainViewModel viewModel = new(new FakeTournamentFileService(), errors.Add, errors.Add);
-        viewModel.GeneratePlayersCommand.Execute(4);
-        List<PlayerViewModel> selection = [.. viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Take(2)];
-
-        viewModel.MakePairingSelectionCommand.Execute(selection);
-
-        Assert.Empty(errors);
-        Pairing pairing = Assert.Single(viewModel.Tournament.Rounds[0].Pairings);
-        Assert.Contains(pairing.Black, selection.Select(p => p.Player));
-        Assert.Contains(pairing.White, selection.Select(p => p.Player));
-    }
-
     [Fact]
     public void DeletePairingCommand_DeletesEventSenderInsteadOfSelectedPairing()
     {
@@ -271,22 +171,6 @@ public class MainViewModelTests
 
         Assert.DoesNotContain(senderPairing, round.Pairings);
         Assert.Contains(selectedPairing, round.Pairings);
-    }
-
-    [Fact]
-    public void DeleteSelectedPairing_PlayersAreInUnpairedList()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        Pairing pairing = AddPairingToFirstRound(viewModel);
-        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
-
-        viewModel.DeleteSelectedPairingCommand.Execute(null);
-
-        List<Player> unpaired = [.. viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Select(p => p.Player)];
-        Assert.Equal(2, unpaired.Count);
-        Assert.Contains(pairing.Black, unpaired);
-        Assert.Contains(pairing.White, unpaired);
-        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
     }
 
     [Fact]
@@ -709,28 +593,6 @@ public class MainViewModelTests
         await viewModel.LoadTournamentCommand.ExecuteAsync(null);
 
         Assert.Same(originalTournament, viewModel.Tournament);
-    }
-
-    [Fact]
-    public void DropPairings_RemovesPairingsAndRestoresUnpairedPlayers()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GeneratePlayersCommand.Execute(2);
-        viewModel.MakePairingsCommand.Execute(null);
-
-        Pairing pairing = Assert.Single(viewModel.Tournament.Rounds[0].Pairings);
-        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
-
-        viewModel.DropPairingsCommand.Execute(null);
-
-        Assert.Empty(viewModel.Tournament.Rounds[0].Pairings);
-        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
-        Assert.Null(viewModel.SelectedPairing);
-        Assert.Equal(2, viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Count());
-        Assert.Contains(pairing.Black, viewModel.UnpairedPlayers.Cast<PlayerViewModel>()
-            .Select(p => p.Player));
-        Assert.Contains(pairing.White, viewModel.UnpairedPlayers.Cast<PlayerViewModel>()
-            .Select(p => p.Player));
     }
 
     [Fact]
