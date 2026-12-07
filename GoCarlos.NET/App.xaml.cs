@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
+using GoCarlos.NET.Models;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
@@ -60,6 +61,7 @@ public partial class App : Application
             .ConfigureServices(services =>
             {
                 services.AddSingleton<ITournamentFileService, TournamentFileService>();
+                services.AddSingleton<ITournamentState>(new TournamentState(new Tournament(5)));
                 services.AddSingleton<MainViewModel>();
             })
             .Build();

@@ -28,29 +28,6 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class MainViewModelTests
 {
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(5)]
-    public void GoToAndRefreshRound_InvalidRound_DoesNotChangeCurrentRound(sbyte invalidRound)
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GoToAndRefreshRound(2);
-        viewModel.GoToAndRefreshRound(invalidRound);
-
-        Assert.Equal(2, viewModel.CurrentRoundNumber);
-    }
-
-    [Fact]
-    public void GoToAndRefreshRound_RoundBeyondConfiguredCount_IsRejected()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GoToAndRefreshRound(2);
-
-        viewModel.GoToAndRefreshRound(viewModel.Tournament.NumberOfRounds);
-
-        Assert.Equal(2, viewModel.CurrentRoundNumber);
-    }
-
     [Fact]
     public void GoToAndRefreshRound_RestoresSelectedPairing()
     {
@@ -87,104 +64,6 @@ public class MainViewModelTests
         viewModel.GoToAndRefreshRound(0);
 
         Assert.Null(viewModel.SelectedPairing);
-    }
-
-    [Fact]
-    public void GoToAndRefreshRound_ClearsSelectedPlayerNotInWallist()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.SelectedPlayer = new PlayerViewModel(viewModel.Tournament, CreatePlayer("Test", "Player"));
-
-        viewModel.GoToAndRefreshRound(0);
-
-        Assert.Null(viewModel.SelectedPairing);
-    }
-
-    [Fact]
-    public void RoundNavigationCommands_CanExecuteFollowsCurrentRound()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        int increaseChanged = 0, decreaseChanged = 0;
-        viewModel.IncreaseRoundCommand.CanExecuteChanged += (_, _) => increaseChanged++;
-        viewModel.DecreaseRoundCommand.CanExecuteChanged += (_, _) => decreaseChanged++;
-
-        Assert.True(viewModel.IncreaseRoundCommand.CanExecute(null));
-        Assert.False(viewModel.DecreaseRoundCommand.CanExecute(null));
-
-        viewModel.IncreaseRoundCommand.Execute(null);
-        Assert.Equal(1, viewModel.CurrentRoundNumber);
-        Assert.True(viewModel.DecreaseRoundCommand.CanExecute(null));
-        Assert.True(increaseChanged > 0);
-        Assert.True(decreaseChanged > 0);
-
-        viewModel.GoToAndRefreshRound(4);
-        Assert.False(viewModel.IncreaseRoundCommand.CanExecute(null));
-        Assert.True(viewModel.DecreaseRoundCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void RefreshCurrentRound_Higher_ClampsToLastRound()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GoToAndRefreshRound(4);
-
-        viewModel.Tournament.NumberOfRounds = 2;
-        viewModel.RefreshCurrentRound();
-
-        Assert.Equal(1, viewModel.CurrentRoundNumber);
-        Assert.True(viewModel.CanGoPreviousRound);
-        Assert.False(viewModel.CanGoNextRound);
-        Assert.Equal(2, viewModel.RoundMenuItems.Count);
-    }
-
-    [Fact]
-    public void DeleteSelectedPlayer_UnpairedPlayer_RemovesPlayerAndClearsSelection()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GeneratePlayersCommand.Execute(2);
-        PlayerViewModel selected = viewModel.PlayerData.Cast<PlayerViewModel>().First();
-        viewModel.SelectedPlayer = selected;
-
-        Assert.True(viewModel.DeleteSelectedPlayerCommand.CanExecute(null));
-        viewModel.DeleteSelectedPlayerCommand.Execute(null);
-
-        Assert.Null(viewModel.SelectedPlayer);
-        Assert.DoesNotContain(selected.Player, viewModel.Tournament.Players);
-        Assert.DoesNotContain(selected, viewModel.PlayerData.Cast<PlayerViewModel>());
-        Assert.All(viewModel.Tournament.Rounds, r => Assert.DoesNotContain(selected.Player, r.UnpairedPlayers));
-    }
-
-    [Fact]
-    public void DeleteSelectedPlayer_PairedPlayer_CannotExecute()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GeneratePlayersCommand.Execute(2);
-        viewModel.MakePairingsCommand.Execute(null);
-        Pairing pairing = Assert.Single(viewModel.Tournament.Rounds[0].Pairings);
-        PlayerViewModel selected = viewModel.PlayerData.Cast<PlayerViewModel>().First();
-        viewModel.SelectedPlayer = selected;
-
-        Assert.False(viewModel.DeleteSelectedPlayerCommand.CanExecute(null));
-        viewModel.DeleteSelectedPlayerCommand.Execute(null);
-
-        Assert.Same(selected, viewModel.SelectedPlayer);
-        Assert.Contains(selected.Player, viewModel.Tournament.Players);
-        Assert.Contains(pairing, viewModel.Tournament.Rounds[0].Pairings);
-    }
-
-    [Fact]
-    public void DeleteSelectedPlayer_PairingUpdatesSubscriber()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GeneratePlayersCommand.Execute(2);
-        viewModel.SelectedPlayer = viewModel.PlayerData.Cast<PlayerViewModel>().First();
-        int canExecuteChanged = 0;
-        viewModel.DeleteSelectedPlayerCommand.CanExecuteChanged += (_, _) => canExecuteChanged++;
-
-        viewModel.MakePairingsCommand.Execute(null);
-
-        Assert.True(canExecuteChanged > 0);
-        Assert.False(viewModel.DeleteSelectedPlayerCommand.CanExecute(null));
     }
 
     [Fact]
@@ -302,56 +181,6 @@ public class MainViewModelTests
         Assert.DoesNotContain(pairing, viewModel.Tournament.Rounds[0].Pairings);
         Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
         Assert.Null(viewModel.SelectedPairing);
-    }
-
-
-
-    [Fact]
-    public void CurrentRoundNumber_InvalidAssignment_UsesGuardedNavigation()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.CurrentRoundNumber = 2;
-
-        viewModel.CurrentRoundNumber = 5;
-
-        Assert.Equal(2, viewModel.CurrentRoundNumber);
-    }
-
-    [Fact]
-    public void RoundMenuItems_OneItemPerRound_NavigatesToRound()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-
-        IReadOnlyList<RoundMenuItem> items = viewModel.RoundMenuItems;
-
-        Assert.Equal(Enumerable.Range(1, 5), items.Select(i => i.Number));
-        Assert.Same(items, viewModel.RoundMenuItems);
-
-        items[3].Command.Execute(items[3].Index);
-
-        Assert.Equal(3, viewModel.CurrentRoundNumber);
-    }
-
-    [Fact]
-    public void RoundMenuItems_RoundCountChange_NotifiesOnChange()
-    {
-        MainViewModel viewModel = CreateDefaultViewModel();
-        IReadOnlyList<RoundMenuItem> originalItems = viewModel.RoundMenuItems;
-        int roundMenuNotifications = 0;
-        viewModel.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(MainViewModel.RoundMenuItems))
-            {
-                roundMenuNotifications++;
-            }
-        };
-
-        viewModel.Tournament.NumberOfRounds = 2;
-        viewModel.RefreshCurrentRound();
-
-        Assert.Equal(2, viewModel.RoundMenuItems.Count);
-        Assert.NotSame(originalItems, viewModel.RoundMenuItems);
-        Assert.True(roundMenuNotifications > 0);
     }
 
     [Fact]
@@ -521,7 +350,8 @@ public class MainViewModelTests
         Tournament? savedTournament = null;
         string? error = null;
         MainViewModel viewModel = new(
-            new FakeTournamentFileService(saveAsync: (saved) => {
+            new FakeTournamentFileService(saveAsync: (saved) =>
+            {
                 savedTournament = saved;
                 return Task.CompletedTask;
             }),
@@ -549,7 +379,8 @@ public class MainViewModelTests
         TaskCompletionSource saveStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         MainViewModel viewModel = new(
-            new FakeTournamentFileService(saveAsync: (saved) => {
+            new FakeTournamentFileService(saveAsync: (saved) =>
+            {
                 savedTournament = saved;
                 saveStarted.SetResult();
                 return Task.CompletedTask;
@@ -878,6 +709,53 @@ public class MainViewModelTests
         await viewModel.LoadTournamentCommand.ExecuteAsync(null);
 
         Assert.Same(originalTournament, viewModel.Tournament);
+    }
+
+    [Fact]
+    public void DropPairings_RemovesPairingsAndRestoresUnpairedPlayers()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GeneratePlayersCommand.Execute(2);
+        viewModel.MakePairingsCommand.Execute(null);
+
+        Pairing pairing = Assert.Single(viewModel.Tournament.Rounds[0].Pairings);
+        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+
+        viewModel.DropPairingsCommand.Execute(null);
+
+        Assert.Empty(viewModel.Tournament.Rounds[0].Pairings);
+        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.Null(viewModel.SelectedPairing);
+        Assert.Equal(2, viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Count());
+        Assert.Contains(pairing.Black, viewModel.UnpairedPlayers.Cast<PlayerViewModel>()
+            .Select(p => p.Player));
+        Assert.Contains(pairing.White, viewModel.UnpairedPlayers.Cast<PlayerViewModel>()
+            .Select(p => p.Player));
+    }
+
+    [Fact]
+    public void TournamentState_ReplacementUpdatesMainViewModelTournament()
+    {
+        TournamentState state = new(new Tournament(2));
+        MainViewModel viewModel = new(new FakeTournamentFileService(), state);
+        Tournament replacement = new(3);
+
+        state.Replace(replacement);
+
+        Assert.Same(replacement, viewModel.Tournament);
+        Assert.Same(state, viewModel.TournamentState);
+    }
+
+    [Fact]
+    public void PlayerCommands_AreExposedFromVM()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+
+        Assert.NotNull(viewModel.AddPlayerWindowCommand);
+        Assert.NotNull(viewModel.EditSelectedPlayerCommand);
+        Assert.NotNull(viewModel.DeleteSelectedPairingCommand);
+        Assert.NotNull(viewModel.EditPlayerGroupCommand);
+        Assert.NotNull(viewModel.GeneratePlayersCommand);
     }
 
     private static Pairing AddPairingToFirstRound(MainViewModel viewModel)

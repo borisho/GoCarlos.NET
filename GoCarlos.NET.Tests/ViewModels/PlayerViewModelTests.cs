@@ -16,6 +16,7 @@
 
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
 
 namespace GoCarlos.NET.Tests.ViewModels;
@@ -63,7 +64,7 @@ public class PlayerViewModelTests
     {
         Player player = CreatePlayer();
         PlayerViewModel viewModel = new(new Tournament(5), player);
-        
+
         List<string?> changedProperties = [];
         viewModel.PropertyChanged += (_, args) => changedProperties.Add(args.PropertyName);
 
@@ -101,7 +102,7 @@ public class PlayerViewModelTests
         Player white = CreatePlayer("White", "Player");
         black.Place = 2;
         white.Place = 7;
-        
+
         Pairing pairing = new(black, white, 3, string.Empty, 0) { Result = result };
         black.RoundsPlaying.Add(0);
         white.RoundsPlaying.Add(0);
@@ -213,6 +214,59 @@ public class PlayerViewModelTests
         PlayerViewModel viewModel = new(new Tournament(1), originalBlack);
 
         Assert.Equal("2+/b", viewModel.R1);
+    }
+
+    [Fact]
+    public void ApplyEdit_RemovingPairedRound_RemovesPairingAndLeavesOpponentUnpaired()
+    {
+        Tournament tournament = new(2);
+        Player black = CreatePlayer("Black");
+        Player white = CreatePlayer("White");
+
+        tournament.Players.Add(black);
+        tournament.Players.Add(white);
+        tournament.Rounds[0].AddPlayer(black);
+        tournament.Rounds[0].AddPlayer(white);
+        tournament.Rounds[1].AddPlayer(black);
+        tournament.Rounds[1].AddPlayer(white);
+
+        Pairing pairing = Assert.IsType<Pairing>(tournament.Rounds[0]
+            .AddPairing(black, white, 0, true, false));
+
+        PlayerViewModel viewModel = new(tournament, black);
+        Player editedPlayer = new(new EGD_Data
+        {
+            Name = "Black",
+            Last_Name = "Player",
+            Grade = "1d",
+            Gor = "2100"
+        }, [1]);
+
+        viewModel.ApplyEdit(editedPlayer);
+
+        Assert.DoesNotContain<sbyte>(0, black.RoundsPlaying);
+        Assert.Contains<sbyte>(1, black.RoundsPlaying);
+        Assert.DoesNotContain(pairing, tournament.Rounds[0].Pairings);
+        Assert.DoesNotContain(pairing, black.Pairings.Values);
+        Assert.DoesNotContain(pairing, white.Pairings.Values);
+        Assert.DoesNotContain(black, tournament.Rounds[0].UnpairedPlayers);
+        Assert.Contains(white, tournament.Rounds[0].UnpairedPlayers);
+
+    }
+
+    [Fact]
+    public void TournamentState_IsSharedWithPlayerViewModel()
+    {
+        Tournament init = new(2);
+        TournamentState state = new(init);
+        Player player = CreatePlayer();
+        PlayerViewModel viewModel = new(state, player);
+        Tournament replacement = new(3);
+
+        state.Replace(replacement);
+
+        Assert.Same(state, viewModel.TournamentState);
+        Assert.Same(replacement, viewModel.TournamentState.Tournament);
     }
 
     private static Player CreatePlayer(
