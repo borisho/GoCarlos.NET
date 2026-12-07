@@ -14,15 +14,15 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.ViewModels;
-using System.Collections.Generic;
+using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Records;
+using System;
 
-namespace GoCarlos.NET.Models.Records;
+namespace GoCarlos.NET.Services.Api;
 
-public sealed record LoadedTournamentState(
-    Tournament Tournament,
-    List<PlayerViewModel> Players,
-    List<PairingViewModel> Pairings,
-    List<PlayerViewModel> UnpairedPlayers)
+public interface ITournamentState
 {
+    Tournament Tournament { get; }
+    event EventHandler<TournamentChangedEventArgs>? TournamentChanged;
+    void Replace(Tournament tournament);
 }

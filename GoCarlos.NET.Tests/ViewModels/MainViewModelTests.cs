@@ -880,6 +880,41 @@ public class MainViewModelTests
         Assert.Same(originalTournament, viewModel.Tournament);
     }
 
+    [Fact]
+    public void DropPairings_RemovesPairingsAndRestoresUnpairedPlayers()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.GeneratePlayersCommand.Execute(2);
+        viewModel.MakePairingsCommand.Execute(null);
+
+        Pairing pairing = Assert.Single(viewModel.Tournament.Rounds[0].Pairings);
+        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+
+        viewModel.DropPairingsCommand.Execute(null);
+
+        Assert.Empty(viewModel.Tournament.Rounds[0].Pairings);
+        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
+        Assert.Null(viewModel.SelectedPairing);
+        Assert.Equal(2, viewModel.UnpairedPlayers.Cast<PlayerViewModel>().Count());
+        Assert.Contains(pairing.Black, viewModel.UnpairedPlayers.Cast<PlayerViewModel>()
+            .Select(p => p.Player));
+        Assert.Contains(pairing.White, viewModel.UnpairedPlayers.Cast<PlayerViewModel>()
+            .Select(p => p.Player));
+    }
+
+    [Fact]
+    public void TournamentState_ReplacementUpdatesMainViewModelTournament()
+    {
+        TournamentState state = new(new Tournament(2));
+        MainViewModel viewModel = new(new FakeTournamentFileService(), state);
+        Tournament replacement = new(3);
+
+        state.Replace(replacement);
+
+        Assert.Same(replacement, viewModel.Tournament);
+        Assert.Same(state, viewModel.TournamentState);
+    }
+
     private static Pairing AddPairingToFirstRound(MainViewModel viewModel)
     {
         Round round = viewModel.Tournament.Rounds[0];

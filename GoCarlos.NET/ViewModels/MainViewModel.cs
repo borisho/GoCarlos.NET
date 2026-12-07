@@ -22,6 +22,7 @@ using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
 using GoCarlos.NET.Services.Api;
+using GoCarlos.NET.Services.Impl;
 using Microsoft.Win32;
 using Newtonsoft.Json;
 using System;
@@ -31,7 +32,6 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -47,6 +47,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ObservableCollection<PairingViewModel> _pairingViewModel;
     private readonly ObservableCollection<PlayerViewModel> _unpairedPlayers;
     private readonly ITournamentFileService _tournamentFileService;
+    private readonly ITournamentState _tournamentState;
 
     private readonly Action<string> _showPersistenceError;
     private readonly Action<string> _showPairingError;
@@ -81,15 +82,18 @@ public partial class MainViewModel : ObservableObject
 
     public Visibility BarVisibility => IsPersistenceOperationInProgress ? Visibility.Visible : Visibility.Collapsed;
 
-    private Tournament _tournament;
+    public MainViewModel(ITournamentFileService tournamentFileService) : this(tournamentFileService,
+        new TournamentState(new(5)), ShowPersistenceError, ShowPairingError)
+    {
+    }
 
-    public MainViewModel(ITournamentFileService tournamentFileService)
-        : this(tournamentFileService, ShowPersistenceError, ShowPairingError)
+    public MainViewModel(ITournamentFileService tournamentFileService, ITournamentState tournamentState)
+        : this(tournamentFileService, tournamentState, ShowPersistenceError, ShowPairingError)
     {
     }
 
     internal MainViewModel(ITournamentFileService tournamentFileService, Action<string> showPersistenceError)
-        : this(tournamentFileService, showPersistenceError, ShowPairingError)
+        : this(tournamentFileService, new TournamentState(new(5)), showPersistenceError, ShowPairingError)
     {
     }
 
@@ -97,12 +101,26 @@ public partial class MainViewModel : ObservableObject
         ITournamentFileService tournamentFileService,
         Action<string> showPersistenceError,
         Action<string> showPairingError)
+        : this(tournamentFileService, new TournamentState(new(5)), showPersistenceError, showPairingError)
     {
+    }
+
+    internal MainViewModel(
+        ITournamentFileService tournamentFileService,
+        ITournamentState tournamentState,
+        Action<string> showPersistenceError,
+        Action<string> showPairingError)
+    {
+        ArgumentNullException.ThrowIfNull(tournamentFileService);
+        ArgumentNullException.ThrowIfNull(tournamentState);
+
         _tournamentFileService = tournamentFileService;
+        _tournamentState = tournamentState;
+        _tournamentState.TournamentChanged += OnTournamentChanged;
         _showPersistenceError = showPersistenceError;
         _showPairingError = showPairingError;
 
-        SetTournament(new(5));
+        SetTournament(_tournamentState.Tournament);
 
         _playerViewModel = [];
         PlayerData = CollectionViewSource.GetDefaultView(_playerViewModel);
@@ -145,26 +163,25 @@ public partial class MainViewModel : ObservableObject
     }
     public Visibility IsSuitableToDelete => SelectedPlayer is null || CanDeleteSelectedPlayer()
         ? Visibility.Visible : Visibility.Collapsed;
-
-    public Tournament Tournament { get => _tournament; }
-
+    public Tournament Tournament => _tournamentState.Tournament;
+    public ITournamentState TournamentState => _tournamentState;
     public bool IsCurrentRoundCounting
     {
-        get => _tournament.CountCurrentRound;
+        get => Tournament.CountCurrentRound;
         set
         {
-            _tournament.CountCurrentRound = value;
+            Tournament.CountCurrentRound = value;
             RefreshCurrentRound();
         }
     }
-    public bool CanGoNextRound { get => _tournament.CurrentRound < _tournament.NumberOfRounds - 1; }
-    public bool CanGoPreviousRound { get => _tournament.CurrentRound > 0; }
+    public bool CanGoNextRound { get => Tournament.CurrentRound < Tournament.NumberOfRounds - 1; }
+    public bool CanGoPreviousRound { get => Tournament.CurrentRound > 0; }
     public sbyte CurrentRoundNumber
     {
-        get => _tournament.CurrentRound;
+        get => Tournament.CurrentRound;
         set => GoToAndRefreshRound(value);
     }
-    public string Title { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (_tournament.CurrentRound + 1).ToString(); }
+    public string Title { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (Tournament.CurrentRound + 1).ToString(); }
 
     private IReadOnlyList<RoundMenuItem> _roundMenuItems = [];
 
@@ -172,16 +189,16 @@ public partial class MainViewModel : ObservableObject
     {
         get
         {
-            if (_roundMenuItems.Count != _tournament.NumberOfRounds)
+            if (_roundMenuItems.Count != Tournament.NumberOfRounds)
             {
-                _roundMenuItems = [.. Enumerable.Range(0, _tournament.NumberOfRounds)
+                _roundMenuItems = [.. Enumerable.Range(0, Tournament.NumberOfRounds)
                     .Select(i => new RoundMenuItem((sbyte)i, GoToAndRefreshRoundCommand))];
             }
             return _roundMenuItems;
         }
     }
 
-    public int DisplayedRoundCount => _tournament.CurrentRound + 1;
+    public int DisplayedRoundCount => Tournament.CurrentRound + 1;
 
     public Visibility MM => CriteriaVisibility(CriteriaType.MMS);
     public Visibility SOS => CriteriaVisibility(CriteriaType.SOS);
@@ -189,7 +206,7 @@ public partial class MainViewModel : ObservableObject
     public Visibility SODOS => CriteriaVisibility(CriteriaType.SDS);
 
     private Visibility CriteriaVisibility(CriteriaType type)
-        => _tournament.CriteriaSettings.Criterias.Any(c => c.Type == type)
+        => Tournament.CriteriaSettings.Criterias.Any(c => c.Type == type)
         ? Visibility.Visible
         : Visibility.Collapsed;
 
@@ -231,8 +248,7 @@ public partial class MainViewModel : ObservableObject
                 Tournament? loadedTournament = await _tournamentFileService.LoadTournamentAsync(progress);
                 if (loadedTournament is null) return;
 
-                LoadedTournamentState loadedState = PrepareLoadedTournament(loadedTournament);
-                CommitLoadedTournament(loadedState);
+                CommitLoadedTournament(loadedTournament);
             }
             catch (Exception ex)
             {
@@ -241,45 +257,25 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
-    private LoadedTournamentState PrepareLoadedTournament(Tournament loadedTournament)
+    private void CommitLoadedTournament(Tournament loadedTournament)
     {
-
         loadedTournament.CalculateCriteria(GetCriteriaRound(loadedTournament));
+        ReplaceTournament(loadedTournament);
 
-        Round currentRound = loadedTournament.Rounds[loadedTournament.CurrentRound];
-        List<PlayerViewModel> loadedPlayers = [.. loadedTournament.Players
-            .Select(player => new PlayerViewModel(loadedTournament, player))];
-        List<PairingViewModel> loadedPairings = [.. currentRound.Pairings
-            .Select(pairing => new PairingViewModel(pairing))];
-        List<PlayerViewModel> loadedUnpairedPlayers = [.. currentRound.UnpairedPlayers
-            .Select(player => new PlayerViewModel(loadedTournament, player))];
+        foreach (Player player in Tournament.Players)
+            _playerViewModel.Add(new(_tournamentState, player));
 
-        foreach (PairingViewModel pairing in loadedPairings)
+        Round currentRound = Tournament.Rounds[Tournament.CurrentRound];
+
+        foreach (Pairing pairing in currentRound.Pairings)
         {
-            pairing.DeletePairingRequested += OnSelectedPairingDelete;
+            PairingViewModel pairingViewModel = new(pairing);
+            pairingViewModel.DeletePairingRequested += OnSelectedPairingDelete;
+            _pairingViewModel.Add(pairingViewModel);
         }
 
-        return new(loadedTournament, loadedPlayers, loadedPairings, loadedUnpairedPlayers);
-    }
-
-    private void CommitLoadedTournament(LoadedTournamentState loadedState)
-    {
-        ReplaceTournament(loadedState.Tournament);
-
-        foreach (PlayerViewModel player in loadedState.Players)
-        {
-            _playerViewModel.Add(player);
-        }
-
-        foreach (PairingViewModel pairing in loadedState.Pairings)
-        {
-            _pairingViewModel.Add(pairing);
-        }
-
-        foreach (PlayerViewModel player in loadedState.UnpairedPlayers)
-        {
-            _unpairedPlayers.Add(player);
-        }
+        foreach (Player player in currentRound.UnpairedPlayers)
+            _unpairedPlayers.Add(new(_tournamentState, player));
 
         CallPropertyChangedEvent();
     }
@@ -309,7 +305,7 @@ public partial class MainViewModel : ObservableObject
 
             try
             {
-                await _tournamentFileService.SaveTournamentAsync(_tournament, progress);
+                await _tournamentFileService.SaveTournamentAsync(Tournament, progress);
             }
             catch (OperationCanceledException)
             {
@@ -331,7 +327,7 @@ public partial class MainViewModel : ObservableObject
     {
         bool addOneMore = param ?? false;
 
-        PlayerWindowViewModel pwvm = new(null, _tournament.NumberOfRounds, addOneMore);
+        PlayerWindowViewModel pwvm = new(null, Tournament.NumberOfRounds, addOneMore);
         pwvm.TryAddPlayer = player =>
         {
             AddPlayer(player);
@@ -355,11 +351,11 @@ public partial class MainViewModel : ObservableObject
     {
         foreach (sbyte i in player.RoundsPlaying)
         {
-            _tournament.Rounds[i].AddPlayer(player);
+            Tournament.Rounds[i].AddPlayer(player);
         }
 
-        _tournament.Players.Add(player);
-        _playerViewModel.Add(new(_tournament, player));
+        Tournament.Players.Add(player);
+        _playerViewModel.Add(new(_tournamentState, player));
     }
 
     private void AddPlayerBatch(List<Player> players)
@@ -373,7 +369,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void GoToSettings()
     {
-        TournamentSettings initialSettings = TournamentSettings.FromTournament(_tournament);
+        TournamentSettings initialSettings = TournamentSettings.FromTournament(Tournament);
         SettingsViewModel viewModel = new(initialSettings)
         {
             TryApplySettings = ApplyTournamentSettings
@@ -386,7 +382,7 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            _tournament.ApplySettings(settings);
+            Tournament.ApplySettings(settings);
             RefreshCurrentRound();
             return true;
         }
@@ -400,11 +396,11 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void MakeMsrPairings()
     {
-        List<Player> players = [.. Utils.GetOrderedPlayerList(_tournament.CriteriaSettings,
-            [.. _unpairedPlayers.Select(pvm => pvm.Player)], _tournament.CountCurrentRound)];
+        List<Player> players = [.. Utils.GetOrderedPlayerList(Tournament.CriteriaSettings,
+            [.. _unpairedPlayers.Select(pvm => pvm.Player)], Tournament.CountCurrentRound)];
 
         // Add BYE player if ODD number of Players
-        if (players.Count % 2 == 1) players.Add(_tournament.ByePlayer);
+        if (players.Count % 2 == 1) players.Add(Tournament.ByePlayer);
 
         List<(PlayerWrapper P1, PlayerWrapper P2)>? pairings;
         try
@@ -425,13 +421,13 @@ public partial class MainViewModel : ObservableObject
 
         if (pairings.Count == 0) return;
 
-        Round currentRound = _tournament.Rounds[_tournament.CurrentRound];
+        Round currentRound = Tournament.Rounds[Tournament.CurrentRound];
         foreach ((PlayerWrapper P1, PlayerWrapper P2) in pairings)
         {
             Pairing? _ = currentRound.AddPairing(P1.Player, P2.Player, 9, true, true);
         }
 
-        _tournament.ResetBoardNumbers();
+        Tournament.ResetBoardNumbers();
 
         RefreshCurrentRound();
     }
@@ -445,7 +441,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void DropPairings()
     {
-        Round round = _tournament.Rounds[_tournament.CurrentRound];
+        Round round = Tournament.Rounds[Tournament.CurrentRound];
         foreach (Pairing p in round.Pairings.ToList())
         {
             round.RemovePairing(p);
@@ -467,22 +463,22 @@ public partial class MainViewModel : ObservableObject
     {
         if (playersToPair.Count == 0) return;
 
-        Round currentRound = _tournament.Rounds[_tournament.CurrentRound];
+        Round currentRound = Tournament.Rounds[Tournament.CurrentRound];
 
         PairParameters parameters = new(currentRound,
-            _tournament.AvoidSameCityPairing,
-            _tournament.HandicapReduction,
-            _tournament.HandicapBasedMm,
-            _tournament.HandicapMaxNine,
-            _tournament.TopGroupPairingMethod,
-            _tournament.PairingMethod,
-            _tournament.AdditionMethod
+            Tournament.AvoidSameCityPairing,
+            Tournament.HandicapReduction,
+            Tournament.HandicapBasedMm,
+            Tournament.HandicapMaxNine,
+            Tournament.TopGroupPairingMethod,
+            Tournament.PairingMethod,
+            Tournament.AdditionMethod
         );
 
-        List<Player> players = [.. Utils.GetOrderedPlayerList(_tournament.CriteriaSettings, playersToPair, _tournament.CountCurrentRound)];
+        List<Player> players = [.. Utils.GetOrderedPlayerList(Tournament.CriteriaSettings, playersToPair, Tournament.CountCurrentRound)];
 
         // Add BYE player if ODD number of Players
-        if (players.Count % 2 == 1) players.Add(_tournament.ByePlayer);
+        if (players.Count % 2 == 1) players.Add(Tournament.ByePlayer);
 
         PairingGenerationResult result;
         try
@@ -509,12 +505,12 @@ public partial class MainViewModel : ObservableObject
         foreach ((PlayerWrapper P1, PlayerWrapper P2) in pairings)
         {
             Pairing? _ = currentRound.AddPairing(P1.Player, P2.Player,
-                _tournament.HandicapReduction,
-                _tournament.HandicapBasedMm,
-                _tournament.HandicapMaxNine);
+                Tournament.HandicapReduction,
+                Tournament.HandicapBasedMm,
+                Tournament.HandicapMaxNine);
         }
 
-        _tournament.ResetBoardNumbers();
+        Tournament.ResetBoardNumbers();
 
         RefreshCurrentRound();
     }
@@ -527,7 +523,7 @@ public partial class MainViewModel : ObservableObject
         PlayerViewModel? selectedPlayer = SelectedPlayer;
         if (selectedPlayer is null) return;
 
-        PlayerWindowViewModel pwvm = new(selectedPlayer, _tournament.NumberOfRounds, false)
+        PlayerWindowViewModel pwvm = new(selectedPlayer, Tournament.NumberOfRounds, false)
         {
             TryEditPlayer = editedPlayer =>
             {
@@ -555,7 +551,7 @@ public partial class MainViewModel : ObservableObject
 
         PlayerViewModel pvm = SelectedPlayer!;
 
-        if (!_tournament.RemovePlayer(pvm.Player)) return;
+        if (!Tournament.RemovePlayer(pvm.Player)) return;
 
         SelectedPlayer = null;
         _playerViewModel.Remove(pvm);
@@ -631,24 +627,24 @@ public partial class MainViewModel : ObservableObject
 
     private void DeletePairingViewModel(PairingViewModel pairing)
     {
-        (bool removed, _) = _tournament.Rounds[_tournament.CurrentRound].RemovePairing(pairing.Pairing);
+        (bool removed, _) = Tournament.Rounds[Tournament.CurrentRound].RemovePairing(pairing.Pairing);
         if (!removed) return;
 
-        _tournament.ResetBoardNumbers();
+        Tournament.ResetBoardNumbers();
         RefreshCurrentRound();
     }
 
     [RelayCommand]
     private void ExportWallist() => ExportToFile(_playerViewModel.Count == 0, "Prázdny wallist!",
-        writer => TournamentExportWriter.WriteWallist(writer, _tournament, PlayerData.Cast<PlayerViewModel>()));
+        writer => TournamentExportWriter.WriteWallist(writer, Tournament, PlayerData.Cast<PlayerViewModel>()));
 
     [RelayCommand]
     private void ExportPairing() => ExportToFile(_pairingViewModel.Count == 0, "Prázdne párovanie!",
-        writer => TournamentExportWriter.WritePairings(writer, _tournament, PairingData.Cast<PairingViewModel>()));
+        writer => TournamentExportWriter.WritePairings(writer, Tournament, PairingData.Cast<PairingViewModel>()));
 
     [RelayCommand]
     private void ExportEgd() => ExportToFile(_playerViewModel.Count == 0, "Prázdny wallist!",
-        writer => TournamentExportWriter.WriteEgd(writer, _tournament, PlayerData.Cast<PlayerViewModel>()));
+        writer => TournamentExportWriter.WriteEgd(writer, Tournament, PlayerData.Cast<PlayerViewModel>()));
 
     private static void ExportToFile(bool isEmpty, string emptyMessage, Action<StreamWriter> write)
     {
@@ -716,7 +712,7 @@ public partial class MainViewModel : ObservableObject
                 Grade = Utils.GetGrade(Utils.Random.Next(38))
             };
 
-            players.Add(new(data, _tournament.NumberOfRounds));
+            players.Add(new(data, Tournament.NumberOfRounds));
         }
 
         AddPlayerBatch(players);
@@ -732,17 +728,17 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void GoToAndRefreshRound(sbyte round)
     {
-        if (round < 0 || round >= _tournament.NumberOfRounds || round >= _tournament.Rounds.Count)
+        if (round < 0 || round >= Tournament.NumberOfRounds || round >= Tournament.Rounds.Count)
         {
             Debug.WriteLine($"Ignoring invalid round number {round}.");
             return;
         }
 
-        bool isSameRound = round == _tournament.CurrentRound;
+        bool isSameRound = round == Tournament.CurrentRound;
         Pairing? selectedPairing = isSameRound ? SelectedPairing?.Pairing : null;
         Player? selectedPlayer = SelectedPlayer?.Player;
 
-        _tournament.CurrentRound = round;
+        Tournament.CurrentRound = round;
         CalculateCriteria();
 
         foreach (PlayerViewModel pvm in _playerViewModel)
@@ -750,7 +746,7 @@ public partial class MainViewModel : ObservableObject
             pvm.CurrentRound = CurrentRoundNumber;
         }
 
-        ClearAndFillPairings(_tournament.Rounds[CurrentRoundNumber]);
+        ClearAndFillPairings(Tournament.Rounds[CurrentRoundNumber]);
         // Refresh collection since Place is recalculateed
         PlayerData.Refresh();
         RestoreSelection(selectedPairing, selectedPlayer);
@@ -782,7 +778,7 @@ public partial class MainViewModel : ObservableObject
 
     internal void RefreshCurrentRound()
     {
-        sbyte lastRound = (sbyte)(Math.Min(_tournament.NumberOfRounds, _tournament.Rounds.Count) - 1);
+        sbyte lastRound = (sbyte)(Math.Min(Tournament.NumberOfRounds, Tournament.Rounds.Count) - 1);
         GoToAndRefreshRound(Math.Clamp(CurrentRoundNumber, (sbyte)0, lastRound));
     }
 
@@ -837,11 +833,11 @@ public partial class MainViewModel : ObservableObject
 
         foreach (Player p in round.UnpairedPlayers)
         {
-            _unpairedPlayers.Add(new(_tournament, p));
+            _unpairedPlayers.Add(new(_tournamentState, p));
         }
     }
 
-    private void CalculateCriteria() => _tournament.CalculateCriteria(GetCriteriaRound(_tournament));
+    private void CalculateCriteria() => Tournament.CalculateCriteria(GetCriteriaRound(Tournament));
 
     private static sbyte GetCriteriaRound(Tournament t) => t.CountCurrentRound
         ? (sbyte)(t.CurrentRound + 1) : t.CurrentRound;
@@ -867,12 +863,29 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(SODOS));
     }
 
-    [MemberNotNull(nameof(_tournament))]
     private void SetTournament(Tournament newTournament)
     {
-        _tournament?.CriteriaSettings.Criterias.CollectionChanged -= OnCriteriasChanged;
-        _tournament = newTournament;
-        _tournament.CriteriaSettings.Criterias.CollectionChanged += OnCriteriasChanged;
+        ArgumentNullException.ThrowIfNull(newTournament);
+
+        if (!ReferenceEquals(_tournamentState.Tournament, newTournament))
+        {
+            _tournamentState.Replace(newTournament);
+        }
+        else
+        {
+            ConfigureTournament(_tournamentState.Tournament);
+        }
+    }
+
+    private void OnTournamentChanged(object? sender, TournamentChangedEventArgs e)
+        => ConfigureTournament(e.Previous, e.Current);
+
+    private void ConfigureTournament(Tournament previous, Tournament? current = null)
+    {
+        Tournament t = current ?? previous;
+
+        previous.CriteriaSettings.Criterias.CollectionChanged -= OnCriteriasChanged;
+        t.CriteriaSettings.Criterias.CollectionChanged += OnCriteriasChanged;
         _roundMenuItems = [];
         OnPropertyChanged(nameof(RoundMenuItems));
         OnPropertyChanged(nameof(DisplayedRoundCount));
