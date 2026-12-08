@@ -312,9 +312,10 @@ public partial class PlayerWindowViewModel : ObservableRecipient
 
             if (TryAddPlayer is not null && !TryAddPlayer(player)) return;
 
-            if (AddOneMore) Reset();
-
-            CloseRequested?.Invoke(this, EventArgs.Empty);
+            if (AddOneMore)
+                Reset();
+            else
+                CloseRequested?.Invoke(this, EventArgs.Empty);
         }
         else
             _notificationService.ShowWarning("Chýbajú údaje o hráčovi! \n (Meno alebo priezvisko)");
