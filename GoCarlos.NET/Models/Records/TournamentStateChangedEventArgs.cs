@@ -14,13 +14,8 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Models;
-using System;
+using GoCarlos.NET.Models.Enums;
 
-namespace GoCarlos.NET.Events;
+namespace GoCarlos.NET.Models.Records;
 
-public class PlayerEventArgs(Player player) : EventArgs
-{
-    public Player Player { get; set; } = player;
-    public bool? Bool { get; set; }
-}
+public sealed record TournamentStateChangedEventArgs(Tournament Tournament, TournamentChangeType Changes);

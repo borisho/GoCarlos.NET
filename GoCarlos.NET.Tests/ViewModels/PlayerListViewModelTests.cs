@@ -27,7 +27,7 @@ public class PlayerListViewModelTests
     public void AddPlayer_AddsToTournamentRoundsAndCollection()
     {
         TournamentState state = new(new Tournament(3));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
         Player player = CreatePlayer("Alice", "Player", 3);
 
         viewModel.AddPlayer(player);
@@ -42,7 +42,7 @@ public class PlayerListViewModelTests
     public void DeleteSelectedPlayer_UnpairedPlayer_RemovesPlayerAndClearsSelection()
     {
         TournamentState state = new(new Tournament(2));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
         Player player = CreatePlayer("Alice", "Player", 2);
         viewModel.AddPlayer(player);
         viewModel.SelectedPlayer = viewModel.Players.Single();
@@ -58,7 +58,7 @@ public class PlayerListViewModelTests
     public void DeleteSelectedPlayer_PairedPlayer_CannotExecute()
     {
         TournamentState state = new(new Tournament(2));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
         Player black = CreatePlayer("Alice", "Player", 2);
         Player white = CreatePlayer("Bob", "Player", 2);
         viewModel.AddPlayer(black);
@@ -73,7 +73,7 @@ public class PlayerListViewModelTests
     public void DeleteSelectedPlayer_PairingUpdatesCanExecuteNotification()
     {
         TournamentState state = new(new Tournament(2));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
         viewModel.GeneratePlayersCommand.Execute(2);
 
         int canExecuteChagned = 0;
@@ -90,10 +90,10 @@ public class PlayerListViewModelTests
     }
 
     [Fact]
-    public void TournamentReplacement_ReloadsPlayerCollection()
+    public void ReloadAfterTournamentReplacement_ReloadsPlayerCollection()
     {
         TournamentState state = new(new Tournament(2));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
         viewModel.GeneratePlayersCommand.Execute(2);
 
         Tournament replacement = new(3);
@@ -103,6 +103,7 @@ public class PlayerListViewModelTests
             r.AddPlayer(replacementPlayer);
 
         state.Replace(replacement);
+        viewModel.Reload();
 
         Assert.Same(replacement, state.Tournament);
         PlayerViewModel replacementVM = Assert.Single(viewModel.Players);
@@ -113,7 +114,7 @@ public class PlayerListViewModelTests
     public void GeneratePlayers_AddsRequestedCount()
     {
         TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
 
         viewModel.GeneratePlayersCommand.Execute(3);
 
@@ -126,7 +127,7 @@ public class PlayerListViewModelTests
     {
         int refreshCount = 0;
         TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = new(state, () => refreshCount++);
+        PlayerListViewModel viewModel = CraeteViewModel(state, () => refreshCount++);
         Player player = CreatePlayer("Alice", "Player", 2);
         viewModel.AddPlayer(player);
         viewModel.SelectedPlayer = viewModel.Players.Single();
@@ -141,7 +142,7 @@ public class PlayerListViewModelTests
     public void RefreshCollection_UpdatesCurrentRoundAndPlayerData()
     {
         TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
         Player player = CreatePlayer("Alice", "Player", 2);
         viewModel.AddPlayer(player);
 
@@ -155,7 +156,7 @@ public class PlayerListViewModelTests
     public void SelectedPlayer_RaisesPropertyChanged()
     {
         TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
         viewModel.AddPlayer(CreatePlayer("Alice", "Player", 2));
 
         List<string?> propertyNames = [];
@@ -171,7 +172,7 @@ public class PlayerListViewModelTests
     public void AddPlayer_InvalidRoundNumbers_Ignored()
     {
         TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
         Player player = CreatePlayer("Alice", "Player", 2);
         player.RoundsPlaying.Add(-1);
         player.RoundsPlaying.Add(2);
@@ -187,7 +188,7 @@ public class PlayerListViewModelTests
     public void Clear_ClearsSelectionAndPlayerData()
     {
         TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = new(state, () => { });
+        PlayerListViewModel viewModel = CraeteViewModel(state);
         viewModel.AddPlayer(CreatePlayer("Alice", "Player", 2));
         viewModel.SelectedPlayer = viewModel.Players.Single();
 
@@ -197,7 +198,8 @@ public class PlayerListViewModelTests
         Assert.Empty(viewModel.Players);
         Assert.Empty(viewModel.PlayerData.Cast<PlayerViewModel>());
     }
-
+    private static PlayerListViewModel CraeteViewModel(TournamentState state, Action? action = null) => new(state, new TestDialogService(),
+        new TestNotificationService(), new TestEgdSelectionDialogService(), new TestEgdService(), action ?? (() => { }));
     private static Player CreatePlayer(string name, string lastName, sbyte rounds)
         => new(new EGD_Data
         {

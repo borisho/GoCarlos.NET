@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
 using System;
@@ -25,7 +26,7 @@ public sealed class TournamentState(Tournament tournament) : ITournamentState
 {
     public Tournament Tournament { get; private set; } = tournament ?? throw new ArgumentNullException(nameof(tournament));
 
-    public event EventHandler<TournamentChangedEventArgs>? TournamentChanged;
+    public event EventHandler<TournamentStateChangedEventArgs>? TournamentStateChanged;
 
     public void Replace(Tournament tournament)
     {
@@ -33,8 +34,13 @@ public sealed class TournamentState(Tournament tournament) : ITournamentState
 
         if (ReferenceEquals(Tournament, tournament)) return;
 
-        Tournament previous = Tournament;
         Tournament = tournament;
-        TournamentChanged?.Invoke(this, new TournamentChangedEventArgs(previous, tournament));
+        NotifyChanged(TournamentChangeType.TournamentReplaced);
+    }
+
+    public void NotifyChanged(TournamentChangeType changes)
+    {
+        if (changes == TournamentChangeType.None) return;
+        TournamentStateChanged?.Invoke(this, new TournamentStateChangedEventArgs(Tournament, changes));
     }
 }

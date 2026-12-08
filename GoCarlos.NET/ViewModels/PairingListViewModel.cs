@@ -21,7 +21,6 @@ using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
 using GoCarlos.NET.Services.Api;
-using GoCarlos.NET.Services.Impl;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -49,19 +48,6 @@ public sealed partial class PairingListViewModel : ObservableObject
     public PairingListViewModel(
         ITournamentState tournamentState,
         IPairingService pairingService,
-        Action refreshCurrentRound,
-        Action<string> showPairingError)
-        : this(tournamentState,
-              pairingService,
-              new WpfDialogService(),
-              refreshCurrentRound,
-              showPairingError)
-    {
-    }
-
-    public PairingListViewModel(
-        ITournamentState tournamentState,
-        IPairingService pairingService,
         IDialogService dialogService,
         Action refreshCurrentRound,
         Action<string> showPairingError)
@@ -85,7 +71,6 @@ public sealed partial class PairingListViewModel : ObservableObject
         UnpairedPlayers.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Score), ListSortDirection.Descending));
         UnpairedPlayers.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Gor), ListSortDirection.Descending));
 
-        _tournamentState.TournamentChanged += OnTournamentChanged;
         RefreshCollection(_tournamentState.Tournament.Rounds[_tournamentState.Tournament.CurrentRound]);
     }
 
@@ -101,14 +86,6 @@ public sealed partial class PairingListViewModel : ObservableObject
     public Visibility SelectedPairingIsBye => SelectedPairing is not null && SelectedPairing
         .Pairing.White.Group != Group.Bye ? Visibility.Visible : Visibility.Collapsed;
     public IEnumerable<PairingViewModel> Pairings => _pairings;
-
-    public void Clear()
-    {
-        SelectedPairing = null;
-        ClearPairingViewModels();
-        _unpairedPlayers.Clear();
-    }
-
     public void RefreshCollection(Round round)
     {
         ArgumentNullException.ThrowIfNull(round);
@@ -308,7 +285,4 @@ public sealed partial class PairingListViewModel : ObservableObject
         Trace.TraceError("Pairing generation failed: {0}", ex);
         _showPairingError("Pri vytváraní párovania nastala neočakávaná chyba.\n\n" + ex.Message);
     }
-
-    private void OnTournamentChanged(object? sender, TournamentChangedEventArgs e)
-        => RefreshCollection(e.Current.Rounds[e.Current.CurrentRound]);
 }

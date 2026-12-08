@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License along
-// with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.ôl
+// with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Records;
@@ -44,15 +44,23 @@ public sealed class TournamentFileService : ITournamentFileService
 
         progress?.Report(10);
         string fileName = dialog.FileName;
-        return await Task.Run(() =>
+
+        using CancellationTokenSource tokenSource = new(Timeout);
+        CancellationToken cancellationToken = tokenSource.Token;
+
+        return await Task.Run(async () =>
         {
             progress?.Report(25);
-            string json = File.ReadAllText(fileName);
+            string json = await File.ReadAllTextAsync(fileName, cancellationToken);
+
             progress?.Report(75);
             Tournament loaded = TournamentPersistence.Deserialize(json);
+
+            cancellationToken.ThrowIfCancellationRequested();
             progress?.Report(100);
+
             return loaded;
-        });
+        }, cancellationToken).WaitAsync(cancellationToken);
     }
 
     public async Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress)
@@ -79,16 +87,12 @@ public sealed class TournamentFileService : ITournamentFileService
         await Task.Run(async () =>
         {
             progress?.Report(25);
-            Task<string> serializationTask = Task.Run(
-                () => TournamentPersistence.Serialize(snapshot.Tournament),
-                cancellationToken);
+            string json = TournamentPersistence.Serialize(snapshot.Tournament);
 
-            string json = await serializationTask.WaitAsync(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-
             progress?.Report(75);
-            await File.WriteAllTextAsync(filename, json, cancellationToken);
 
+            await File.WriteAllTextAsync(filename, json, cancellationToken);
             progress?.Report(100);
         }, cancellationToken).WaitAsync(cancellationToken);
     }

@@ -41,16 +41,16 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                 <MenuItem Header="Otvoriť turnaj" Command="{Binding LoadTournamentCommand}"/>
                 <MenuItem Header="Uložiť turnaj" Command="{Binding SaveTournamentCommand}"/>
                 <Separator/>
-                <MenuItem Header="Nastavenia" Command="{Binding GoToSettingsCommand}"/>
+                <MenuItem Header="Nastavenia" Command="{Binding TournamentSettings.GoToSettingsCommand}"/>
                 <Separator/>
                 <MenuItem Header="Ukončiť" Command="{Binding ExitCommand}"/>
             </MenuItem>
-            <MenuItem Header="Pridať hráča" Command="{Binding AddPlayerWindowCommand}"/>
+            <MenuItem Header="Pridať hráča" Command="{Binding PlayerList.AddPlayerWindowCommand}"/>
             <MenuItem Header="Kolá">
-                <MenuItem Header="Zvýšiť kolo" Command="{Binding IncreaseRoundCommand}"/>
-                <MenuItem Header="Znížiť kolo" Command="{Binding DecreaseRoundCommand}"/>
+                <MenuItem Header="Zvýšiť kolo" Command="{Binding Round.IncreaseRoundCommand}"/>
+                <MenuItem Header="Znížiť kolo" Command="{Binding Round.DecreaseRoundCommand}"/>
                 <Separator/>
-                <MenuItem Header="Prejsť na kolo:" ItemsSource="{Binding RoundMenuItems}">
+                <MenuItem Header="Prejsť na kolo:" ItemsSource="{Binding Round.RoundMenuItems}">
                     <MenuItem.ItemContainerStyle>
                         <Style TargetType="MenuItem">
                             <Setter Property="Header" Value="{Binding Number}"/>
@@ -61,17 +61,17 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                 </MenuItem>
                 <Separator/>
                 <MenuItem Header="Započítať aktuálne kolo"
-                          Command="{Binding CountCurrentRoundCommand}" 
-                          IsChecked="{Binding IsCurrentRoundCounting, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                          Command="{Binding Round.CountCurrentRoundCommand}" 
+                          IsChecked="{Binding Round.IsCurrentRoundCounting, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                           IsCheckable="True"/>
             </MenuItem>
             <MenuItem Header="Párovanie">
                 <MenuItem Header="Vylosovať algoritmom MSR"
-                          Command="{Binding MakeMsrPairingsCommand}"/>
+                          Command="{Binding PairingList.MakeMsrPairingsCommand}"/>
                 <MenuItem Header="Vylosovať párovanie"
-                          Command="{Binding MakePairingsCommand}"/>
+                          Command="{Binding PairingList.MakePairingsCommand}"/>
                 <MenuItem Header="Zhodiť párovanie"
-                          Command="{Binding DropPairingsCommand}"/>
+                          Command="{Binding PairingList.DropPairingsCommand}"/>
             </MenuItem>
             <MenuItem Header="Výpisy">
                 <MenuItem Header="Export wallist" Command="{Binding ExportWallistCommand}"/>
@@ -81,13 +81,13 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
             <MenuItem Header="Licencia" Click="LicenseMenuItem_Click"/>
             <MenuItem Header="Debug">
                 <MenuItem Header="Generate 10 players"
-                          Command="{Binding GeneratePlayersCommand}">
+                          Command="{Binding PlayerList.GeneratePlayersCommand}">
                     <MenuItem.CommandParameter>
                         <sys:Int32>10</sys:Int32>
                     </MenuItem.CommandParameter>
                 </MenuItem>
                 <MenuItem Header="Generate 100 players"
-                          Command="{Binding GeneratePlayersCommand}">
+                          Command="{Binding PlayerList.GeneratePlayersCommand}">
                     <MenuItem.CommandParameter>
                         <sys:Int32>100</sys:Int32>
                     </MenuItem.CommandParameter>

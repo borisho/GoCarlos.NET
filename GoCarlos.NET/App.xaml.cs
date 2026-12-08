@@ -63,7 +63,11 @@ public partial class App : Application
                 services.AddSingleton<ITournamentExportService, TournamentExportService>();
                 services.AddSingleton<ITournamentFileService, TournamentFileService>();
                 services.AddSingleton<ITournamentState>(new TournamentState(new Tournament(5)));
-                services.AddSingleton<IPairingService, PairingService>();
+                services.AddSingleton<INotificationService, WpfNotificationService>();
+                services.AddSingleton<IEgdSelectionDialogService, WpfEgdSelectionDialogService>();
+                services.AddSingleton<IEgdService, EgdService>();
+                services.AddSingleton<IPairingService>(serviceProvider =>
+                    new PairingService(serviceProvider.GetRequiredService<IDialogService>()));
                 services.AddSingleton<IDialogService, WpfDialogService>();
                 services.AddSingleton<MainViewModel>();
             })

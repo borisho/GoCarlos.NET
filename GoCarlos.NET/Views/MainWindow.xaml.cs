@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Interfaces;
+using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
 using System;
 using System.ComponentModel;
@@ -59,17 +60,13 @@ public partial class MainWindow : Window, ICloseable
             closingInProcess = false;
             IsEnabled = true;
 
-            MessageBox.Show(
-                "Chyba pri ukladaní turnaja:\n\n" + ex.Message,
-                "Chyba",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            new WpfDialogService().ShowError("Chyba pri ukladaní turnaja:\n\n" + ex.Message, "Chyba");
         }
     }
 
     private void LicenseMenuItem_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show(
+        new WpfDialogService().ShowMessage(
             "Copyright (C) 2023 Boris Dovčík\n\n" +
             "This program is free software: you can redistribute it and/or modify " +
             "it under the terms of the GNU General Public License as published by " +
@@ -80,8 +77,6 @@ public partial class MainWindow : Window, ICloseable
             "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the " +
             "GNU General Public License for more details\n\n" +
             "The complete license is available in the LICENSE file. If not, see <https://www.gnu.org/licenses/>",
-            "Licencia",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+            "Licencia");
     }
 }

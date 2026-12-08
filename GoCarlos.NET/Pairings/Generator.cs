@@ -41,8 +41,13 @@ public static class Generator
     private static PairingMethod _pairingMethod;
     private static PairingMethod _additionMethod;
 
-    public static PairingGenerationResult Pair(PairParameters pp, List<Player> orderedPlayers)
+    private static Func<string, string, bool>? _confirmCollision;
+
+    public static PairingGenerationResult Pair(PairParameters pp, List<Player> orderedPlayers,
+        Func<string, string, bool>? confirmCollision = null)
     {
+        _confirmCollision = confirmCollision;
+
         if (orderedPlayers.Count == 0)
         {
             Debug.WriteLine("\nEmpty list no pairing is made");
@@ -81,11 +86,9 @@ public static class Generator
         // When pairing only 2 players, even if they played together ask to pair them again
         if (players.Count == 2 && players[0].ForbiddenPairing.Contains(players[1].Player))
         {
-            if (MessageBox.Show(
+            if (_confirmCollision?.Invoke(
                 $"Hráči {players[0].Player.FullName} a {players[1].Player.FullName} už proti sebe hrali!\nNapriek tomu spárovať?",
-                "Kolízia pri párovaní!",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question) == MessageBoxResult.Yes
+                "Kolízia pri párovaní!") == true
                 && PairPlayers(pairings, players[0], players[1]))
                 return PairingGenerationResult.Succeeded(pairings);
             return PairingGenerationResult.Cancelled();

@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Events;
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.ViewModels;
 using Newtonsoft.Json;
@@ -29,7 +29,7 @@ public class PlayerWindowViewModelTests
     {
         FakeEgdService egd = new();
         FakeNotificationService notifications = new();
-        PlayerWindowViewModel viewModel = new(null, 5, false, egd, notifications);
+        PlayerWindowViewModel viewModel = new(null, 5, false, notifications, new TestEgdSelectionDialogService(), egd);
         viewModel.Data.Name = "Test";
         viewModel.Data.Last_Name = "Player";
 
@@ -55,7 +55,7 @@ public class PlayerWindowViewModelTests
     {
         FakeEgdService egd = new();
         FakeNotificationService notifications = new();
-        PlayerWindowViewModel viewModel = new(null, 5, false, egd, notifications);
+        PlayerWindowViewModel viewModel = new(null, 5, false, notifications, new TestEgdSelectionDialogService(), egd);
         int closeRequests = 0;
         viewModel.CloseRequested += OnCloseRequested;
 
@@ -77,7 +77,7 @@ public class PlayerWindowViewModelTests
         {
             PinJson = "{\"Retcode\":\"Ok\",\"Name\":\"Found\",\"Last_Name\":\"Player\"}"
         };
-        PlayerWindowViewModel viewModel = new(null, 5, false, egd, new FakeNotificationService());
+        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), egd);
         viewModel.Data.Pin_Player = "12345";
 
         await viewModel.SearchByPinCommand.ExecuteAsync(null);
@@ -90,7 +90,7 @@ public class PlayerWindowViewModelTests
     [Fact]
     public void SearchByPinAsync_EmptyPin_IsDisabled()
     {
-        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeEgdService(), new FakeNotificationService());
+        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
 
         Assert.False(viewModel.SearchByPinCommand.CanExecute(null));
     }
@@ -98,7 +98,7 @@ public class PlayerWindowViewModelTests
     [Fact]
     public void Constructor_CreatesRoundSelectionsForTournamentRounds()
     {
-        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeEgdService(), new FakeNotificationService());
+        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
 
         Assert.Equal(5, viewModel.RoundSelections.Count);
         Assert.Equal(new sbyte[] { 0, 1, 2, 3, 4 }, viewModel.RoundSelections.Select(r => r.RoundNumber));
@@ -107,12 +107,12 @@ public class PlayerWindowViewModelTests
     [Fact]
     public void EditPlayerCommand_IsEnabledOnlyForExistingPlayer()
     {
-        PlayerWindowViewModel addViewModel = new(null, 5, false, new FakeEgdService(), new FakeNotificationService());
+        PlayerWindowViewModel addViewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
         Assert.False(addViewModel.EditPlayerCommand.CanExecute(null));
 
         Player existing = new(new EGD_Data(), 5);
         PlayerViewModel existingViewModel = new(new Tournament(5), existing);
-        PlayerWindowViewModel editViewModel = new(existingViewModel, 5, false, new FakeEgdService(), new FakeNotificationService());
+        PlayerWindowViewModel editViewModel = new(existingViewModel, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
 
         Assert.True(editViewModel.EditPlayerCommand.CanExecute(null));
     }
@@ -120,7 +120,7 @@ public class PlayerWindowViewModelTests
     [Fact]
     public void NumberOfRoundsChange_RebuildsRoundSelections()
     {
-        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeEgdService(), new FakeNotificationService())
+        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService())
         {
             NumberOfRounds = 3
         };
@@ -133,7 +133,7 @@ public class PlayerWindowViewModelTests
     {
         Player existing = new(new EGD_Data(), 5);
         PlayerViewModel existingViewModel = new(new Tournament(5), existing);
-        PlayerWindowViewModel viewModel = new(existingViewModel, 3, false, new FakeEgdService(), new FakeNotificationService());
+        PlayerWindowViewModel viewModel = new(existingViewModel, 3, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
 
         viewModel.RoundSelections[0].IsSelected = false;
         viewModel.RoundSelections[1].IsSelected = true;
@@ -161,9 +161,9 @@ public class PlayerWindowViewModelTests
             null,
             5,
             false,
-            new FakeEgdService(),
             new FakeNotificationService(),
-            null!));
+            null!,
+            new FakeEgdService()));
     }
 
     [Fact]
@@ -180,8 +180,9 @@ public class PlayerWindowViewModelTests
             new PlayerViewModel(new Tournament(5), existing),
             5,
             false,
-            new FakeEgdService(),
-            new FakeNotificationService());
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService());
 
         viewModel.Data.Name = "Edited";
 
@@ -203,8 +204,9 @@ public class PlayerWindowViewModelTests
             new PlayerViewModel(new Tournament(5), existing),
             5,
             false,
-            new FakeEgdService(),
-            new FakeNotificationService());
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService());
 
         viewModel.Data.Name = "Edited";
         EGD_Data? committedData = null;
@@ -225,7 +227,7 @@ public class PlayerWindowViewModelTests
     public void SearchByDataAsync_WhitespaceName_IsEnabled()
     {
         PlayerWindowViewModel viewModel = new(null, 5, false,
-            new FakeEgdService(), new FakeNotificationService());
+            new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService()); ;
         viewModel.Data.Last_Name = "Player";
         viewModel.Data.Name = "  ";
 
@@ -239,7 +241,8 @@ public class PlayerWindowViewModelTests
         {
             PinSearchCompletion = new TaskCompletionSource<EGD_Data?>(TaskCreationOptions.RunContinuationsAsynchronously)
         };
-        PlayerWindowViewModel viewModel = new(null, 5, false, egd, new FakeNotificationService());
+        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(),
+            new TestEgdSelectionDialogService(), egd);
         viewModel.Data.Pin_Player = "12345";
 
         Task search = viewModel.SearchByPinCommand.ExecuteAsync(null);

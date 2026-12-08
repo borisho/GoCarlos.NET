@@ -18,9 +18,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
-using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
-using GoCarlos.NET.Services.Impl;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -35,27 +33,36 @@ public sealed partial class PlayerListViewModel : ObservableObject
     private readonly ObservableCollection<PlayerViewModel> _players = [];
     private readonly ITournamentState _tournamentState;
     private readonly IDialogService _dialogService;
+    private readonly INotificationService _notificationService;
+    private readonly IEgdSelectionDialogService _selectionDialogService;
+    private readonly IEgdService _egdSerice;
     private readonly Action _refreshCurrentRound;
 
-    public PlayerListViewModel(ITournamentState state, Action refresh)
-        : this(state, new WpfDialogService(), refresh)
-    {
-    }
-
-    public PlayerListViewModel(ITournamentState state, IDialogService service, Action refresh)
+    public PlayerListViewModel(
+        ITournamentState state,
+        IDialogService dialogService,
+        INotificationService notificationService,
+        IEgdSelectionDialogService selectionDialogService,
+        IEgdService egdService,
+        Action refresh)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(refresh);
-        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(dialogService);
+        ArgumentNullException.ThrowIfNull(notificationService);
+        ArgumentNullException.ThrowIfNull(selectionDialogService);
+        ArgumentNullException.ThrowIfNull(egdService);
 
         _tournamentState = state;
-        _dialogService = service;
+        _dialogService = dialogService;
         _refreshCurrentRound = refresh;
+        _notificationService = notificationService;
+        _selectionDialogService = selectionDialogService;
+        _egdSerice = egdService;
 
         PlayerData = CollectionViewSource.GetDefaultView(_players);
         PlayerData.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Place), ListSortDirection.Ascending));
 
-        _tournamentState.TournamentChanged += OnTournamentChanged;
         Reload();
     }
 
@@ -128,7 +135,11 @@ public sealed partial class PlayerListViewModel : ObservableObject
         bool addOneMore = param ?? false;
 
         PlayerWindowViewModel viewModel = new(null,
-            _tournamentState.Tournament.NumberOfRounds, addOneMore)
+            _tournamentState.Tournament.NumberOfRounds,
+            addOneMore,
+            _notificationService,
+            _selectionDialogService,
+            _egdSerice)
         {
             TryAddPlayer = player =>
             {
@@ -151,7 +162,11 @@ public sealed partial class PlayerListViewModel : ObservableObject
 
         PlayerViewModel selectedPlayer = SelectedPlayer!;
         PlayerWindowViewModel viewModel = new(selectedPlayer,
-            _tournamentState.Tournament.NumberOfRounds, false)
+            _tournamentState.Tournament.NumberOfRounds,
+            false,
+            _notificationService,
+            _selectionDialogService,
+            _egdSerice)
         {
             TryEditPlayer = editedPlayer =>
             {
@@ -217,8 +232,6 @@ public sealed partial class PlayerListViewModel : ObservableObject
         AddPlayerBatch(players);
         _refreshCurrentRound();
     }
-
-    private void OnTournamentChanged(object? sender, TournamentChangedEventArgs e) => Reload();
 
     [RelayCommand]
     private void EditPlayerGroup()

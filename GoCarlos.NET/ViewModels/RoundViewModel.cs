@@ -16,7 +16,7 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GoCarlos.NET.Models.Records;
+using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Services.Api;
 using System;
 using System.Collections.Generic;
@@ -38,7 +38,6 @@ public sealed partial class RoundViewModel : ObservableObject
 
         _tournamentState = tournamentState;
         _refreshRound = refreshRound;
-        _tournamentState.TournamentChanged += OnTournamentChanged;
     }
 
     public sbyte CurrentRoundNumber
@@ -65,11 +64,26 @@ public sealed partial class RoundViewModel : ObservableObject
         }
     }
 
+    public bool IsCurrentRoundCounting
+    {
+        get => _tournamentState.Tournament.CountCurrentRound;
+        set
+        {
+            _tournamentState.Tournament.CountCurrentRound = value;
+            _tournamentState.NotifyChanged(TournamentChangeType.CriteriaChanged
+                | TournamentChangeType.RoundChanged);
+            RefreshCurrentRound();
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanGoNextRound))]
     private void IncreaseRound() { GoToAndRefreshRound((sbyte)(CurrentRoundNumber + 1)); }
 
     [RelayCommand(CanExecute = nameof(CanGoPreviousRound))]
     private void DecreaseRound() { GoToAndRefreshRound((sbyte)(CurrentRoundNumber - 1)); }
+
+    [RelayCommand]
+    private void CountCurrentRound() => IsCurrentRoundCounting = !IsCurrentRoundCounting;
 
     [RelayCommand]
     public void GoToAndRefreshRound(sbyte round)
@@ -95,7 +109,7 @@ public sealed partial class RoundViewModel : ObservableObject
         GoToAndRefreshRound(Math.Clamp(CurrentRoundNumber, (sbyte)0, lastRound));
     }
 
-    private void OnTournamentChanged(object? sender, TournamentChangedEventArgs e)
+    public void RefreshTournamentPresentation()
     {
         _roundMenuItems = [];
         NotifyRoundChanged();

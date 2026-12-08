@@ -19,7 +19,6 @@ using CommunityToolkit.Mvvm.Input;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Services.Api;
-using GoCarlos.NET.Services.Impl;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -62,34 +61,21 @@ public partial class PlayerWindowViewModel : ObservableRecipient
     [ObservableProperty]
     public partial bool AddOneMore { get; set; }
 
-    public PlayerWindowViewModel(PlayerViewModel? pvm, sbyte numberOfRounds, bool addOneMore)
-        : this(pvm, numberOfRounds, addOneMore, new EgdService(),
-              new WpfNotificationService(), new WpfEgdSelectionDialogService())
-    {
-    }
-
-    public PlayerWindowViewModel(PlayerViewModel? pvm, sbyte numberOfRounds, bool addOneMore,
-        IEgdService egdService, INotificationService notificationService)
-        : this(pvm, numberOfRounds, addOneMore, egdService, notificationService,
-              new WpfEgdSelectionDialogService())
-    {
-    }
-
     public PlayerWindowViewModel(
         PlayerViewModel? pvm,
         sbyte numberOfRounds,
         bool addOneMore,
-        IEgdService egdService,
         INotificationService notificationService,
-        IEgdSelectionDialogService dialogService)
+        IEgdSelectionDialogService dialogService,
+        IEgdService egdService)
     {
-        ArgumentNullException.ThrowIfNull(egdService);
         ArgumentNullException.ThrowIfNull(notificationService);
         ArgumentNullException.ThrowIfNull(dialogService);
+        ArgumentNullException.ThrowIfNull(egdService);
 
-        _egdService = egdService;
         _notificationService = notificationService;
         _dialogService = dialogService;
+        _egdService = egdService;
 
         AddOneMore = addOneMore;
 

@@ -135,26 +135,6 @@ public class PairingListViewModelTests
     }
 
     [Fact]
-    public void TournamentReplacement_RebuildsCollections()
-    {
-        TournamentState state = new(new Tournament(2));
-        PairingListViewModel viewModel = CreateViewModel(state);
-        Player black = CreatePlayer("Alice", "Black");
-        Player white = CreatePlayer("Bob", "White");
-        Tournament replacement = new(2);
-        replacement.Players.Add(black);
-        replacement.Players.Add(white);
-        replacement.Rounds[0].AddPlayer(black);
-        replacement.Rounds[0].AddPlayer(white);
-        replacement.Rounds[0].AddPairing(black, white, 0, true, false);
-
-        state.Replace(replacement);
-
-        Assert.Same(replacement, state.Tournament);
-        Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
-    }
-
-    [Fact]
     public void EditPairingResult_NullOrByePairing_CannotExecute()
     {
         TournamentState state = new(new Tournament(2));
@@ -171,10 +151,32 @@ public class PairingListViewModelTests
         Assert.Equal(Result.NONE, byeViewModel.Pairing.Result);
     }
 
+    [Fact]
+    public void RefreshAfterTournamentReplacement_RebuildsCollections()
+    {
+        TournamentState state = new(new Tournament(2));
+        PairingListViewModel viewModel = CreateViewModel(state);
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        Tournament replacement = new(2);
+        replacement.Players.Add(black);
+        replacement.Players.Add(white);
+        replacement.Rounds[0].AddPlayer(black);
+        replacement.Rounds[0].AddPlayer(white);
+        replacement.Rounds[0].AddPairing(black, white, 0, true, false);
+
+        state.Replace(replacement);
+        viewModel.RefreshCollection(replacement.Rounds[0]);
+
+        Assert.Same(replacement, state.Tournament);
+        Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+    }
+
     private static PairingListViewModel CreateViewModel(TournamentState state)
     {
         PairingListViewModel? viewModel = null;
-        viewModel = new(state, new PairingService(),
+        TestDialogService service = new();
+        viewModel = new(state, new PairingService(service), service,
             () => viewModel!.RefreshCollection(state.Tournament.Rounds[state.Tournament.CurrentRound]),
             _ => { });
         return viewModel;

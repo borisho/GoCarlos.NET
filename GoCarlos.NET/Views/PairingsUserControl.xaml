@@ -32,12 +32,12 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         </Grid.ColumnDefinitions>
         <DataGrid Grid.Column="0"
                   x:Name="Pairings"
-                  ItemsSource="{Binding PairingData, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                  ItemsSource="{Binding PairingList.PairingData, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                   HorizontalAlignment="Stretch"
                   AutoGenerateColumns="False"
                   CanUserSortColumns="False"
                   CanUserAddRows="False"
-                  SelectedItem="{Binding SelectedPairing, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                  SelectedItem="{Binding PairingList.SelectedPairing, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                   SelectionMode="Single"
                   SelectionUnit="FullRow"
                   IsReadOnly="True"
@@ -57,22 +57,22 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                     <MenuItem IsEnabled="False">
                         <MenuItem.Header>
                             <TextBlock>
-                                <Bold><Run Text="{Binding SelectedPairing.Black, Mode=OneWay}"/></Bold>
+                                <Bold><Run Text="{Binding PairingList.SelectedPairing.Black, Mode=OneWay}"/></Bold>
                                 <Span> - </Span>
-                                <Bold><Run Text="{Binding SelectedPairing.White, Mode=OneWay}"/></Bold>
+                                <Bold><Run Text="{Binding PairingList.SelectedPairing.White, Mode=OneWay}"/></Bold>
                             </TextBlock>
                         </MenuItem.Header>
                     </MenuItem>
                     <Separator />
                     <MenuItem Header="Upraviť párovanie"
-                            Command="{Binding EditSelectedPairingCommand}"
-                            IsEnabled="{Binding HasSelectedPairing, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            Command="{Binding PairingList.EditSelectedPairingCommand}"
+                            IsEnabled="{Binding PairingList.HasSelectedPairing, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                     <MenuItem Header="Vymeniť farby"
-                            Command="{Binding SwapColorsCommand}"
-                            Visibility="{Binding SelectedPairingIsBye, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            Command="{Binding PairingList.SwapColorsCommand}"
+                            Visibility="{Binding PairingList.SelectedPairingIsBye, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                     <MenuItem Header="Odstrániť párovanie"
-                            Command="{Binding DeleteSelectedPairingCommand}"
-                            IsEnabled="{Binding HasSelectedPairing, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            Command="{Binding PairingList.DeleteSelectedPairingCommand}"
+                            IsEnabled="{Binding PairingList.HasSelectedPairing, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 </ContextMenu>
             </DataGrid.ContextMenu>
             <DataGrid.Columns>
@@ -138,7 +138,7 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                     MinHeight="300"
                     HorizontalContentAlignment="Stretch"
                     SelectionMode="Extended"
-                    ItemsSource="{Binding UnpairedPlayers, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
+                    ItemsSource="{Binding PairingList.UnpairedPlayers, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
                 <ListView.ItemTemplate>
                     <DataTemplate>
                         <Grid>
@@ -156,7 +156,7 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
             <Button Grid.Row="1" Margin="10"
                 Content="Vytvoriť párovanie"
                 CommandParameter="{Binding ElementName=UnpairedPlayers, Path=SelectedItems}"
-                Command="{Binding MakePairingSelectionCommand}"/>
+                Command="{Binding PairingList.MakePairingSelectionCommand}"/>
         </Grid>
     </Grid>
 </UserControl>

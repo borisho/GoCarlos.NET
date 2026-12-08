@@ -18,14 +18,21 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
 using GoCarlos.NET.Services.Api;
+using System;
 using System.Collections.Generic;
 
 namespace GoCarlos.NET.Services.Impl;
 
 public class PairingService : IPairingService
 {
+    private readonly Func<string, string, bool> _confirmCollision;
+    public PairingService(IDialogService service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        _confirmCollision = service.Confirm;
+    }
     public PairingGenerationResult Generate(PairParameters parameters, List<Player> players)
-        => Generator.Pair(parameters, players);
+        => Generator.Pair(parameters, players, _confirmCollision);
     public List<(PlayerWrapper P1, PlayerWrapper P2)>? GenerateMsr(List<Player> players)
         => MsrGenerator.Pair(players);
 }
