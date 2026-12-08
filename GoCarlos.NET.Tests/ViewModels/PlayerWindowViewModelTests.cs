@@ -162,7 +162,7 @@ public class PlayerWindowViewModelTests
             5,
             false,
             new FakeNotificationService(),
-            new TestEgdSelectionDialogService(),
+            null!,
             new FakeEgdService()));
     }
 
