@@ -16,16 +16,13 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GoCarlos.NET.Export;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
-using Microsoft.Win32;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -43,6 +40,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ITournamentExportService _tournamentExportService;
     private readonly ITournamentFileService _tournamentFileService;
     private readonly ITournamentState _tournamentState;
+    private readonly IDialogService _dialogService;
 
     private readonly Action<string> _showPersistenceError;
     private readonly Action<string> _showPairingError;
@@ -87,8 +85,8 @@ public partial class MainViewModel : ObservableObject
 
     public MainViewModel(
         ITournamentFileService tournamentFileService,
-        ITournamentState tournamentState) 
-        : this(new TournamentExportService(), 
+        ITournamentState tournamentState)
+        : this(new TournamentExportService(),
               tournamentFileService,
               tournamentState,
               new PairingService(),
@@ -113,7 +111,7 @@ public partial class MainViewModel : ObservableObject
     internal MainViewModel(
         ITournamentFileService tournamentFileService,
         Action<string> showPersistenceError)
-        : this(new TournamentExportService(), 
+        : this(new TournamentExportService(),
               tournamentFileService,
               new TournamentState(new(5)),
               new PairingService(),
@@ -141,7 +139,8 @@ public partial class MainViewModel : ObservableObject
         ITournamentState tournamentState,
         IPairingService pairingService,
         Action<string> showPersistenceError,
-        Action<string> showPairingError)
+        Action<string> showPairingError,
+        IDialogService? dialogService = null)
     {
         ArgumentNullException.ThrowIfNull(tournamentExportService);
         ArgumentNullException.ThrowIfNull(tournamentFileService);
@@ -154,10 +153,11 @@ public partial class MainViewModel : ObservableObject
 
         _showPersistenceError = showPersistenceError;
         _showPairingError = showPairingError;
+        _dialogService = dialogService ?? new WpfDialogService();
 
         SetTournament(_tournamentState.Tournament);
 
-        _playerListViewModel = new PlayerListViewModel(_tournamentState, RefreshCurrentRound);
+        _playerListViewModel = new PlayerListViewModel(_tournamentState, _dialogService, RefreshCurrentRound);
         _playerListViewModel.PropertyChanged += OnPlayerListPropertyChanged;
 
         PlayerData = _playerListViewModel.PlayerData;
@@ -165,6 +165,7 @@ public partial class MainViewModel : ObservableObject
         _pairingListViewModel = new PairingListViewModel(
             _tournamentState,
             pairingService,
+            _dialogService,
             RefreshCurrentRound,
             _showPairingError);
         _pairingListViewModel.PropertyChanged += OnPairingListPropertyChanged;
@@ -175,8 +176,8 @@ public partial class MainViewModel : ObservableObject
         _roundViewModel = new RoundViewModel(_tournamentState, RefreshRound);
         _roundViewModel.PropertyChanged += OnRoundPropertyChanged;
 
-        _settingsViewModel = new TournamentSettingsViewModel(
-            _tournamentState, RefreshCurrentRound, _showPersistenceError);
+        _settingsViewModel = new TournamentSettingsViewModel(_tournamentState,
+            RefreshCurrentRound, _showPersistenceError, _dialogService);
         _settingsViewModel.PropertyChanged += OnTournamentSettingsPropertyChanged;
     }
 
@@ -219,13 +220,9 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void CreateNewTournament()
     {
-        if (MessageBox.Show("Vytvoriť nový turnaj? Neuložené zmeny budú stratené!",
-            "Vytvoriť nový turnaj",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning) == MessageBoxResult.Yes)
-        {
+        if (_dialogService.Confirm("Vytvoriť nový turnaj? Neuložené zmeny budú stratené!",
+            "Vytvoriť nový turnaj"))
             StartNewTournament();
-        }
     }
 
     internal void StartNewTournament()
@@ -500,13 +497,10 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private static void Exit()
+    private void Exit()
     {
-        if (MessageBox.Show("Ukončiť program? Neuložené zmeny budú navždy stratené!",
-            "Ukončiť program",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
-        {
+        if (_dialogService.Confirm("Ukončiť program? Neuložené zmeny budú navždy stratené!",
+            "Ukončiť program"))
             Application.Current.MainWindow?.Close();
-        }
     }
 }

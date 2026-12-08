@@ -21,6 +21,7 @@ using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
 using GoCarlos.NET.Services.Api;
+using GoCarlos.NET.Services.Impl;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -37,6 +38,7 @@ public sealed partial class PairingListViewModel : ObservableObject
 {
     private readonly ITournamentState _tournamentState;
     private readonly IPairingService _pairingService;
+    private readonly IDialogService _dialogService;
 
     private readonly Action _refreshCurrentRound;
     private readonly Action<string> _showPairingError;
@@ -49,14 +51,30 @@ public sealed partial class PairingListViewModel : ObservableObject
         IPairingService pairingService,
         Action refreshCurrentRound,
         Action<string> showPairingError)
+        : this(tournamentState,
+              pairingService,
+              new WpfDialogService(),
+              refreshCurrentRound,
+              showPairingError)
+    {
+    }
+
+    public PairingListViewModel(
+        ITournamentState tournamentState,
+        IPairingService pairingService,
+        IDialogService dialogService,
+        Action refreshCurrentRound,
+        Action<string> showPairingError)
     {
         ArgumentNullException.ThrowIfNull(tournamentState);
         ArgumentNullException.ThrowIfNull(pairingService);
+        ArgumentNullException.ThrowIfNull(dialogService);
         ArgumentNullException.ThrowIfNull(refreshCurrentRound);
         ArgumentNullException.ThrowIfNull(showPairingError);
 
         _tournamentState = tournamentState;
         _pairingService = pairingService;
+        _dialogService = dialogService;
         _refreshCurrentRound = refreshCurrentRound;
         _showPairingError = showPairingError;
 
@@ -226,12 +244,7 @@ public sealed partial class PairingListViewModel : ObservableObject
     private void EditSelectedPairing()
     {
         if (SelectedPairing is null) return;
-
-        PairingWindow pairingWindow = new()
-        {
-            DataContext = SelectedPairing
-        };
-        pairingWindow.ShowDialog();
+        _dialogService.ShowPairingDialog(SelectedPairing);
         _refreshCurrentRound();
     }
 

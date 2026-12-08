@@ -19,6 +19,7 @@ using CommunityToolkit.Mvvm.Input;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
+using GoCarlos.NET.Services.Impl;
 using System;
 using System.Collections.Specialized;
 using System.Linq;
@@ -46,10 +47,23 @@ public sealed partial class TournamentSettingsViewModel : ObservableObject
         _tournamentState = tournamentState;
         _refreshCurrentRound = refreshCurrentRound;
         _showSettingsError = showSettingsError;
-        _showSettingsDialog = showSettingsDialog ?? ShowSettingsDialog;
+        _showSettingsDialog = showSettingsDialog ?? (viewModel => new WpfDialogService()
+            .ShowSettingsDialog(viewModel));
 
         _tournamentState.TournamentChanged += OnTournamentChanged;
         ConfigureCurrentTournament();
+    }
+
+    public TournamentSettingsViewModel(
+        ITournamentState tournamentState,
+        Action refreshCurrentRound,
+        Action<string> showSettingsError,
+        IDialogService dialogService)
+        : this(tournamentState,
+              refreshCurrentRound,
+              showSettingsError,
+              viewModel => dialogService.ShowSettingsDialog(viewModel))
+    {
     }
 
     public Visibility MM => CriteriaVisibility(CriteriaType.MMS);
@@ -107,11 +121,5 @@ public sealed partial class TournamentSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(SOS));
         OnPropertyChanged(nameof(SOSOS));
         OnPropertyChanged(nameof(SODOS));
-    }
-
-    private static void ShowSettingsDialog(SettingsViewModel viewModel)
-    {
-        SettingsWindow window = new(viewModel);
-        window.ShowDialog();
     }
 }
