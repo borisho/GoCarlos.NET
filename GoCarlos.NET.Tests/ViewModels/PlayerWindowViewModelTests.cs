@@ -256,6 +256,37 @@ public class PlayerWindowViewModelTests
         await search;
     }
 
+    [Fact]
+    public void AddPlayer_AddOneMore_DoesNotCloseAndResetForm()
+    {
+        PlayerWindowViewModel viewModel = new(null, 5, true,
+            new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService())
+        {
+            Data = new()
+            {
+                Name = "First",
+                Last_Name = "Player",
+                Gor = "2100",
+            }
+        };
+
+        int closeRequests = 0, addedPlayers = 0;
+        viewModel.TryAddPlayer = _ =>
+        {
+            addedPlayers++;
+            return true;
+        };
+        viewModel.CloseRequested += (_, _) => closeRequests++;
+        viewModel.AddPlayerCommand.Execute(null);
+
+        Assert.Equal(1, addedPlayers);
+        Assert.Equal(0, closeRequests);
+        Assert.Equal(string.Empty, viewModel.Data.Name);
+        Assert.Equal(string.Empty, viewModel.Data.Last_Name);
+        Assert.Equal(string.Empty, viewModel.Data.Gor);
+        Assert.All(viewModel.RoundSelections, selection => Assert.True(selection.IsSelected));
+    }
+
     private sealed class FakeEgdService : IEgdService
     {
         public string PinJson { get; set; } = "{\"Retcode\":\"Ok\"}";

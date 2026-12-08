@@ -14,15 +14,25 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Interfaces;
+using GoCarlos.NET.ViewModels;
+using System;
 using System.Windows;
 
 namespace GoCarlos.NET;
 
-public partial class PairingWindow : Window, ICloseable
+public partial class PairingWindow : Window
 {
+    private PairingViewModel? _subscribedViewModel;
     public PairingWindow()
     {
         InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
     }
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        _subscribedViewModel?.DeletePairingRequested -= OnDeletePairingRequested;
+        _subscribedViewModel = e.NewValue as PairingViewModel;
+        _subscribedViewModel?.DeletePairingRequested += OnDeletePairingRequested;
+    }
+    private void OnDeletePairingRequested(object? sender, EventArgs e) => Close();
 }
