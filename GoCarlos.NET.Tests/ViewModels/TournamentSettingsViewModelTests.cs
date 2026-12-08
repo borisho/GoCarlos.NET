@@ -30,7 +30,11 @@ public class TournamentSettingsViewModelTests
     {
         TournamentState state = new(new Tournament(5));
         int refreshCount = 0;
-        TournamentSettingsViewModel viewModel = new(state, () => refreshCount++, _ => { });
+        TournamentSettingsViewModel viewModel = new(
+            state,
+            new TestNotificationService(),
+            new TestDialogService(),
+            () => refreshCount++);
         TournamentSettings settings = TournamentSettings.FromTournament(state.Tournament) with
         {
             Name = "Updated cup",
@@ -49,9 +53,13 @@ public class TournamentSettingsViewModelTests
     public void ApplySettings_InvalidSettings_ShowsErrorAndDoesNotRefresh()
     {
         TournamentState state = new(new Tournament(5));
-        string? error = null;
         int refreshCount = 0;
-        TournamentSettingsViewModel viewModel = new(state, () => refreshCount++, message => error = message);
+        TestNotificationService notifications = new();
+        TournamentSettingsViewModel viewModel = new(
+            state,
+            notifications,
+            new TestDialogService(),
+            () => refreshCount++);
         TournamentSettings settings = TournamentSettings.FromTournament(state.Tournament) with
         {
             Name = ""
@@ -62,15 +70,19 @@ public class TournamentSettingsViewModelTests
         Assert.False(applied);
         Assert.Equal("Turnaj", state.Tournament.Name);
         Assert.Equal(0, refreshCount);
-        Assert.NotNull(error);
-        Assert.Contains("nastavenia turnaja", error);
+        Assert.Single(notifications.Errors);
+        Assert.Contains("nastavenia turnaja", notifications.Errors[0]);
     }
 
     [Fact]
     public void CriteriaVisibility_UsesConfiguredCriteria()
     {
         TournamentState state = new(new Tournament(5));
-        TournamentSettingsViewModel viewModel = new(state, () => { }, _ => { });
+        TournamentSettingsViewModel viewModel = new(
+            state,
+            new TestNotificationService(),
+            new TestDialogService(),
+            () => { });
 
         Assert.Equal(Visibility.Visible, viewModel.MM);
         Assert.Equal(Visibility.Visible, viewModel.SOS);
@@ -88,7 +100,11 @@ public class TournamentSettingsViewModelTests
     public void TournamentReplacement_RebuildsCriteriaVisibility()
     {
         TournamentState state = new(new Tournament(5));
-        TournamentSettingsViewModel viewModel = new(state, () => { }, _ => { });
+        TournamentSettingsViewModel viewModel = new(
+            state,
+            new TestNotificationService(),
+            new TestDialogService(),
+            () => { });
         Tournament replacement = new(3);
         replacement.CriteriaSettings.Criterias[0] =
             CriteriaSettings.AllCriteriaDict[CriteriaType.SSS];
@@ -103,16 +119,17 @@ public class TournamentSettingsViewModelTests
     public void GoToSettingsCommand_CreatesDialogViewModelWithApplyCallback()
     {
         TournamentState state = new(new Tournament(5));
-        SettingsViewModel? dialogViewModel = null;
+        TestDialogService dialogService = new();
         TournamentSettingsViewModel viewModel = new(
             state,
-            () => { },
-            _ => { },
-            dialog => dialogViewModel = dialog);
+            new TestNotificationService(),
+            dialogService,
+            () => { });
 
         viewModel.GoToSettingsCommand.Execute(null);
 
-        Assert.NotNull(dialogViewModel);
+        SettingsViewModel dialogViewModel = Assert.IsType<SettingsViewModel>(
+            dialogService.LastSettingsViewModel);
         Assert.NotNull(dialogViewModel.TryApplySettings);
         Assert.Equal("Turnaj", dialogViewModel.Name);
     }

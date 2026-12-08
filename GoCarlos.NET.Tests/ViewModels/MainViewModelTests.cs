@@ -34,68 +34,68 @@ public class MainViewModelTests
     {
         MainViewModel viewModel = CreateDefaultViewModel();
         Pairing pairing = AddPairingToFirstRound(viewModel);
-        PairingViewModel oldViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
-        viewModel.SelectedPairing = oldViewModel;
+        PairingViewModel oldViewModel = Assert.Single(viewModel.PairingList.PairingData.Cast<PairingViewModel>());
+        viewModel.PairingList.SelectedPairing = oldViewModel;
 
-        viewModel.SwapColorsCommand.Execute(null);
+        viewModel.PairingList.SwapColorsCommand.Execute(null);
 
-        PairingViewModel currentViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        PairingViewModel currentViewModel = Assert.Single(viewModel.PairingList.PairingData.Cast<PairingViewModel>());
         Assert.NotSame(oldViewModel, currentViewModel);
-        Assert.Same(currentViewModel, viewModel.SelectedPairing);
-        Assert.Same(pairing, viewModel.SelectedPairing!.Pairing);
+        Assert.Same(currentViewModel, viewModel.PairingList.SelectedPairing);
+        Assert.Same(pairing, viewModel.PairingList.SelectedPairing!.Pairing);
     }
 
     [Fact]
     public void GoToAndRefreshRound_DifferentRound_ClearsPairingKeepsPlayer()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GeneratePlayersCommand.Execute(2);
-        PlayerViewModel selectedPlayer = viewModel.PlayerData.Cast<PlayerViewModel>().First();
+        viewModel.PlayerList.GeneratePlayersCommand.Execute(2);
+        PlayerViewModel selectedPlayer = viewModel.PlayerList.PlayerData.Cast<PlayerViewModel>().First();
         Pairing pairing = AddPairingToFirstRound(viewModel);
-        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>(),
+        viewModel.PairingList.SelectedPairing = Assert.Single(viewModel.PairingList.PairingData.Cast<PairingViewModel>(),
             p => ReferenceEquals(p.Pairing, pairing));
-        viewModel.SelectedPlayer = selectedPlayer;
+        viewModel.PlayerList.SelectedPlayer = selectedPlayer;
 
-        viewModel.GoToAndRefreshRound(1);
+        viewModel.Round.GoToAndRefreshRound(1);
 
-        Assert.Null(viewModel.SelectedPairing);
-        Assert.False(viewModel.HasSelectedPairing);
-        Assert.Same(selectedPlayer, viewModel.SelectedPlayer);
+        Assert.Null(viewModel.PairingList.SelectedPairing);
+        Assert.False(viewModel.PairingList.HasSelectedPairing);
+        Assert.Same(selectedPlayer, viewModel.PlayerList.SelectedPlayer);
 
-        viewModel.GoToAndRefreshRound(0);
+        viewModel.Round.GoToAndRefreshRound(0);
 
-        Assert.Null(viewModel.SelectedPairing);
+        Assert.Null(viewModel.PairingList.SelectedPairing);
     }
 
     [Fact]
     public void EditPairingResult_RecalculateCrietriaAndWallist()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GeneratePlayersCommand.Execute(2);
-        viewModel.MakePairingsCommand.Execute(null);
+        viewModel.PlayerList.GeneratePlayersCommand.Execute(2);
+        viewModel.PairingList.MakePairingsCommand.Execute(null);
 
-        PairingViewModel pairingViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        PairingViewModel pairingViewModel = Assert.Single(viewModel.PairingList.PairingData.Cast<PairingViewModel>());
         Pairing pairing = pairingViewModel.Pairing;
-        viewModel.SelectedPairing = pairingViewModel;
-        viewModel.IsCurrentRoundCounting = true;
+        viewModel.PairingList.SelectedPairing = pairingViewModel;
+        viewModel.Round.IsCurrentRoundCounting = true;
 
         Assert.Equal(0m, pairing.Black.Points);
         Assert.Equal(0m, pairing.White.Points);
 
-        viewModel.EditPairingResultCommand.Execute(pairingViewModel);
+        viewModel.PairingList.EditPairingResultCommand.Execute(pairingViewModel);
 
-        PlayerViewModel selectedPairingViewModel = Assert.Single(viewModel.PlayerData.Cast<PlayerViewModel>(),
+        PlayerViewModel selectedPairingViewModel = Assert.Single(viewModel.PlayerList.PlayerData.Cast<PlayerViewModel>(),
             player => ReferenceEquals(player.Player, pairing.Black));
 
         Assert.Equal(Result.BLACK_WON, pairing.Result);
         Assert.Equal(1m, selectedPairingViewModel.Points);
         Assert.Contains("+", selectedPairingViewModel.R1);
 
-        PlayerViewModel white = Assert.Single(viewModel.PlayerData.Cast<PlayerViewModel>(),
+        PlayerViewModel white = Assert.Single(viewModel.PlayerList.PlayerData.Cast<PlayerViewModel>(),
             player => ReferenceEquals(player.Player, pairing.White));
         Assert.Equal(0m, white.Points);
         Assert.Contains("-", white.R1);
-        Assert.Same(pairing, viewModel.SelectedPairing!.Pairing);
+        Assert.Same(pairing, viewModel.PairingList.SelectedPairing!.Pairing);
     }
 
     [Fact]
@@ -103,41 +103,41 @@ public class MainViewModelTests
     {
         MainViewModel viewModel = CreateDefaultViewModel();
         Pairing pairing = AddPairingToFirstRound(viewModel);
-        PairingViewModel staleViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
-        viewModel.GoToAndRefreshRound(0);
-        viewModel.SelectedPairing = staleViewModel;
+        PairingViewModel staleViewModel = Assert.Single(viewModel.PairingList.PairingData.Cast<PairingViewModel>());
+        viewModel.Round.GoToAndRefreshRound(0);
+        viewModel.PairingList.SelectedPairing = staleViewModel;
 
-        viewModel.DeleteSelectedPairingCommand.Execute(null);
+        viewModel.PairingList.DeleteSelectedPairingCommand.Execute(null);
 
         Assert.DoesNotContain(pairing, viewModel.Tournament.Rounds[0].Pairings);
-        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
-        Assert.Null(viewModel.SelectedPairing);
+        Assert.Empty(viewModel.PairingList.PairingData.Cast<PairingViewModel>());
+        Assert.Null(viewModel.PairingList.SelectedPairing);
     }
 
     [Fact]
     public void MakePairings_UnexpectedGeneratorFailure_ShowsErrorAndKeepsViewModelUsable()
     {
         List<string> errors = [];
-        MainViewModel viewModel = new(new FakeTournamentFileService(), _ => { }, errors.Add);
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(), _ => { }, errors.Add);
         Player player = CreatePlayer("Test", "Player");
         viewModel.Tournament.Players.Add(player);
 
         Round round = viewModel.Tournament.Rounds[0];
         round.AddPlayer(player);
-        viewModel.GoToAndRefreshRound(0);
+        viewModel.Round.GoToAndRefreshRound(0);
 
         FieldInfo roundsField = typeof(Tournament).GetField("_rounds",
             BindingFlags.Instance | BindingFlags.NonPublic)!;
         List<Round> rounds = (List<Round>)roundsField.GetValue(viewModel.Tournament)!;
 
         rounds[0] = null!;
-        viewModel.MakePairingsCommand.Execute(null);
+        viewModel.PairingList.MakePairingsCommand.Execute(null);
         rounds[0] = round;
 
         Assert.Single(errors);
         Assert.Contains("neočakávaná chyba", errors[0]);
         Assert.Empty(round.Pairings);
-        Assert.Single(viewModel.UnpairedPlayers.Cast<PlayerViewModel>());
+        Assert.Single(viewModel.PairingList.UnpairedPlayers.Cast<PlayerViewModel>());
     }
 
     [Fact]
@@ -161,11 +161,11 @@ public class MainViewModelTests
 
         Pairing senderPairing = Assert.IsType<Pairing>(round.AddPairing(players[0], players[1], 0, true, false));
         Pairing selectedPairing = Assert.IsType<Pairing>(round.AddPairing(players[2], players[3], 0, true, false));
-        viewModel.GoToAndRefreshRound(0);
+        viewModel.Round.GoToAndRefreshRound(0);
 
-        PairingViewModel senderViewModel = viewModel.PairingData.Cast<PairingViewModel>()
+        PairingViewModel senderViewModel = viewModel.PairingList.PairingData.Cast<PairingViewModel>()
             .Single(pairing => ReferenceEquals(pairing.Pairing, senderPairing));
-        viewModel.SelectedPairing = viewModel.PairingData.Cast<PairingViewModel>()
+        viewModel.PairingList.SelectedPairing = viewModel.PairingList.PairingData.Cast<PairingViewModel>()
             .Single(pairing => ReferenceEquals(pairing.Pairing, selectedPairing));
 
         senderViewModel.DeletePairingCommand.Execute(new FakeCloseable());
@@ -178,29 +178,29 @@ public class MainViewModelTests
     public void StartNewTournament_ClearsSelectionAndCollections()
     {
         MainViewModel viewModel = CreateDefaultViewModel();
-        viewModel.GeneratePlayersCommand.Execute(2);
+        viewModel.PlayerList.GeneratePlayersCommand.Execute(2);
         AddPairingToFirstRound(viewModel);
         Tournament oldTournament = viewModel.Tournament;
-        viewModel.SelectedPlayer = viewModel.PlayerData.Cast<PlayerViewModel>().First();
-        viewModel.SelectedPairing = viewModel.PairingData.Cast<PairingViewModel>().First();
+        viewModel.PlayerList.SelectedPlayer = viewModel.PlayerList.PlayerData.Cast<PlayerViewModel>().First();
+        viewModel.PairingList.SelectedPairing = viewModel.PairingList.PairingData.Cast<PairingViewModel>().First();
 
-        viewModel.StartNewTournament();
+        viewModel.TournamentState.Replace(new Tournament(5));
 
         Assert.NotSame(oldTournament, viewModel.Tournament);
-        Assert.Null(viewModel.SelectedPlayer);
-        Assert.Null(viewModel.SelectedPairing);
-        Assert.False(viewModel.HasSelectedPairing);
-        Assert.Empty(viewModel.PlayerData.Cast<PlayerViewModel>());
-        Assert.Empty(viewModel.PairingData.Cast<PairingViewModel>());
-        Assert.Empty(viewModel.UnpairedPlayers.Cast<PairingViewModel>());
-        Assert.Equal(0, viewModel.CurrentRoundNumber);
+        Assert.Null(viewModel.PlayerList.SelectedPlayer);
+        Assert.Null(viewModel.PairingList.SelectedPairing);
+        Assert.False(viewModel.PairingList.HasSelectedPairing);
+        Assert.Empty(viewModel.PlayerList.PlayerData.Cast<PlayerViewModel>());
+        Assert.Empty(viewModel.PairingList.PairingData.Cast<PairingViewModel>());
+        Assert.Empty(viewModel.PairingList.UnpairedPlayers.Cast<PlayerViewModel>());
+        Assert.Equal(0, viewModel.Round.CurrentRoundNumber);
     }
 
     [Fact]
     public async Task SaveTournament_WriteFailure_ShowsError()
     {
         string? error = null;
-        MainViewModel viewModel = new(
+        MainViewModel viewModel = CreateTestMainViewModel(
             new FakeTournamentFileService(saveAsync: (_) => throw new IOException("Disk is full.")),
             message => error = message);
 
@@ -217,7 +217,7 @@ public class MainViewModelTests
     public async Task SaveTournament_Cancellation_ShowsTimeoutError()
     {
         string? error = null;
-        MainViewModel viewModel = new(
+        MainViewModel viewModel = CreateTestMainViewModel(
             new FakeTournamentFileService(saveAsync: (_) => Task.FromException(new OperationCanceledException())),
             message => error = message);
 
@@ -234,7 +234,7 @@ public class MainViewModelTests
     {
         Tournament? savedTournament = null;
         string? error = null;
-        MainViewModel viewModel = new(
+        MainViewModel viewModel = CreateTestMainViewModel(
             new FakeTournamentFileService(saveAsync: (saved) =>
             {
                 savedTournament = saved;
@@ -263,7 +263,7 @@ public class MainViewModelTests
         Tournament? savedTournament = null;
         TaskCompletionSource saveStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MainViewModel viewModel = new(
+        MainViewModel viewModel = CreateTestMainViewModel(
             new FakeTournamentFileService(saveAsync: (saved) =>
             {
                 savedTournament = saved;
@@ -290,7 +290,7 @@ public class MainViewModelTests
     public async Task SaveTournament_JsonFailure()
     {
         string? error = null;
-        MainViewModel viewModel = new(
+        MainViewModel viewModel = CreateTestMainViewModel(
             new FakeTournamentFileService(saveAsync: (_) => Task.FromException(
                 new JsonSerializationException("Invalid"))), message => error = message);
 
@@ -308,7 +308,7 @@ public class MainViewModelTests
     {
         int saveCount = 0;
         TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MainViewModel viewModel = new(new FakeTournamentFileService(saveAsync: (_) =>
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(saveAsync: (_) =>
         {
             saveCount++;
             return saveCompletion.Task;
@@ -326,7 +326,7 @@ public class MainViewModelTests
     public async Task SaveFailure_ReleasesSemaphoreForFollowingLoad()
     {
         int loadCount = 0;
-        MainViewModel viewModel = new(new FakeTournamentFileService(loadAsync: () =>
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(loadAsync: () =>
         {
             loadCount++;
             return Task.FromResult<Tournament?>(null);
@@ -344,7 +344,7 @@ public class MainViewModelTests
     public async Task WaitForActivePersistenceAsync_WaitsUntilLoadCompletes()
     {
         TaskCompletionSource<Tournament?> loadCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MainViewModel viewModel = new(new FakeTournamentFileService(loadAsync: () => loadCompletion.Task));
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(loadAsync: () => loadCompletion.Task));
 
         Task load = viewModel.LoadTournamentCommand.ExecuteAsync(null);
         Task waitForPersistence = viewModel.WaitForActivePersistenceAsync();
@@ -358,7 +358,7 @@ public class MainViewModelTests
     public async Task WaitForActivePersistenceAsync_WaitsUntilSaveCompletes()
     {
         TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MainViewModel viewModel = new(new FakeTournamentFileService(saveAsync: (_) => saveCompletion.Task));
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(saveAsync: (_) => saveCompletion.Task));
 
         Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
         Task waitForPersistence = viewModel.WaitForActivePersistenceAsync();
@@ -385,12 +385,12 @@ public class MainViewModelTests
         string? error = null;
         MainViewModel viewModel = CreateViewModel("{", message => error = message);
         Tournament originalTournament = viewModel.Tournament;
-        viewModel.GoToAndRefreshRound(2);
+        viewModel.Round.GoToAndRefreshRound(2);
 
         await viewModel.LoadTournamentCommand.ExecuteAsync(null);
 
         Assert.Same(originalTournament, viewModel.Tournament);
-        Assert.Equal(2, viewModel.CurrentRoundNumber);
+        Assert.Equal(2, viewModel.Round.CurrentRoundNumber);
         Assert.Contains("Nepodarilo sa načítať turnaj zo súboru!", error);
         Assert.False(viewModel.IsPersistenceOperationInProgress);
         Assert.Equal(string.Empty, viewModel.PersistenceStatus);
@@ -405,12 +405,12 @@ public class MainViewModelTests
         string json = JsonConvert.SerializeObject(invalidTournament, Utils.JsonSerializerSettings);
         MainViewModel viewModel = CreateViewModel(json, message => error = message);
         Tournament originalTournament = viewModel.Tournament;
-        viewModel.GoToAndRefreshRound(1);
+        viewModel.Round.GoToAndRefreshRound(1);
 
         await viewModel.LoadTournamentCommand.ExecuteAsync(null);
 
         Assert.Same(originalTournament, viewModel.Tournament);
-        Assert.Equal(1, viewModel.CurrentRoundNumber);
+        Assert.Equal(1, viewModel.Round.CurrentRoundNumber);
         Assert.Contains("Nepodarilo sa načítať turnaj zo súboru!", error);
     }
 
@@ -435,12 +435,12 @@ public class MainViewModelTests
 
         MainViewModel viewModel = CreateViewModel(tournamentJson.ToString(), message => error = message);
         Tournament originalTournament = viewModel.Tournament;
-        viewModel.GoToAndRefreshRound(1);
+        viewModel.Round.GoToAndRefreshRound(1);
 
         await viewModel.LoadTournamentCommand.ExecuteAsync(null);
 
         Assert.Same(originalTournament, viewModel.Tournament);
-        Assert.Equal(1, viewModel.CurrentRoundNumber);
+        Assert.Equal(1, viewModel.Round.CurrentRoundNumber);
         Assert.Contains("Nepodarilo sa načítať turnaj zo súboru!", error);
     }
 
@@ -463,18 +463,18 @@ public class MainViewModelTests
         activeRound.AddPlayer(white);
         activeRound.AddPairing(black, white, 0, true, false);
 
-        viewModel.GoToAndRefreshRound(0);
+        viewModel.Round.GoToAndRefreshRound(0);
 
-        PairingViewModel selectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
-        viewModel.SelectedPairing = selectedPairing;
+        PairingViewModel selectedPairing = Assert.Single(viewModel.PairingList.PairingData.Cast<PairingViewModel>());
+        viewModel.PairingList.SelectedPairing = selectedPairing;
         Tournament originalTournament = viewModel.Tournament;
 
         await viewModel.LoadTournamentCommand.ExecuteAsync(null);
 
         Assert.Same(originalTournament, viewModel.Tournament);
-        Assert.Same(selectedPairing, viewModel.SelectedPairing);
+        Assert.Same(selectedPairing, viewModel.PairingList.SelectedPairing);
         Assert.Same(selectedPairing.Pairing, Assert.Single(viewModel.Tournament.Rounds[0].Pairings));
-        Assert.Same(selectedPairing, Assert.Single(viewModel.PairingData.Cast<PairingViewModel>()));
+        Assert.Same(selectedPairing, Assert.Single(viewModel.PairingList.PairingData.Cast<PairingViewModel>()));
         Assert.Contains("Nepodarilo sa načítať turnaj zo súboru!", error);
     }
 
@@ -496,25 +496,25 @@ public class MainViewModelTests
         oldRound.AddPlayer(oldWhite);
         oldRound.AddPairing(oldBlack, oldWhite, 0, true, false);
 
-        viewModel.GoToAndRefreshRound(0);
-        viewModel.SelectedPlayer = new PlayerViewModel(viewModel.Tournament, oldBlack);
-        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        viewModel.Round.GoToAndRefreshRound(0);
+        viewModel.PlayerList.SelectedPlayer = new PlayerViewModel(viewModel.Tournament, oldBlack);
+        viewModel.PairingList.SelectedPairing = Assert.Single(viewModel.PairingList.PairingData.Cast<PairingViewModel>());
 
         await viewModel.LoadTournamentCommand.ExecuteAsync(null);
 
         Assert.Empty(errors);
-        Assert.Null(viewModel.SelectedPlayer);
-        Assert.Null(viewModel.SelectedPairing);
-        Assert.False(viewModel.HasSelectedPairing);
+        Assert.Null(viewModel.PlayerList.SelectedPlayer);
+        Assert.Null(viewModel.PairingList.SelectedPairing);
+        Assert.False(viewModel.PairingList.HasSelectedPairing);
         Assert.Equal("Cup", viewModel.Tournament.Name);
-        Assert.Equal(1, viewModel.CurrentRoundNumber);
-        Assert.Equal(2, viewModel.PlayerData.Cast<PlayerViewModel>().Count());
-        Assert.All(viewModel.PlayerData.Cast<PlayerViewModel>(), player => Assert.Equal(1, player.CurrentRound));
+        Assert.Equal(1, viewModel.Round.CurrentRoundNumber);
+        Assert.Equal(2, viewModel.PlayerList.PlayerData.Cast<PlayerViewModel>().Count());
+        Assert.All(viewModel.PlayerList.PlayerData.Cast<PlayerViewModel>(), player => Assert.Equal(1, player.CurrentRound));
 
         Pairing restoredPairing = Assert.Single(viewModel.Tournament.Rounds[1].Pairings);
-        PairingViewModel restoredPairingViewModel = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+        PairingViewModel restoredPairingViewModel = Assert.Single(viewModel.PairingList.PairingData.Cast<PairingViewModel>());
         Assert.Same(restoredPairing, restoredPairingViewModel.Pairing);
-        Assert.Empty(viewModel.UnpairedPlayers.Cast<PlayerViewModel>());
+        Assert.Empty(viewModel.PairingList.UnpairedPlayers.Cast<PlayerViewModel>());
         Assert.False(viewModel.IsPersistenceOperationInProgress);
         Assert.Equal(string.Empty, viewModel.PersistenceStatus);
         Assert.Equal(100, viewModel.PersistenceProgress);
@@ -525,7 +525,7 @@ public class MainViewModelTests
     {
         int loadCount = 0;
         TaskCompletionSource<Tournament?> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MainViewModel viewModel = new(new FakeTournamentFileService(loadAsync: () =>
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(loadAsync: () =>
         {
             loadCount++;
             return completion.Task;
@@ -544,7 +544,7 @@ public class MainViewModelTests
     {
         int loadCount = 0, saveCount = 0;
         TaskCompletionSource<Tournament?> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MainViewModel viewModel = new(new FakeTournamentFileService(loadAsync: () =>
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(loadAsync: () =>
         {
             loadCount++;
             return completion.Task;
@@ -568,7 +568,7 @@ public class MainViewModelTests
     public async Task LoadFailure_ReleasesSemaphoreForFollowingSave()
     {
         int saveCount = 0;
-        MainViewModel viewModel = new(new FakeTournamentFileService(
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(
             loadAsync: () => Task.FromException<Tournament?>(new IOException("Invalid file!")),
             saveAsync: (_) =>
             {
@@ -586,7 +586,7 @@ public class MainViewModelTests
     [Fact]
     public async Task LoadException_DoesNotReplaceTournament()
     {
-        MainViewModel viewModel = new(new FakeTournamentFileService(
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(
             loadAsync: () => Task.FromException<Tournament?>(new IOException("Invalid file!"))),
             _ => { });
         Tournament originalTournament = viewModel.Tournament;
@@ -600,7 +600,7 @@ public class MainViewModelTests
     public void TournamentState_ReplacementUpdatesMainViewModelTournament()
     {
         TournamentState state = new(new Tournament(2));
-        MainViewModel viewModel = new(new FakeTournamentFileService(), state);
+        MainViewModel viewModel = CreateTestMainViewModel(new FakeTournamentFileService(), state);
         Tournament replacement = new(3);
 
         state.Replace(replacement);
@@ -614,11 +614,11 @@ public class MainViewModelTests
     {
         MainViewModel viewModel = CreateDefaultViewModel();
 
-        Assert.NotNull(viewModel.AddPlayerWindowCommand);
-        Assert.NotNull(viewModel.EditSelectedPlayerCommand);
-        Assert.NotNull(viewModel.DeleteSelectedPairingCommand);
-        Assert.NotNull(viewModel.EditPlayerGroupCommand);
-        Assert.NotNull(viewModel.GeneratePlayersCommand);
+        Assert.NotNull(viewModel.PlayerList.AddPlayerWindowCommand);
+        Assert.NotNull(viewModel.PlayerList.EditSelectedPlayerCommand);
+        Assert.NotNull(viewModel.PairingList.DeleteSelectedPairingCommand);
+        Assert.NotNull(viewModel.PlayerList.EditPlayerGroupCommand);
+        Assert.NotNull(viewModel.PlayerList.GeneratePlayersCommand);
     }
 
     [Fact]
@@ -626,11 +626,11 @@ public class MainViewModelTests
     {
         MainViewModel viewModel = CreateDefaultViewModel();
 
-        Assert.NotNull(viewModel.GoToSettingsCommand);
-        Assert.Equal(Visibility.Visible, viewModel.MM);
-        Assert.Equal(Visibility.Visible, viewModel.SOS);
-        Assert.Equal(Visibility.Collapsed, viewModel.SOSOS);
-        Assert.Equal(Visibility.Visible, viewModel.SODOS);
+        Assert.NotNull(viewModel.TournamentSettings.GoToSettingsCommand);
+        Assert.Equal(Visibility.Visible, viewModel.TournamentSettings.MM);
+        Assert.Equal(Visibility.Visible, viewModel.TournamentSettings.SOS);
+        Assert.Equal(Visibility.Collapsed, viewModel.TournamentSettings.SOSOS);
+        Assert.Equal(Visibility.Visible, viewModel.TournamentSettings.SODOS);
     }
 
     [Fact]
@@ -638,10 +638,10 @@ public class MainViewModelTests
     {
         TournamentState state = new(new Tournament(2));
         FakeTournamentExportService exportService = new();
-        MainViewModel viewModel = new(exportService, new FakeTournamentFileService(), state);
+        MainViewModel viewModel = CreateTestMainViewModel(exportService, new FakeTournamentFileService(), state);
 
-        viewModel.GeneratePlayersCommand.Execute(2);
-        viewModel.MakePairingsCommand.Execute(null);
+        viewModel.PlayerList.GeneratePlayersCommand.Execute(2);
+        viewModel.PairingList.MakePairingsCommand.Execute(null);
 
         viewModel.ExportWallistCommand.Execute(null);
         viewModel.ExportPairingCommand.Execute(null);
@@ -666,15 +666,15 @@ public class MainViewModelTests
         }
 
         Pairing pairing = Assert.IsType<Pairing>(round.AddPairing(black, white, 0, true, false));
-        viewModel.GoToAndRefreshRound(0);
+        viewModel.Round.GoToAndRefreshRound(0);
         return pairing;
     }
 
     private static MainViewModel CreateDefaultViewModel() =>
-        new(new FakeTournamentFileService(), _ => { });
+        CreateTestMainViewModel(new FakeTournamentFileService(), _ => { });
 
     private static MainViewModel CreateViewModel(string json, Action<string> showError) =>
-        new(new FakeTournamentFileService(loadAsync: () => Task
+        CreateTestMainViewModel(new FakeTournamentFileService(loadAsync: () => Task
             .FromResult<Tournament?>(TournamentPersistence.Deserialize(json))), showError);
 
     private static Tournament CreateTournamentWithPairing()
@@ -756,5 +756,51 @@ public class MainViewModelTests
             EgdCount++;
             return true;
         }
+    }
+
+    private static MainViewModel CreateTestMainViewModel(
+        ITournamentFileService fileService,
+        Action<string>? showPersistenceError = null,
+        Action<string>? showPairingError = null)
+    {
+        TestDialogService dialogService = new()
+        {
+            OnError = showPairingError ?? showPersistenceError
+        };
+
+        TournamentState state = new(new Tournament(5));
+        IPairingService pairingService = new PairingService(dialogService);
+        return new MainViewModel(
+            new TournamentExportService(),
+            fileService,
+            state,
+            pairingService,
+            dialogService,
+            new TestNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new TestEgdService());
+    }
+
+    private static MainViewModel CreateTestMainViewModel(
+        ITournamentFileService fileService,
+        ITournamentState state) => CreateTestMainViewModel(
+            new TournamentExportService(), fileService, state);
+
+    private static MainViewModel CreateTestMainViewModel(
+        ITournamentExportService exportService,
+        ITournamentFileService fileService,
+        ITournamentState state)
+    {
+        TestDialogService dialogService = new();
+        IPairingService pairingService = new PairingService(dialogService);
+        return new MainViewModel(
+            exportService,
+            fileService,
+            state,
+            pairingService,
+            dialogService,
+            new TestNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new TestEgdService());
     }
 }

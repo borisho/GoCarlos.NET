@@ -20,7 +20,6 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
-using GoCarlos.NET.Services.Impl;
 using System;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -32,41 +31,29 @@ namespace GoCarlos.NET.ViewModels;
 public sealed partial class TournamentSettingsViewModel : ObservableObject
 {
     private readonly ITournamentState _tournamentState;
+    private readonly INotificationService _notificationService;
+    private readonly IDialogService _dialogService;
     private readonly Action _refreshCurrentRound;
-    private readonly Action<string> _showSettingsError;
-    private readonly Action<SettingsViewModel> _showSettingsDialog;
 
     private ObservableCollection<Criteria>? _subscribedCriterias;
 
     public TournamentSettingsViewModel(
         ITournamentState tournamentState,
-        Action refreshCurrentRound,
-        Action<string> showSettingsError,
-        Action<SettingsViewModel>? showSettingsDialog = null)
+        INotificationService notificationService,
+        IDialogService dialogService,
+        Action refreshCurrentRound)
     {
         ArgumentNullException.ThrowIfNull(tournamentState);
+        ArgumentNullException.ThrowIfNull(notificationService);
+        ArgumentNullException.ThrowIfNull(dialogService);
         ArgumentNullException.ThrowIfNull(refreshCurrentRound);
-        ArgumentNullException.ThrowIfNull(showSettingsError);
 
         _tournamentState = tournamentState;
+        _notificationService = notificationService;
+        _dialogService = dialogService;
         _refreshCurrentRound = refreshCurrentRound;
-        _showSettingsError = showSettingsError;
-        _showSettingsDialog = showSettingsDialog ?? (viewModel => new WpfDialogService()
-            .ShowSettingsDialog(viewModel));
 
         RefreshTournamentPresentation();
-    }
-
-    public TournamentSettingsViewModel(
-        ITournamentState tournamentState,
-        Action refreshCurrentRound,
-        Action<string> showSettingsError,
-        IDialogService dialogService)
-        : this(tournamentState,
-              refreshCurrentRound,
-              showSettingsError,
-              viewModel => dialogService.ShowSettingsDialog(viewModel))
-    {
     }
 
     public Visibility MM => CriteriaVisibility(CriteriaType.MMS);
@@ -78,11 +65,11 @@ public sealed partial class TournamentSettingsViewModel : ObservableObject
     private void GoToSettings()
     {
         SettingsViewModel viewModel = new(TournamentSettings
-            .FromTournament(_tournamentState.Tournament))
+            .FromTournament(_tournamentState.Tournament), _notificationService)
         {
             TryApplySettings = ApplySettings
         };
-        _showSettingsDialog(viewModel);
+        _dialogService.ShowSettingsDialog(viewModel);
     }
 
     internal bool ApplySettings(TournamentSettings settings)
@@ -95,7 +82,7 @@ public sealed partial class TournamentSettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _showSettingsError("Nepodarilo sa aplikovať nastavenia turnaja!\n\n" + ex.Message);
+            _notificationService.ShowError("Nepodarilo sa aplikovať nastavenia turnaja!\n\n" + ex.Message);
             return false;
         }
     }

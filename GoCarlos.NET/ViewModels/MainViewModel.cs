@@ -66,92 +66,39 @@ public partial class MainViewModel : ObservableObject
     public string Title { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (Tournament.CurrentRound + 1); }
     public Visibility BarVisibility => IsPersistenceOperationInProgress ? Visibility.Visible : Visibility.Collapsed;
 
-    public MainViewModel(ITournamentFileService tournamentFileService) : this(
-        new TournamentExportService(),
-        tournamentFileService,
-        new TournamentState(new(5)),
-        new PairingService(),
-        ShowPersistenceError,
-        ShowPairingError)
-    {
-    }
-
     public MainViewModel(
-        ITournamentFileService tournamentFileService,
-        ITournamentState tournamentState)
-        : this(new TournamentExportService(),
-              tournamentFileService,
-              tournamentState,
-              new PairingService(),
-              ShowPersistenceError,
-              ShowPairingError)
-    {
-    }
-
-    public MainViewModel(
-        ITournamentExportService tournamentExportService,
-        ITournamentFileService tournamentFileService,
-        ITournamentState tournamentState)
-        : this(tournamentExportService,
-              tournamentFileService,
-              tournamentState,
-              new PairingService(),
-              ShowPersistenceError,
-              ShowPairingError)
-    {
-    }
-
-    internal MainViewModel(
-        ITournamentFileService tournamentFileService,
-        Action<string> showPersistenceError)
-        : this(new TournamentExportService(),
-              tournamentFileService,
-              new TournamentState(new(5)),
-              new PairingService(),
-              showPersistenceError,
-              ShowPairingError)
-    {
-    }
-
-    internal MainViewModel(
-        ITournamentFileService tournamentFileService,
-        Action<string> showPersistenceError,
-        Action<string> showPairingError)
-        : this(new TournamentExportService(),
-              tournamentFileService,
-              new TournamentState(new(5)),
-              new PairingService(),
-              showPersistenceError,
-              showPairingError)
-    {
-    }
-
-    internal MainViewModel(
         ITournamentExportService tournamentExportService,
         ITournamentFileService tournamentFileService,
         ITournamentState tournamentState,
         IPairingService pairingService,
-        Action<string> showPersistenceError,
-        Action<string> showPairingError,
-        IDialogService? dialogService = null)
+        IDialogService? dialogService,
+        INotificationService notificationService,
+        IEgdSelectionDialogService selectionDialogService,
+        IEgdService egdService)
     {
         ArgumentNullException.ThrowIfNull(tournamentExportService);
         ArgumentNullException.ThrowIfNull(tournamentFileService);
         ArgumentNullException.ThrowIfNull(tournamentState);
         ArgumentNullException.ThrowIfNull(pairingService);
+        ArgumentNullException.ThrowIfNull(dialogService);
+        ArgumentNullException.ThrowIfNull(notificationService);
+        ArgumentNullException.ThrowIfNull(selectionDialogService);
+        ArgumentNullException.ThrowIfNull(egdService);
 
         _tournamentExportService = tournamentExportService;
         _tournamentFileService = tournamentFileService;
         _tournamentState = tournamentState;
-
-        _showPersistenceError = showPersistenceError;
-        _dialogService = dialogService ?? new WpfDialogService();
+        _dialogService = dialogService;
+        _showPersistenceError = message => _dialogService.ShowError(message, "Chyba!");
 
         SetTournament(_tournamentState.Tournament);
 
         _playerListViewModel = new PlayerListViewModel(
             _tournamentState,
             _dialogService,
+            notificationService,
+            selectionDialogService,
+            egdService,
             () => _tournamentState.NotifyChanged(TournamentChangeType.PlayersChanged
             | TournamentChangeType.CriteriaChanged
             | TournamentChangeType.PairingsChanged));
@@ -162,17 +109,17 @@ public partial class MainViewModel : ObservableObject
             _dialogService,
             () => _tournamentState.NotifyChanged(TournamentChangeType.CriteriaChanged
             | TournamentChangeType.PairingsChanged),
-            showPairingError);
+            message => _dialogService.ShowError(message, "Chyba párovania!"));
 
         _roundViewModel = new RoundViewModel(_tournamentState, RefreshRound);
         _roundViewModel.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Title));
 
         _settingsViewModel = new TournamentSettingsViewModel(
             _tournamentState,
+            notificationService,
+            _dialogService,
             () => _tournamentState.NotifyChanged(TournamentChangeType.CriteriaChanged
-            | TournamentChangeType.RoundChanged),
-            _showPersistenceError,
-            _dialogService);
+            | TournamentChangeType.RoundChanged));
 
         _tournamentState.TournamentStateChanged += OnTournamentStateChanged;
     }
@@ -208,7 +155,7 @@ public partial class MainViewModel : ObservableObject
             }
             catch (OperationCanceledException)
             {
-                _showPersistenceError("\"Nepodarilo sa načítať turnaj zo súboru: operácia trvala viac ako 30 sekúnd.");
+                _showPersistenceError("Nepodarilo sa načítať turnaj zo súboru: operácia trvala viac ako 30 sekúnd.");
             }
             catch (Exception ex)
             {
@@ -222,10 +169,6 @@ public partial class MainViewModel : ObservableObject
         loadedTournament.CalculateCriteria(GetCriteriaRound(loadedTournament));
         ReplaceTournament(loadedTournament);
     }
-
-    private static void ShowPersistenceError(string message) => new WpfDialogService().ShowError(message, "Chyba!");
-
-    private static void ShowPairingError(string message) => new WpfDialogService().ShowError(message, "Chyba párovania!");
 
     [RelayCommand]
     private async Task SaveTournamentAsync()

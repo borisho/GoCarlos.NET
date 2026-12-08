@@ -1,0 +1,55 @@
+﻿// Copyright (C) 2023 Boris Dovčík
+// This file is part of GoCarlos.NET.
+//
+// GoCarlos.NET is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License as published by the
+// Free Software Foundation, either version 3, or (at your option) any
+// later version.
+//
+// GoCarlos.NET is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along
+// with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
+
+using GoCarlos.NET.Models;
+using GoCarlos.NET.Services.Api;
+using GoCarlos.NET.ViewModels;
+
+namespace GoCarlos.NET.Tests;
+
+public sealed class TestDialogService : IDialogService
+{
+    public Action<string>? OnError { get; set; }
+    public SettingsViewModel? LastSettingsViewModel { get; private set; }
+
+    public void ShowPlayerDialog(PlayerWindowViewModel viewModel, string title, bool modal) { }
+    public void ShowPairingDialog(PairingViewModel viewModel) { }
+    public void ShowSettingsDialog(SettingsViewModel viewModel) => LastSettingsViewModel = viewModel;
+    public bool Confirm(string message, string title) => true;
+    public void ShowError(string message, string title) => OnError?.Invoke(message);
+    public void ShowMessage(string message, string title) { }
+}
+
+public sealed class TestNotificationService : INotificationService
+{
+    public List<string> Errors { get; } = [];
+    public List<string> Warnings { get; } = [];
+    public void ShowError(string message) => Errors.Add(message);
+    public void ShowWarning(string message) => Warnings.Add(message);
+}
+
+public sealed class TestEgdService : IEgdService
+{
+    public Task<EGD_Data?> SearchByPinAsync(string pin)
+        => Task.FromResult<EGD_Data?>(null);
+    public Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName)
+        => Task.FromResult<EGD_DataList?>(null);
+}
+
+public sealed class TestEgdSelectionDialogService : IEgdSelectionDialogService
+{
+    public EGD_Data? ShowSelection(EGD_Data[] players) => null;
+}

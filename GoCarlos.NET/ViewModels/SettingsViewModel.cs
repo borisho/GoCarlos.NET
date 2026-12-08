@@ -130,11 +130,6 @@ public partial class SettingsViewModel : ObservableObject
     {
     }
 
-    public SettingsViewModel(TournamentSettings initialSettings)
-        : this(initialSettings, new WpfNotificationService())
-    {
-    }
-
     public SettingsViewModel(TournamentSettings initialSettings, INotificationService notificationService)
     {
         _notificationService = notificationService;

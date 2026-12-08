@@ -18,17 +18,34 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
+using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
 public class SettingsViewModelTests
 {
+    private static MainViewModel CreateTestMainViewModel(NoOpTournamentFileService fileService)
+    {
+        TestDialogService dialogService = new();
+        TournamentState state = new(new Tournament(5));
+        IPairingService pairingService = new PairingService(dialogService);
+        return new MainViewModel(
+            new TournamentExportService(),
+            fileService,
+            state,
+            pairingService,
+            dialogService,
+            new TestNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new TestEgdService());
+    }
+
     [Fact]
     public void Save_InvalidNumericFields_LeavesTournamentUnchangedAndWindowOpen()
     {
-        MainViewModel mainViewModel = new(new NoOpTournamentFileService());
-        mainViewModel.GoToAndRefreshRound(3);
+        MainViewModel mainViewModel = CreateTestMainViewModel(new NoOpTournamentFileService());
+        mainViewModel.Round.GoToAndRefreshRound(3);
         Tournament tournament = mainViewModel.Tournament;
         decimal originalTopGroupBar = tournament.TopGroupBar;
         Criteria originalCriterion = tournament.CriteriaSettings.Criterias[0];
@@ -63,7 +80,7 @@ public class SettingsViewModelTests
         Assert.Equal(2m, tournament.SuperGroupGap);
         Assert.Equal(originalTopGroupBar, tournament.TopGroupBar);
         Assert.Same(originalCriterion, tournament.CriteriaSettings.Criterias[0]);
-        Assert.Equal(3, mainViewModel.CurrentRoundNumber);
+        Assert.Equal(3, mainViewModel.Round.CurrentRoundNumber);
         Assert.Equal(0, closeRequests);
         viewModel.CloseRequested -= OnCloseRequested;
 
@@ -73,7 +90,7 @@ public class SettingsViewModelTests
     [Fact]
     public void Save_ValidValues_PublishesSettingsAndRequestsClose()
     {
-        MainViewModel mainViewModel = new(new NoOpTournamentFileService());
+        MainViewModel mainViewModel = CreateTestMainViewModel(new NoOpTournamentFileService());
         Tournament tournament = mainViewModel.Tournament;
         FakeNotificationService notifications = new();
         SettingsViewModel viewModel = new(tournament, notifications)
@@ -124,7 +141,7 @@ public class SettingsViewModelTests
     [Fact]
     public void Cancel_RequestsCloseWithoutChangingTournament()
     {
-        MainViewModel mainViewModel = new(new NoOpTournamentFileService());
+        MainViewModel mainViewModel = CreateTestMainViewModel(new NoOpTournamentFileService());
         Tournament tournament = mainViewModel.Tournament;
         SettingsViewModel viewModel = new(tournament, new FakeNotificationService())
         {
@@ -149,7 +166,7 @@ public class SettingsViewModelTests
     [Fact]
     public void Save_NumberOfRoundsAboveMaximum_NormalizesToTen()
     {
-        MainViewModel mainViewModel = new(new NoOpTournamentFileService());
+        MainViewModel mainViewModel = CreateTestMainViewModel(new NoOpTournamentFileService());
         FakeNotificationService notifications = new();
         SettingsViewModel viewModel = new(mainViewModel.Tournament, notifications)
         {
@@ -177,7 +194,7 @@ public class SettingsViewModelTests
     [Fact]
     public void Save_NumberOfRoundsBelowMinimum_NormalizesToOne()
     {
-        MainViewModel mainViewModel = new(new NoOpTournamentFileService());
+        MainViewModel mainViewModel = CreateTestMainViewModel(new NoOpTournamentFileService());
         FakeNotificationService notifications = new();
         SettingsViewModel viewModel = new(mainViewModel.Tournament, notifications)
         {
@@ -251,7 +268,7 @@ public class SettingsViewModelTests
     [Fact]
     public void Save_MarksViewModelClean()
     {
-        MainViewModel mainViewModel = new(new NoOpTournamentFileService());
+        MainViewModel mainViewModel = CreateTestMainViewModel(new NoOpTournamentFileService());
         FakeNotificationService notifications = new();
         SettingsViewModel viewModel = new(mainViewModel.Tournament, notifications)
         {

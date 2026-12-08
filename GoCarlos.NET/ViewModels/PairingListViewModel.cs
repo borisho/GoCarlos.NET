@@ -21,7 +21,6 @@ using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
 using GoCarlos.NET.Services.Api;
-using GoCarlos.NET.Services.Impl;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -45,19 +44,6 @@ public sealed partial class PairingListViewModel : ObservableObject
 
     private readonly ObservableCollection<PairingViewModel> _pairings = [];
     private readonly ObservableCollection<PlayerViewModel> _unpairedPlayers = [];
-
-    public PairingListViewModel(
-        ITournamentState tournamentState,
-        IPairingService pairingService,
-        Action refreshCurrentRound,
-        Action<string> showPairingError)
-        : this(tournamentState,
-              pairingService,
-              new WpfDialogService(),
-              refreshCurrentRound,
-              showPairingError)
-    {
-    }
 
     public PairingListViewModel(
         ITournamentState tournamentState,
