@@ -16,7 +16,6 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using System;
@@ -224,15 +223,7 @@ public sealed partial class PairingViewModel(Pairing pairing) : ObservableObject
     }
 
     [RelayCommand]
-    private void DeletePairing(ICloseable? window)
-    {
-        if (window is not null)
-        {
-            DeletePairingRequested?.Invoke(this, EventArgs.Empty);
-            window?.Close();
-        }
-    }
-
+    private void DeletePairing() => DeletePairingRequested?.Invoke(this, EventArgs.Empty);
     public override bool Equals(object? obj) => Equals(obj as PairingViewModel);
     public bool Equals(PairingViewModel? other) => other is not null
         && EqualityComparer<Pairing>.Default.Equals(_pairing, other._pairing);

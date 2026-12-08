@@ -78,7 +78,6 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                 Margin="0 4"
                 HorizontalAlignment="Left"
                 Content="Odstrániť párovanie"
-                CommandParameter="{Binding ElementName=EditPairing}"
                 Command="{Binding DeletePairingCommand}"/>
     </Grid>
 </Window>

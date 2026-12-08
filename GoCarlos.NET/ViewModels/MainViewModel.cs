@@ -20,7 +20,6 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
-using GoCarlos.NET.Services.Impl;
 using Newtonsoft.Json;
 using System;
 using System.Linq;
@@ -65,6 +64,8 @@ public partial class MainViewModel : ObservableObject
     public Tournament Tournament => _tournamentState.Tournament;
     public string Title { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (Tournament.CurrentRound + 1); }
     public Visibility BarVisibility => IsPersistenceOperationInProgress ? Visibility.Visible : Visibility.Collapsed;
+
+    public event EventHandler? CloseRequested;
 
     public MainViewModel(
         ITournamentExportService tournamentExportService,
@@ -354,11 +355,13 @@ public partial class MainViewModel : ObservableObject
 
     private void UpdatePersistenceProgress(int progress) => PersistenceProgress = Math.Clamp(progress, 0, 100);
 
-    [RelayCommand]
-    private void Exit()
+    public async Task<bool> CanCloseAsync()
     {
-        if (_dialogService.Confirm("Ukončiť program? Neuložené zmeny budú navždy stratené!",
-            "Ukončiť program"))
-            Application.Current.MainWindow?.Close();
+        await WaitForActivePersistenceAsync();
+        return _dialogService.Confirm("Ukončiť program? Neuložené zmeny budú navždy stratené!",
+            "Ukončiť program");
     }
+
+    [RelayCommand]
+    private void Exit() => CloseRequested?.Invoke(this, EventArgs.Empty);
 }

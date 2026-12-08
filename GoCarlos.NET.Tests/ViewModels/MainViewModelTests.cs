@@ -14,7 +14,6 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Services.Api;
@@ -168,7 +167,7 @@ public class MainViewModelTests
         viewModel.PairingList.SelectedPairing = viewModel.PairingList.PairingData.Cast<PairingViewModel>()
             .Single(pairing => ReferenceEquals(pairing.Pairing, selectedPairing));
 
-        senderViewModel.DeletePairingCommand.Execute(new FakeCloseable());
+        senderViewModel.DeletePairingCommand.Execute(null);
 
         Assert.DoesNotContain(senderPairing, round.Pairings);
         Assert.Contains(selectedPairing, round.Pairings);
@@ -712,11 +711,6 @@ public class MainViewModelTests
             Gor = "2100",
         }, numberOfRounds);
 
-    private sealed class FakeCloseable : ICloseable
-    {
-        public void Close() { }
-    }
-
     private sealed class FakeTournamentFileService(
         Func<Task<Tournament?>>? loadAsync = null,
         Func<Tournament, Task>? saveAsync = null) : ITournamentFileService
@@ -761,11 +755,13 @@ public class MainViewModelTests
     private static MainViewModel CreateTestMainViewModel(
         ITournamentFileService fileService,
         Action<string>? showPersistenceError = null,
-        Action<string>? showPairingError = null)
+        Action<string>? showPairingError = null,
+        Func<string, string, bool>? confirm = null)
     {
         TestDialogService dialogService = new()
         {
-            OnError = showPairingError ?? showPersistenceError
+            OnError = showPairingError ?? showPersistenceError,
+            OnConfirm = confirm
         };
 
         TournamentState state = new(new Tournament(5));
@@ -802,5 +798,80 @@ public class MainViewModelTests
             new TestNotificationService(),
             new TestEgdSelectionDialogService(),
             new TestEgdService());
+    }
+
+    [Fact]
+    public async Task CanCloseAsync_UsesInjectedDialogService()
+    {
+        string? receivedMessage = null;
+        string? receivedTitle = null;
+        MainViewModel viewModel = CreateTestMainViewModel(
+            new FakeTournamentFileService(),
+            confirm: (message, title) =>
+            {
+                receivedMessage = message;
+                receivedTitle = title;
+                return false;
+            });
+
+        Assert.False(await viewModel.CanCloseAsync());
+        Assert.Contains("Ukončiť program", receivedMessage);
+        Assert.Equal("Ukončiť program", receivedTitle);
+    }
+
+    [Fact]
+    public async Task CanCloseAsync_WaitsForActivePersistenceBeforeConfirmation()
+    {
+        TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool confirmationCalled = false;
+        MainViewModel viewModel = CreateTestMainViewModel(
+            new FakeTournamentFileService(saveAsync: (_) => saveCompletion.Task),
+            confirm: (_, _) =>
+            {
+                confirmationCalled = true;
+                return true;
+            });
+
+        Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        Task<bool> closeCheck = viewModel.CanCloseAsync();
+
+        Assert.False(closeCheck.IsCompleted);
+        Assert.False(confirmationCalled);
+
+        saveCompletion.SetResult();
+        await Task.WhenAll(save, closeCheck);
+
+        Assert.True(await closeCheck);
+        Assert.True(confirmationCalled);
+    }
+
+    [Fact]
+    public void ExitCommand_RaisesCloseRequestedInsteadOfClosingDirectly()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        int closeRequestCount = 0;
+        viewModel.CloseRequested += (_, _) => closeRequestCount++;
+
+        viewModel.ExitCommand.Execute(null);
+
+        Assert.Equal(1, closeRequestCount);
+    }
+
+    [Fact]
+    public async Task CanCloseAsync_PersistenceFailureStillAllowsConfirmationAndReset()
+    {
+        bool confirmationCalled = false;
+        MainViewModel viewModel = CreateTestMainViewModel(
+            new FakeTournamentFileService(saveAsync: (_) => Task.FromException(new IOException("Disk is full"))),
+            message => { },
+            confirm: (_, _) =>
+            {
+                confirmationCalled = true;
+                return false;
+            });
+
+        await viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        Assert.False(await viewModel.CanCloseAsync());
+        Assert.True(confirmationCalled);
     }
 }

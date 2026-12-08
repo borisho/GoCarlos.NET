@@ -23,6 +23,7 @@ namespace GoCarlos.NET.Tests;
 public sealed class TestDialogService : IDialogService
 {
     public Action<string>? OnError { get; set; }
+    public Func<string, string, bool>? OnConfirm { get; set; }
     public SettingsViewModel? LastSettingsViewModel { get; private set; }
 
     public void ShowPlayerDialog(PlayerWindowViewModel viewModel, string title, bool modal) { }

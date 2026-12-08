@@ -14,7 +14,6 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Interfaces;
 using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
 using System;
@@ -24,43 +23,49 @@ using System.Windows;
 
 namespace GoCarlos.NET;
 
-public partial class MainWindow : Window, ICloseable
+public partial class MainWindow : Window
 {
-    private bool closeAfterSave, closingInProcess;
+    private readonly ClosingHelper _helper = new();
+    private MainViewModel? _subscribedViewModel;
 
     public MainWindow()
     {
         InitializeComponent();
         Closing += OnClosing;
+        DataContextChanged += OnDataContextChanged;
     }
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (closeAfterSave) return;
-
-        if (DataContext is not MainViewModel viewModel) return;
-
+        if (_helper.CloseApproved) return;
         e.Cancel = true;
+        if (_helper.CloseInProcess) return;
 
-        if (closingInProcess) return;
-
-        closingInProcess = true;
         IsEnabled = false;
 
         try
         {
-            await viewModel.WaitForActivePersistenceAsync();
-            closeAfterSave = true;
+            if (DataContext is not MainViewModel viewModel)
+            {
+                _helper.Reset();
+                IsEnabled = true;
+                return;
+            }
+
+            if (!await _helper.RequestCloseAsync(viewModel.CanCloseAsync))
+            {
+                IsEnabled = true;
+                return;
+            }
             await Dispatcher.InvokeAsync(Close);
         }
         catch (Exception ex)
         {
-            Trace.TraceError("Waiting for the save failed: {0}", ex);
-            closeAfterSave = false;
-            closingInProcess = false;
+            Trace.TraceError("Waiting for persistence or confirming failed: {0}", ex);
+            _helper.Reset();
             IsEnabled = true;
 
-            new WpfDialogService().ShowError("Chyba pri ukladaní turnaja:\n\n" + ex.Message, "Chyba");
+            new WpfDialogService().ShowError("Chyba pri zatváraní turnaja:\n\n" + ex.Message, "Chyba");
         }
     }
 
@@ -79,4 +84,13 @@ public partial class MainWindow : Window, ICloseable
             "The complete license is available in the LICENSE file. If not, see <https://www.gnu.org/licenses/>",
             "Licencia");
     }
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        _subscribedViewModel?.CloseRequested -= OnCloseRequested;
+        _subscribedViewModel = e.NewValue as MainViewModel;
+        _subscribedViewModel?.CloseRequested += OnCloseRequested;
+    }
+
+    private void OnCloseRequested(object? sender, EventArgs e) => Close();
 }
