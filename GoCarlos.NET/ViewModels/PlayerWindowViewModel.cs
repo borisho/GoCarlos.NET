@@ -312,12 +312,23 @@ public partial class PlayerWindowViewModel : ObservableRecipient
 
             if (TryAddPlayer is not null && !TryAddPlayer(player)) return;
 
+            if (AddOneMore) Reset();
+
             CloseRequested?.Invoke(this, EventArgs.Empty);
         }
         else
             _notificationService.ShowWarning("Chýbajú údaje o hráčovi! \n (Meno alebo priezvisko)");
     }
+    public void Reset()
+    {
+        Data = new EgdDataViewModel();
+        foreach (RoundSelectionViewModel selection in RoundSelections)
+            selection.IsSelected = true;
 
+        AddPlayerCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(RatingGrade));
+        OnPropertyChanged(nameof(SelectedGroup));
+    }
     private bool CanAddPlayer() => !string.IsNullOrWhiteSpace(Data.Name.Trim())
         && !string.IsNullOrWhiteSpace(Data.Last_Name.Trim());
 

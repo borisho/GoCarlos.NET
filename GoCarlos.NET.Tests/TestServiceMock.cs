@@ -29,7 +29,7 @@ public sealed class TestDialogService : IDialogService
     public void ShowPlayerDialog(PlayerWindowViewModel viewModel, string title, bool modal) { }
     public void ShowPairingDialog(PairingViewModel viewModel) { }
     public void ShowSettingsDialog(SettingsViewModel viewModel) => LastSettingsViewModel = viewModel;
-    public bool Confirm(string message, string title) => true;
+    public bool Confirm(string message, string title) => OnConfirm?.Invoke(message, title) ?? true;
     public void ShowError(string message, string title) => OnError?.Invoke(message);
     public void ShowMessage(string message, string title) { }
 }

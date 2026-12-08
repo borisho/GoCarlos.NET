@@ -146,8 +146,6 @@ public sealed partial class PlayerListViewModel : ObservableObject
                 AddPlayer(player);
                 _refreshCurrentRound();
 
-                if (addOneMore) AddPlayerWindowCommand.Execute(true);
-
                 return true;
             }
         };
