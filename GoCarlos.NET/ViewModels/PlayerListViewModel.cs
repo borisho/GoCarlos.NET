@@ -20,6 +20,7 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
+using GoCarlos.NET.Services.Impl;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -33,14 +34,22 @@ public sealed partial class PlayerListViewModel : ObservableObject
 {
     private readonly ObservableCollection<PlayerViewModel> _players = [];
     private readonly ITournamentState _tournamentState;
+    private readonly IDialogService _dialogService;
     private readonly Action _refreshCurrentRound;
 
     public PlayerListViewModel(ITournamentState state, Action refresh)
+        : this(state, new WpfDialogService(), refresh)
+    {
+    }
+
+    public PlayerListViewModel(ITournamentState state, IDialogService service, Action refresh)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(refresh);
+        ArgumentNullException.ThrowIfNull(service);
 
         _tournamentState = state;
+        _dialogService = service;
         _refreshCurrentRound = refresh;
 
         PlayerData = CollectionViewSource.GetDefaultView(_players);
@@ -132,11 +141,7 @@ public sealed partial class PlayerListViewModel : ObservableObject
             }
         };
 
-        PlayerWindow window = new(viewModel)
-        {
-            Title = "Pridať hráča"
-        };
-        window.Show();
+        _dialogService.ShowPlayerDialog(viewModel, "Pridať hráča", false);
     }
 
     [RelayCommand(CanExecute = nameof(CanEditSelectedPlayer))]
@@ -156,11 +161,7 @@ public sealed partial class PlayerListViewModel : ObservableObject
             }
         };
 
-        PlayerWindow window = new(viewModel)
-        {
-            Title = selectedPlayer.FullName
-        };
-        window.ShowDialog();
+        _dialogService.ShowPlayerDialog(viewModel, selectedPlayer.FullName, true);
     }
 
     public bool CanEditSelectedPlayer() => SelectedPlayer is not null;
