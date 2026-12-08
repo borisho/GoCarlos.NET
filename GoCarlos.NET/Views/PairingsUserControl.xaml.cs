@@ -39,7 +39,7 @@ public partial class PairingsUserControl : UserControl
         if (row is null)
         {
             grid.UnselectAll();
-            viewModel.SelectedPlayer = null;
+            viewModel.PlayerList.SelectedPlayer = null;
         }
     }
 
@@ -55,14 +55,14 @@ public partial class PairingsUserControl : UserControl
         if (row?.Item is PairingViewModel pairing)
         {
             grid.SelectedItem = pairing;
-            viewModel.SelectedPairing = pairing;
-            viewModel.EditSelectedPairingCommand.NotifyCanExecuteChanged();
-            viewModel.DeleteSelectedPairingCommand.NotifyCanExecuteChanged();
+            viewModel.PairingList.SelectedPairing = pairing;
+            viewModel.PairingList.EditSelectedPairingCommand.NotifyCanExecuteChanged();
+            viewModel.PairingList.DeleteSelectedPairingCommand.NotifyCanExecuteChanged();
         }
         else
         {
             grid.UnselectAll();
-            viewModel.SelectedPairing = null;
+            viewModel.PairingList.SelectedPairing = null;
             e.Handled = true;
         }
     }
@@ -76,13 +76,12 @@ public partial class PairingsUserControl : UserControl
             || dataGridCell.DataContext is not PairingViewModel pairing)
             return;
 
-        viewModel.SelectedPairing = pairing;
+        viewModel.PairingList.SelectedPairing = pairing;
 
-        if (viewModel.EditPairingResultCommand.CanExecute(pairing))
+        if (viewModel.PairingList.EditPairingResultCommand.CanExecute(pairing))
         {
-            viewModel.EditPairingResultCommand.Execute(pairing);
+            viewModel.PairingList.EditPairingResultCommand.Execute(pairing);
             e.Handled = true;
         }
-
     }
 }

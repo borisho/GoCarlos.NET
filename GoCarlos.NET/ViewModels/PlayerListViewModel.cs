@@ -55,7 +55,6 @@ public sealed partial class PlayerListViewModel : ObservableObject
         PlayerData = CollectionViewSource.GetDefaultView(_players);
         PlayerData.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Place), ListSortDirection.Ascending));
 
-        _tournamentState.TournamentChanged += OnTournamentChanged;
         Reload();
     }
 
@@ -217,8 +216,6 @@ public sealed partial class PlayerListViewModel : ObservableObject
         AddPlayerBatch(players);
         _refreshCurrentRound();
     }
-
-    private void OnTournamentChanged(object? sender, TournamentChangedEventArgs e) => Reload();
 
     [RelayCommand]
     private void EditPlayerGroup()

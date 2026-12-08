@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using System;
 
@@ -23,6 +24,7 @@ namespace GoCarlos.NET.Services.Api;
 public interface ITournamentState
 {
     Tournament Tournament { get; }
-    event EventHandler<TournamentChangedEventArgs>? TournamentChanged;
+    event EventHandler<TournamentStateChangedEventArgs>? TournamentStateChanged;
     void Replace(Tournament tournament);
+    void NotifyChanged(TournamentChangeType changes);
 }

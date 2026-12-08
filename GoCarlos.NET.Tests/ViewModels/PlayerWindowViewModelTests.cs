@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Events;
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.ViewModels;
 using Newtonsoft.Json;

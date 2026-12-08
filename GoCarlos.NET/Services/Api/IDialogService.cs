@@ -24,4 +24,6 @@ public interface IDialogService
     void ShowPairingDialog(PairingViewModel viewModel);
     void ShowSettingsDialog(SettingsViewModel viewModel);
     bool Confirm(string message, string title);
+    void ShowError(string message, string title);
+    void ShowMessage(string message, string title);
 }

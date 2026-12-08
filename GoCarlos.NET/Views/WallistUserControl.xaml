@@ -29,12 +29,12 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
     <Grid>
         <FrameworkElement x:Name="dummyElement" DataContext="{Binding}"  Visibility="Collapsed"/>
         <DataGrid x:Name="WallList"
-                  ItemsSource="{Binding PlayerData, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                  ItemsSource="{Binding PlayerList.PlayerData, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                   HorizontalAlignment="Left"
                   AutoGenerateColumns="False"
                   CanUserSortColumns="True"
                   CanUserAddRows="False"
-                  SelectedItem="{Binding SelectedPlayer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                  SelectedItem="{Binding PlayerList.SelectedPlayer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                   SelectionMode="Single"
                   SelectionUnit="FullRow"
                   IsReadOnly="True"
@@ -45,15 +45,15 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                     <MenuItem IsEnabled="False">
                         <MenuItem.Header>
                             <TextBlock>
-                                <Bold><Run Text="{Binding SelectedPlayer.FullName, Mode=OneWay}"/></Bold>
+                                <Bold><Run Text="{Binding PlayerList.SelectedPlayer.FullName, Mode=OneWay}"/></Bold>
                             </TextBlock>
                         </MenuItem.Header>
                     </MenuItem>
                     <Separator />
-                    <MenuItem Header="Upraviť hráča" Command="{Binding EditSelectedPlayerCommand}"/>
+                    <MenuItem Header="Upraviť hráča" Command="{Binding PlayerList.EditSelectedPlayerCommand}"/>
                     <MenuItem Header="Odstrániť hráča"
-                            Command="{Binding DeleteSelectedPlayerCommand}"
-                            Visibility="{Binding IsSuitableToDelete, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            Command="{Binding PlayerList.DeleteSelectedPlayerCommand}"
+                            Visibility="{Binding PlayerList.IsSuitableToDelete, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 </ContextMenu>
             </DataGrid.ContextMenu>
             <DataGrid.Columns>
@@ -91,49 +91,49 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                         Binding="{Binding R1, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="2"
                         Binding="{Binding R2, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=1}"/>
+                        Visibility="{Binding DataContext.Round.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=1}"/>
                 <DataGridTextColumn Header="3"
                         Binding="{Binding R3, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=2}"/>
+                        Visibility="{Binding DataContext.Round.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=2}"/>
                 <DataGridTextColumn Header="4" 
                         Binding="{Binding R4, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=3}"/>
+                        Visibility="{Binding DataContext.Round.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=3}"/>
                 <DataGridTextColumn Header="5" 
                         Binding="{Binding R5, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=4}"/>
+                        Visibility="{Binding DataContext.Round.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=4}"/>
                 <DataGridTextColumn Header="6" 
                         Binding="{Binding R6, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=5}"/>
+                        Visibility="{Binding DataContext.Round.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=5}"/>
                 <DataGridTextColumn Header="7" 
                         Binding="{Binding R7, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=6}"/>
+                        Visibility="{Binding DataContext.Round.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=6}"/>
                 <DataGridTextColumn Header="8" 
                         Binding="{Binding R8, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=7}"/>
+                        Visibility="{Binding DataContext.Round.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=7}"/>
                 <DataGridTextColumn Header="9" 
                         Binding="{Binding R9, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=8}"/>
+                        Visibility="{Binding DataContext.Round.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=8}"/>
                 <DataGridTextColumn Header="10" 
                         Binding="{Binding R10, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Visibility="{Binding DataContext.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=9}"/>
+                        Visibility="{Binding DataContext.Round.DisplayedRoundCount, Source={x:Reference dummyElement}, Converter={StaticResource RoundIndexToVisibility}, ConverterParameter=9}"/>
                 <DataGridTextColumn Header="Bi" Binding="{Binding NrW, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="Pb" Binding="{Binding PairingBalancer, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="Body" Binding="{Binding Points, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="MMX"
                                     Binding="{Binding ScoreX, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                    Visibility="{Binding DataContext.MM, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                                    Visibility="{Binding DataContext.TournamentSettings.MM, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="MM"
                                     Binding="{Binding Score, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                    Visibility="{Binding DataContext.MM, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                                    Visibility="{Binding DataContext.TournamentSettings.MM, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="SODOS"
                                     Binding="{Binding SODOS, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                    Visibility="{Binding DataContext.SODOS, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                                    Visibility="{Binding DataContext.TournamentSettings.SODOS, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="SOS"
                                     Binding="{Binding SOS, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                    Visibility="{Binding DataContext.SOS, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                                    Visibility="{Binding DataContext.TournamentSettings.SOS, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
                 <DataGridTextColumn Header="SOSOS"
                                     Binding="{Binding SOSOS, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                    Visibility="{Binding DataContext.SOSOS, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
+                                    Visibility="{Binding DataContext.TournamentSettings.SOSOS, Source={x:Reference dummyElement}, UpdateSourceTrigger=PropertyChanged}"/>
             </DataGrid.Columns>
         </DataGrid>
     </Grid>

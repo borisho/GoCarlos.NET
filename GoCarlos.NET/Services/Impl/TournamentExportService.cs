@@ -22,7 +22,6 @@ using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Windows;
 
 namespace GoCarlos.NET.Services.Impl;
 
@@ -64,8 +63,7 @@ public sealed class TournamentExportService : ITournamentExportService
         return ExportToFile(writer => TournamentExportWriter.WriteEgd(writer, tournament, snapshot));
     }
 
-    private static void ShowEmpty(string message) => MessageBox.Show(message,
-        "Výpis", MessageBoxButton.OK, MessageBoxImage.Information);
+    private static void ShowEmpty(string message) => new WpfDialogService().ShowMessage(message, "Výpis");
 
     private static bool ExportToFile(Action<StreamWriter> write)
     {

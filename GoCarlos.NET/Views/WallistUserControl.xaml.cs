@@ -36,10 +36,10 @@ public partial class WallistUserControl : UserControl
             if (sender is DataGridCell dataGridCell)
             {
                 var selectedPlayer = dataGridCell.DataContext as PlayerViewModel;
-                if (viewModel.EditPlayerGroupCommand.CanExecute(selectedPlayer))
+                if (viewModel.PlayerList.EditPlayerGroupCommand.CanExecute(selectedPlayer))
                 {
-                    viewModel.SelectedPlayer = selectedPlayer;
-                    viewModel.EditPlayerGroupCommand.Execute(selectedPlayer);
+                    viewModel.PlayerList.SelectedPlayer = selectedPlayer;
+                    viewModel.PlayerList.EditPlayerGroupCommand.Execute(selectedPlayer);
                 }
             }
         }
@@ -55,7 +55,7 @@ public partial class WallistUserControl : UserControl
         if (row is null)
         {
             grid.UnselectAll();
-            viewModel.SelectedPlayer = null;
+            viewModel.PlayerList.SelectedPlayer = null;
         }
     }
 
@@ -71,14 +71,14 @@ public partial class WallistUserControl : UserControl
         if (row?.Item is PlayerViewModel player)
         {
             grid.SelectedItem = player;
-            viewModel.SelectedPlayer = player;
-            viewModel.EditSelectedPlayerCommand.NotifyCanExecuteChanged();
-            viewModel.DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
+            viewModel.PlayerList.SelectedPlayer = player;
+            viewModel.PlayerList.EditSelectedPlayerCommand.NotifyCanExecuteChanged();
+            viewModel.PlayerList.DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
         }
         else
         {
             grid.UnselectAll();
-            viewModel.SelectedPlayer = null;
+            viewModel.PlayerList.SelectedPlayer = null;
             e.Handled = true;
         }
     }

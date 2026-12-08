@@ -16,11 +16,13 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
 using System;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Linq;
 using System.Windows;
@@ -33,6 +35,8 @@ public sealed partial class TournamentSettingsViewModel : ObservableObject
     private readonly Action _refreshCurrentRound;
     private readonly Action<string> _showSettingsError;
     private readonly Action<SettingsViewModel> _showSettingsDialog;
+
+    private ObservableCollection<Criteria>? _subscribedCriterias;
 
     public TournamentSettingsViewModel(
         ITournamentState tournamentState,
@@ -50,8 +54,7 @@ public sealed partial class TournamentSettingsViewModel : ObservableObject
         _showSettingsDialog = showSettingsDialog ?? (viewModel => new WpfDialogService()
             .ShowSettingsDialog(viewModel));
 
-        _tournamentState.TournamentChanged += OnTournamentChanged;
-        ConfigureCurrentTournament();
+        RefreshTournamentPresentation();
     }
 
     public TournamentSettingsViewModel(
@@ -100,16 +103,11 @@ public sealed partial class TournamentSettingsViewModel : ObservableObject
     private Visibility CriteriaVisibility(CriteriaType type) => _tournamentState.Tournament.CriteriaSettings
         .Criterias.Any(c => c.Type == type) ? Visibility.Visible : Visibility.Collapsed;
 
-    private void OnTournamentChanged(object? sender, TournamentChangedEventArgs e)
+    public void RefreshTournamentPresentation()
     {
-        e.Previous.CriteriaSettings.Criterias.CollectionChanged -= OnCriteriasChanged;
-        ConfigureCurrentTournament();
-    }
-
-    private void ConfigureCurrentTournament()
-    {
-        _tournamentState.Tournament.CriteriaSettings.Criterias.CollectionChanged -= OnCriteriasChanged;
-        _tournamentState.Tournament.CriteriaSettings.Criterias.CollectionChanged += OnCriteriasChanged;
+        _subscribedCriterias?.CollectionChanged -= OnCriteriasChanged;
+        _subscribedCriterias = _tournamentState.Tournament.CriteriaSettings.Criterias;
+        _subscribedCriterias.CollectionChanged += OnCriteriasChanged;
         NotifyCriteriaVisibilityChanged();
     }
 

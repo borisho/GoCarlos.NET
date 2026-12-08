@@ -85,7 +85,6 @@ public sealed partial class PairingListViewModel : ObservableObject
         UnpairedPlayers.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Score), ListSortDirection.Descending));
         UnpairedPlayers.SortDescriptions.Add(new SortDescription(nameof(PlayerViewModel.Gor), ListSortDirection.Descending));
 
-        _tournamentState.TournamentChanged += OnTournamentChanged;
         RefreshCollection(_tournamentState.Tournament.Rounds[_tournamentState.Tournament.CurrentRound]);
     }
 
@@ -101,14 +100,6 @@ public sealed partial class PairingListViewModel : ObservableObject
     public Visibility SelectedPairingIsBye => SelectedPairing is not null && SelectedPairing
         .Pairing.White.Group != Group.Bye ? Visibility.Visible : Visibility.Collapsed;
     public IEnumerable<PairingViewModel> Pairings => _pairings;
-
-    public void Clear()
-    {
-        SelectedPairing = null;
-        ClearPairingViewModels();
-        _unpairedPlayers.Clear();
-    }
-
     public void RefreshCollection(Round round)
     {
         ArgumentNullException.ThrowIfNull(round);
@@ -308,7 +299,4 @@ public sealed partial class PairingListViewModel : ObservableObject
         Trace.TraceError("Pairing generation failed: {0}", ex);
         _showPairingError("Pri vytváraní párovania nastala neočakávaná chyba.\n\n" + ex.Message);
     }
-
-    private void OnTournamentChanged(object? sender, TournamentChangedEventArgs e)
-        => RefreshCollection(e.Current.Rounds[e.Current.CurrentRound]);
 }

@@ -14,8 +14,17 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-namespace GoCarlos.NET.Models.Records;
+using System;
 
-public sealed record TournamentChangedEventArgs(Tournament Previous, Tournament Current)
+namespace GoCarlos.NET.Models.Enums;
+
+[Flags]
+public enum TournamentChangeType
 {
+    None = 0,
+    TournamentReplaced = 1 << 0,
+    PlayersChanged = 1 << 1,
+    CriteriaChanged = 1 << 2,
+    RoundChanged = 1 << 3,
+    PairingsChanged = 1 << 4
 }
