@@ -25,7 +25,8 @@ namespace GoCarlos.NET;
 
 public partial class SettingsWindow : Window
 {
-    private bool isCloseRequested;
+    private bool closeRequested;
+    private bool closingFromWindow;
     private SettingsViewModel? subscribedViewModel;
 
     public SettingsWindow()
@@ -42,8 +43,8 @@ public partial class SettingsWindow : Window
 
     private void OnCloseRequested(object? sender, EventArgs e)
     {
-        isCloseRequested = true;
-        Close();
+        closeRequested = true;
+        if (!closingFromWindow) Close();
     }
 
     private void Numeric_PreviewTextInput(object sender, TextCompositionEventArgs e)
@@ -63,11 +64,23 @@ public partial class SettingsWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (!isCloseRequested && DataContext is SettingsViewModel viewModel)
+        if (!closeRequested && DataContext is SettingsViewModel viewModel)
         {
-            e.Cancel = true;
-            viewModel.CancelCommand.Execute(null);
-            return;
+            closingFromWindow = true;
+            try
+            {
+                viewModel.CancelCommand.Execute(null);
+            }
+            finally
+            {
+                closingFromWindow = false;
+            }
+
+            if (!closeRequested)
+            {
+                e.Cancel = true;
+                return;
+            }
         }
 
         base.OnClosing(e);

@@ -37,9 +37,9 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         </Grid.RowDefinitions>
         <Menu Grid.Row="0">
             <MenuItem Header="Nastavenia turnaja">
-                <MenuItem Header="Nový turnaj" Command="{Binding CreateNewTournamentCommand}"/>
-                <MenuItem Header="Otvoriť turnaj" Command="{Binding LoadTournamentCommand}"/>
-                <MenuItem Header="Uložiť turnaj" Command="{Binding SaveTournamentCommand}"/>
+                <MenuItem Header="Nový turnaj" Command="{Binding Persistence.CreateNewTournamentCommand}"/>
+                <MenuItem Header="Otvoriť turnaj" Command="{Binding Persistence.LoadTournamentCommand}"/>
+                <MenuItem Header="Uložiť turnaj" Command="{Binding Persistence.SaveTournamentCommand}"/>
                 <Separator/>
                 <MenuItem Header="Nastavenia" Command="{Binding TournamentSettings.GoToSettingsCommand}"/>
                 <Separator/>
@@ -104,13 +104,17 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
                 </TabItem>
             </TabControl>
         </DockPanel>
-        <StatusBar Grid.Row="2" Height="22" Visibility="{Binding BarVisibility}">
+        <StatusBar Grid.Row="2" Height="22" Visibility="{Binding Persistence.BarVisibility}">
             <StatusBarItem>
                 <ProgressBar Width="200" Height="16" IsIndeterminate="False" Minimum="0" Maximum="100"
-                             Value="{Binding PersistenceProgress}" Visibility="{Binding BarVisibility}"/>
+                             Value="{Binding Persistence.PersistenceProgress}" Visibility="{Binding Persistence.BarVisibility}"/>
             </StatusBarItem>
             <StatusBarItem>
-                <TextBlock Text="{Binding PersistenceStatus}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Persistence.PersistenceStatus}" VerticalAlignment="Center"/>
+            </StatusBarItem>
+            <StatusBarItem>
+                <Button Content="Zrušiť" Padding="8, 0" Command="{Binding Persistence.CancelActivePersistenceCommand}"
+                        ToolTip="Zrušiť prebiehajúce ukladanie alebo načítanie"/>
             </StatusBarItem>
         </StatusBar>
     </Grid>

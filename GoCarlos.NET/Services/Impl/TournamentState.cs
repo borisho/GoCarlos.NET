@@ -19,28 +19,63 @@ using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
 using System;
+using System.Threading;
 
 namespace GoCarlos.NET.Services.Impl;
 
-public sealed class TournamentState(Tournament tournament) : ITournamentState
+public sealed class TournamentState : ITournamentState
 {
-    public Tournament Tournament { get; private set; } = tournament ?? throw new ArgumentNullException(nameof(tournament));
+    private readonly Lock _lock = new();
+    private readonly Lock _notfyLock = new();
+    private Tournament _tournament;
+    public TournamentState(Tournament tournament)
+    {
+        ArgumentNullException.ThrowIfNull(tournament);
+        _tournament = tournament;
+    }
+    public Tournament Tournament => Volatile.Read(ref _tournament);
 
     public event EventHandler<TournamentStateChangedEventArgs>? TournamentStateChanged;
 
-    public void Replace(Tournament tournament)
+    public bool TrySwap(Tournament replacement, Tournament? expected = null)
+    {
+        ArgumentNullException.ThrowIfNull(replacement);
+
+        lock (_lock)
+        {
+            if (expected is not null && !ReferenceEquals(_tournament, expected)) return false;
+            if (ReferenceEquals(_tournament, replacement)) return false;
+            _tournament = replacement;
+            return true;
+        }
+    }
+
+    public void NotifyReplaced(Tournament tournament)
     {
         ArgumentNullException.ThrowIfNull(tournament);
-
-        if (ReferenceEquals(Tournament, tournament)) return;
-
-        Tournament = tournament;
-        NotifyChanged(TournamentChangeType.TournamentReplaced);
+        Raise(TournamentChangeType.TournamentReplaced, tournament);
     }
 
     public void NotifyChanged(TournamentChangeType changes)
     {
         if (changes == TournamentChangeType.None) return;
-        TournamentStateChanged?.Invoke(this, new TournamentStateChangedEventArgs(Tournament, changes));
+        Raise(changes, expected: null);
+    }
+
+    private void Raise(TournamentChangeType changes, Tournament? expected)
+    {
+        lock (_notfyLock)
+        {
+            Tournament current;
+            EventHandler<TournamentStateChangedEventArgs>? handler;
+            lock (_lock)
+            {
+                current = _tournament;
+                handler = TournamentStateChanged;
+            }
+
+            if (expected is not null && !ReferenceEquals(current, expected)) return;
+            handler?.Invoke(this, new TournamentStateChangedEventArgs(current, changes));
+        }
     }
 }

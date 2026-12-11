@@ -16,6 +16,7 @@
 
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Persistence;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;

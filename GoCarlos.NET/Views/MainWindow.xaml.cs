@@ -25,7 +25,6 @@ namespace GoCarlos.NET;
 
 public partial class MainWindow : Window
 {
-    private readonly ClosingHelper _helper = new();
     private MainViewModel? _subscribedViewModel;
 
     public MainWindow()
@@ -37,22 +36,16 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (_helper.CloseApproved) return;
-        e.Cancel = true;
-        if (_helper.CloseInProcess) return;
+        if (DataContext is not MainViewModel { Persistence: var persistence }) return;
 
+        if (persistence.Coordinator.CloseApproved) return;
+        e.Cancel = true;
+        if (persistence.Coordinator.CloseInProcess) return;
         IsEnabled = false;
 
         try
         {
-            if (DataContext is not MainViewModel viewModel)
-            {
-                _helper.Reset();
-                IsEnabled = true;
-                return;
-            }
-
-            if (!await _helper.RequestCloseAsync(viewModel.CanCloseAsync))
+            if (!await persistence.RequestCloseAsync())
             {
                 IsEnabled = true;
                 return;
@@ -62,7 +55,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Trace.TraceError("Waiting for persistence or confirming failed: {0}", ex);
-            _helper.Reset();
+            persistence.Coordinator.ResetClose();
             IsEnabled = true;
 
             new WpfDialogService().ShowError("Chyba pri zatváraní turnaja:\n\n" + ex.Message, "Chyba");

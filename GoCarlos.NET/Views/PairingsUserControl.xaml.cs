@@ -39,7 +39,7 @@ public partial class PairingsUserControl : UserControl
         if (row is null)
         {
             grid.UnselectAll();
-            viewModel.PlayerList.SelectedPlayer = null;
+            viewModel.PairingList.SelectedPairing = null;
         }
     }
 
