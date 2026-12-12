@@ -22,24 +22,60 @@ using System.Threading.Tasks;
 
 namespace GoCarlos.NET.Persistence;
 
+/// <summary>
+/// Provides a read-only stream adapter that forwards synchronous reads through the underlying
+/// stream's asynchronous read API and observes a cancellation token.
+/// </summary>
+/// <remarks>
+/// Synchronous reads block the calling thread while waiting for the underlying operation.
+/// Create and use this adapter only on a background thread, never on the UI thread.
+/// </remarks>
+/// <param name="stream">The readable stream to wrap.</param>
+/// <param name="cancellation">The token used by synchronous reads to request cancellation.</param>
 internal sealed class CancellableReadStream(Stream stream, CancellationToken cancellation) : Stream
 {
+    /// <inheritdoc/> It is always <see langword="true"/> because this adapter exposes reads.
     public override bool CanRead => true;
+
+    /// <inheritdoc/> Seeking is not supported because the adapter forwards a sequential stream.
     public override bool CanSeek => false;
+
+    /// <inheritdoc/> It is always <see langword="false"/> because this adapter is read-only.
     public override bool CanWrite => false;
+
+    /// <inheritdoc/>
+    /// <exception cref="NotSupportedException">The stream is not seekable and has no exposed length.</exception>
     public override long Length => throw new NotSupportedException();
+
+    /// <inheritdoc/>
+    /// <exception cref="NotSupportedException">The stream is not seekable and has no exposed position.</exception>
     public override long Position
     {
         get => throw new NotSupportedException();
         set => throw new NotSupportedException();
     }
 
+
+    /// <summary>
+    /// Reads bytes synchronously, while executing the actual read through the underlying
+    /// stream's cancellable asynchronous API.
+    /// </summary>
+    /// <param name="buffer">The destination byte array.</param>
+    /// <param name="offset">The zero-based offset in <paramref name="buffer"/>.</param>
+    /// <param name="count">The maximum number of bytes to read.</param>
+    /// <returns>The number of bytes read, or zero when the end of the stream is reached.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation is requested while the read is pending.</exception>
     public override int Read(byte[] buffer, int offset, int count) => stream
         .ReadAsync(buffer.AsMemory(offset, count), cancellation)
         .AsTask()
         .GetAwaiter()
         .GetResult();
 
+    /// <summary>
+    /// Reads bytes synchronously into a caller-provided span.
+    /// </summary>
+    /// <param name="buffer">The destination memory span.</param>
+    /// <returns>The number of bytes copied into <paramref name="buffer"/>.</returns>
     public override int Read(Span<byte> buffer)
     {
         byte[] rented = ArrayPool<byte>.Shared.Rent(buffer.Length);
@@ -55,14 +91,28 @@ internal sealed class CancellableReadStream(Stream stream, CancellationToken can
         }
     }
 
+    /// <inheritdoc/>
+    /// <remarks>The supplied token is forwarded directly to the wrapped stream.</remarks>
     public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token) =>
         stream.ReadAsync(buffer, offset, count, token);
 
+    /// <inheritdoc/>
+    /// <remarks>The supplied token is forwarded directly to the wrapped stream.</remarks>
     public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default) =>
         stream.ReadAsync(buffer, token);
 
+    /// <inheritdoc/> This adapter does not buffer writes and has no pending buffered data to flush.
     public override void Flush() { }
+
+    /// <inheritdoc/>
+    /// <exception cref="NotSupportedException">Seeking is not supported by this stream adapter.</exception>
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    /// <inheritdoc/>
+    /// <exception cref="NotSupportedException">Changing the length is not supported by this read-only adapter.</exception>
     public override void SetLength(long value) => throw new NotSupportedException();
+
+    /// <inheritdoc/>
+    /// <exception cref="NotSupportedException">Writing is not supported by this read-only adapter.</exception>
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
