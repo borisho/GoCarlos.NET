@@ -25,6 +25,7 @@ using static GoCarlos.NET.Models.Utils;
 
 namespace GoCarlos.NET.Models;
 
+[JsonObject(IsReference = false)]
 public sealed class Round(sbyte roundIndex) : IEquatable<Round?>
 {
     [JsonProperty] public sbyte RoundIndex { get => roundIndex; }

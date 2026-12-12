@@ -24,6 +24,7 @@ using System.Collections.ObjectModel;
 
 namespace GoCarlos.NET.Models;
 
+[JsonObject(IsReference = false)]
 public partial class CriteriaSettings : ObservableObject
 {
     private static readonly Dictionary<CriteriaType, Criteria> allCriterias = new()

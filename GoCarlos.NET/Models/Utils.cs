@@ -43,7 +43,7 @@ internal static class Utils
         PreserveReferencesHandling = PreserveReferencesHandling.Objects,
         ReferenceLoopHandling = ReferenceLoopHandling.Serialize,
         Formatting = Formatting.None,
-        MaxDepth = 256
+        MaxDepth = 64
     };
 
     public static Random Random => Random.Shared;
