@@ -84,9 +84,12 @@ public partial class PersistenceViewModel : ObservableObject
         using GoCarlosBarrier barrier = _coordinator.AcquireBarrier();
         await barrier.ActivePersistence;
 
+        Tournament tournament = new(5);
+        tournament.CalculateCriteria(tournament.CriteriaRound);
+
         try
         {
-            return _coordinator.TryReplace(_tournamentState, new(5));
+            return _coordinator.TryReplace(_tournamentState, tournament);
         }
         catch (Exception ex)
         {
@@ -110,7 +113,6 @@ public partial class PersistenceViewModel : ObservableObject
                 if (path is null || internalToken.IsCancellationRequested) return;
 
                 loaded = await _tournamentFileService.LoadTournamentAsync(path, progress, internalToken);
-                loaded?.CalculateCriteria(loaded.CriteriaRound);
             }
             catch (OperationCanceledException) when (internalToken.IsCancellationRequested)
             {

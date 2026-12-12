@@ -14,8 +14,11 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
+using Newtonsoft.Json;
+
 namespace GoCarlos.NET.Models;
 
+[JsonObject(IsReference = false)]
 public class EGD_Data
 {
     private string? retcode;

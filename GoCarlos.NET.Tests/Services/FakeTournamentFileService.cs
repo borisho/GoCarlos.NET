@@ -43,7 +43,7 @@ internal sealed class FakeTournamentFileService(
     {
         SavedPaths.Add(path);
         return saveWithTokenAsync?.Invoke(tournament, cancellationToken)
-            ?? saveAsync?.Invoke(TournamentPersistence.CreateSnapshot(tournament).Tournament)
+            ?? saveAsync?.Invoke(TournamentPersistence.Deserialize(TournamentPersistence.CreateSnapshot(tournament).Json))
             ?? Task.CompletedTask;
     }
 }

@@ -146,14 +146,15 @@ public partial class MainViewModel : ObservableObject
             _settingsViewModel.RefreshTournamentPresentation();
         }
 
-        if (tournamentReplaced || (changes
+        bool criteriaAffected = (changes
                 & (TournamentChangeType.CriteriaChanged
                 | TournamentChangeType.PairingsChanged
-                | TournamentChangeType.RoundChanged)) != 0)
-        {
-            CalculateCriteria();
+                | TournamentChangeType.RoundChanged)) != 0;
+
+        if (criteriaAffected) CalculateCriteria();
+
+        if (tournamentReplaced || criteriaAffected)
             _pairingListViewModel.RefreshCollection(Tournament.Rounds[Tournament.CurrentRound]);
-        }
 
         if (tournamentReplaced || (changes
                 & (TournamentChangeType.PlayersChanged

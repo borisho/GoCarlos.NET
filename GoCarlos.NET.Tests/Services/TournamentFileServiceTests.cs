@@ -15,6 +15,8 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Persistence;
 using GoCarlos.NET.Services.Impl;
 
 namespace GoCarlos.NET.Tests.Services;
@@ -40,6 +42,104 @@ public sealed class TournamentFileServiceTests : IDisposable
         catch (IOException)
         {
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Load_ReadsUtf8FileWithOrWithoutBom(bool withBom)
+    {
+        TournamentFileService service = new();
+        Tournament original = new(3) { Name = "Turnaj Dovčík – Žilina" };
+        string json = TournamentPersistence.Serialize(original);
+        await File.WriteAllTextAsync(_filePath, json, new System.Text.UTF8Encoding(withBom));
+
+        Tournament loaded = await service.LoadTournamentAsync(_filePath, null, CancellationToken.None);
+
+        Assert.Equal("Turnaj Dovčík – Žilina", loaded.Name);
+    }
+
+    [Fact]
+    public async Task Load_ContentAfterTournament_Throws()
+    {
+        TournamentFileService service = new();
+        string json = TournamentPersistence.Serialize(new Tournament(3));
+        await File.WriteAllTextAsync(_filePath, json + "{}");
+
+        await Assert.ThrowsAnyAsync<Newtonsoft.Json.JsonException>(
+            () => service.LoadTournamentAsync(_filePath, null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Save_WritesSameJsonAsSerialize_AsUtf8WithoutBom()
+    {
+        Tournament original = new(3) { Name = "Turnaj Dovčík – Žilina" };
+
+        await new TournamentFileService().SaveTournamentAsync(original, _filePath, null, CancellationToken.None);
+
+        byte[] written = await File.ReadAllBytesAsync(_filePath);
+        Assert.Equal(new System.Text.UTF8Encoding(false).GetBytes(TournamentPersistence.Serialize(original)), written);
+    }
+
+    [Fact]
+    public async Task Load_ReadThatNeverReturns_IsAbortedByCancel()
+    {
+        // A pipe that never sends data stands in for a read that hangs (network share, cloud file).
+        string pipeName = "GoCarlosTests_" + Guid.NewGuid().ToString("N");
+        using System.IO.Pipes.NamedPipeServerStream server = new(pipeName, System.IO.Pipes.PipeDirection.Out, 1,
+            System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
+        Task connected = server.WaitForConnectionAsync();
+
+        using var cts = new CancellationTokenSource();
+        Task<Tournament> load = new TournamentFileService().LoadTournamentAsync(@"\\.\pipe\" + pipeName, null, cts.Token);
+        await connected;
+        await Task.Delay(100);
+        cts.Cancel();
+
+        using var cts2 = new CancellationTokenSource();
+        Task finished = await Task.WhenAny(load, Task.Delay(TimeSpan.FromSeconds(10), cts2.Token));
+        cts2.Cancel();
+
+        Assert.Same(load, finished);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load);
+    }
+
+    [Fact]
+    public async Task Load_CalculatesDerivedCriteria()
+    {
+        TournamentFileService service = new();
+        Tournament original = new(2) { CurrentRound = 1 };
+        Player alice = TestExtensions.CreatePlayer("Alice", "Player", 2);
+        Player bob = TestExtensions.CreatePlayer("Bob", "Player", 2);
+        original.Players.Add(alice);
+        original.Players.Add(bob);
+        foreach (Round round in original.Rounds)
+        {
+            round.AddPlayer(alice);
+            round.AddPlayer(bob);
+        }
+
+        Pairing pairing = Assert.IsType<Pairing>(original.Rounds[0].AddPairing(alice, bob, 0, true, false));
+        pairing.Result = pairing.Black.Equals(alice) ? Result.BLACK_WON : Result.WHITE_WON;
+        original.CalculateCriteria(original.CriteriaRound);
+
+        await service.SaveTournamentAsync(original, _filePath, null, CancellationToken.None);
+        Tournament loaded = await service.LoadTournamentAsync(_filePath, null, CancellationToken.None);
+
+        foreach (Player expected in original.Players)
+        {
+            Player actual = Assert.Single(loaded.Players, p => p.Equals(expected));
+            Assert.Equal(expected.Points, actual.Points);
+            Assert.Equal(expected.Score, actual.Score);
+            Assert.Equal(expected.ScoreX, actual.ScoreX);
+            Assert.Equal(expected.SOS, actual.SOS);
+            Assert.Equal(expected.SOSOS, actual.SOSOS);
+            Assert.Equal(expected.SODOS, actual.SODOS);
+            Assert.Equal(expected.Place, actual.Place);
+            Assert.Equal(expected.SharedPlace, actual.SharedPlace);
+        }
+
+        Assert.Equal(1, Assert.Single(loaded.Players, p => p.Equals(alice)).Place);
     }
 
     [Fact]
@@ -107,7 +207,7 @@ public sealed class TournamentFileServiceTests : IDisposable
         TournamentFileService service = new(
             async (path, content, token) =>
             {
-                await File.WriteAllTextAsync(path, content[..(content.Length / 2)], CancellationToken.None);
+                await File.WriteAllBytesAsync(path, content[..(content.Length / 2)], CancellationToken.None);
                 cts.Cancel();
                 token.ThrowIfCancellationRequested();
             });
@@ -127,7 +227,7 @@ public sealed class TournamentFileServiceTests : IDisposable
         TournamentFileService service = new(
             async (path, content, _) =>
             {
-                await File.WriteAllTextAsync(path, content[..10], _);
+                await File.WriteAllBytesAsync(path, content[..10], _);
                 throw new IOException("Disk is full");
             });
 
@@ -252,7 +352,7 @@ public sealed class TournamentFileServiceTests : IDisposable
             async (path, content, _) =>
             {
                 tempPath = path;
-                await File.WriteAllTextAsync(path, content, _);
+                await File.WriteAllBytesAsync(path, content, _);
                 File.Delete(_filePath);
                 throw new IOException("Unable to move replacement");
             });

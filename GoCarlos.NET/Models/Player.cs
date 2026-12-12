@@ -47,10 +47,10 @@ public sealed class Player() : IEquatable<Player?>
 
     [JsonProperty] public Guid Guid { get; private set; } = Guid.NewGuid();
     [JsonProperty] public HashSet<sbyte> RoundsPlaying { get; } = [];
-    [JsonProperty] public Dictionary<sbyte, Player> Opponents { get; } = [];
-    [JsonProperty] public Dictionary<sbyte, Pairing> Pairings { get; } = [];
-    [JsonProperty] public Dictionary<sbyte, sbyte> ColorBalancer { get; } = [];
-    [JsonProperty] public Dictionary<sbyte, sbyte> PairingBalancer { get; } = [];
+    [JsonIgnore] public Dictionary<sbyte, Player> Opponents { get; } = [];
+    [JsonIgnore] public Dictionary<sbyte, Pairing> Pairings { get; } = [];
+    [JsonProperty(IsReference = false)] public Dictionary<sbyte, sbyte> ColorBalancer { get; } = [];
+    [JsonProperty(IsReference = false)] public Dictionary<sbyte, sbyte> PairingBalancer { get; } = [];
 
     public EGD_Data Data { get; set; } = new();
     [JsonIgnore] public string FullName { get => $"{Data.Last_Name} {Data.Name}"; }
@@ -76,16 +76,16 @@ public sealed class Player() : IEquatable<Player?>
 
     public int ByeBalancer { get; set; } = 0;
 
-    public bool SharedPlace { get; set; } = false;
-    public int Place { get; set; } = 0;
+    [JsonIgnore] public bool SharedPlace { get; set; } = false;
+    [JsonIgnore] public int Place { get; set; } = 0;
 
     public int StartScore { get; set; } = 0;
-    public decimal Points { get; set; } = 0M;
-    public decimal Score { get; set; } = 0M;
-    public decimal ScoreX { get; set; } = 0M;
-    public decimal SOS { get; set; } = 0M;
-    public decimal SOSOS { get; set; } = 0M;
-    public decimal SODOS { get; set; } = 0M;
+    [JsonIgnore] public decimal Points { get; set; } = 0M;
+    [JsonIgnore] public decimal Score { get; set; } = 0M;
+    [JsonIgnore] public decimal ScoreX { get; set; } = 0M;
+    [JsonIgnore] public decimal SOS { get; set; } = 0M;
+    [JsonIgnore] public decimal SOSOS { get; set; } = 0M;
+    [JsonIgnore] public decimal SODOS { get; set; } = 0M;
 
     private sbyte PlayedWhite(sbyte roundNumber) => ColorBalancer.TryGetValue(roundNumber, out sbyte w) ? w : (sbyte)0;
 

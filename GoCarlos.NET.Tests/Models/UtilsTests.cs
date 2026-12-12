@@ -53,7 +53,7 @@ public class UtilsTests
         Assert.Equal(Newtonsoft.Json.PreserveReferencesHandling.Objects, Utils.JsonSerializerSettings.PreserveReferencesHandling);
         Assert.Equal(Newtonsoft.Json.ReferenceLoopHandling.Serialize, Utils.JsonSerializerSettings.ReferenceLoopHandling);
         Assert.Equal(Newtonsoft.Json.Formatting.None, Utils.JsonSerializerSettings.Formatting);
-        Assert.Equal(256, Utils.JsonSerializerSettings.MaxDepth);
+        Assert.Equal(64, Utils.JsonSerializerSettings.MaxDepth);
         Assert.NotNull(Utils.Random);
     }
 

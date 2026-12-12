@@ -45,6 +45,7 @@ public interface ITournamentState
     /// <summary>
     /// Raises <see cref="TournamentStateChanged"/> for a replacement made by <see cref="TrySwap"/>
     /// Nothing is raised if <paramref name="tournament"/> has already been replaced again.
+    /// The replacement must already have its criteria calculated; handlers do not recalculate them.
     /// </summary>
     /// <param name="tournament"></param>
     void NotifyReplaced(Tournament tournament);

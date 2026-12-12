@@ -20,7 +20,9 @@ using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 
 namespace GoCarlos.NET.Persistence;
 
@@ -29,25 +31,79 @@ public static class TournamentPersistence
     public static TournamentSnapshot CreateSnapshot(Tournament tournament)
     {
         ArgumentNullException.ThrowIfNull(tournament);
-
-        string json = Serialize(tournament);
-        return new(Deserialize(json));
+        Validate(tournament);
+        return new(SerializeToUtf8(tournament));
     }
 
     public static Tournament Deserialize(string json)
     {
-        Tournament tournament = JsonConvert.DeserializeObject<Tournament>(json, Utils.JsonSerializerSettings)
+        ArgumentNullException.ThrowIfNull(json);
+        using StringReader reader = new(json);
+        return Deserialize(reader);
+    }
+
+    public static Tournament Deserialize(TextReader reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+
+        JsonSerializer serializer = JsonSerializer.Create(Utils.JsonSerializerSettings);
+        serializer.CheckAdditionalContent = true;
+
+        using JsonTextReader jsonReader = new(reader) { CloseInput = false };
+        Tournament tournament = serializer.Deserialize<Tournament>(jsonReader)
             ?? throw new JsonSerializationException("The selected file does not contain a tournament.");
 
-        Validate(tournament);
+        ValidateStructure(tournament);
+        IndexPlayerPairings(tournament);
+        ValidateReferences(tournament);
         return tournament;
     }
 
     public static string Serialize(Tournament tournament) =>
         JsonConvert.SerializeObject(tournament, Utils.JsonSerializerSettings);
 
+    public static ReadOnlyMemory<byte> SerializeToUtf8(Tournament tournament)
+    {
+        ArgumentNullException.ThrowIfNull(tournament);
+
+        MemoryStream buffer = new();
+        using (StreamWriter writer = new(buffer, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            bufferSize: 16 * 1024, leaveOpen: true))
+        using (JsonTextWriter jsonWriter = new(writer) { CloseOutput = false })
+        {
+            JsonSerializer.Create(Utils.JsonSerializerSettings).Serialize(jsonWriter, tournament);
+        }
+
+        return buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
+    }
+
+    private static void IndexPlayerPairings(Tournament tournament)
+    {
+        for (int i = 0; i < tournament.Rounds.Count; i++)
+        {
+            sbyte roundIndex = (sbyte)i;
+            foreach (Pairing pairing in tournament.Rounds[i].Pairings)
+            {
+                pairing.Black.Opponents.TryAdd(roundIndex, pairing.White);
+                pairing.Black.Pairings.TryAdd(roundIndex, pairing);
+                pairing.White.Opponents.TryAdd(roundIndex, pairing.Black);
+                pairing.White.Pairings.TryAdd(roundIndex, pairing);
+            }
+        }
+    }
+
     private static void Validate(Tournament tournament)
     {
+        ValidateStructure(tournament);
+        ValidateReferences(tournament);
+    }
+
+    private static void ValidateStructure(Tournament tournament)
+    {
+        if (tournament.NumberOfRounds is < 1 or > 10)
+            throw new JsonSerializationException("The tournament file " +
+                "contains an invalid number of rounds");
+
         try
         {
             tournament.ValidateRoundCollection();
@@ -76,15 +132,16 @@ public static class TournamentPersistence
         {
             throw new JsonSerializationException("The tournament file contains invalid tournament or round data.");
         }
+    }
 
+    private static void ValidateReferences(Tournament tournament)
+    {
         HashSet<Player> knownPlayers = [.. tournament.Players, tournament.ByePlayer];
         HashSet<Player> tournamentPlayers = [.. tournament.Players];
         if (tournamentPlayers.Contains(tournament.ByePlayer)
             || tournamentPlayers.Count != tournament.Players.Count
             || tournament.ByePlayer.Group != Group.Bye
             || knownPlayers.Any(player => player.RoundsPlaying is null
-                || player.Pairings is null
-                || player.Opponents is null
                 || player.RoundsPlaying.Any(roundNumber =>
                     roundNumber < 0 || roundNumber >= tournament.Rounds.Count)
                 || player.Pairings.Keys.Any(roundNumber => roundNumber < 0 || roundNumber >= tournament.Rounds.Count)
@@ -129,10 +186,11 @@ public static class TournamentPersistence
                 throw new JsonSerializationException("The tournament file contains invalid player or round references.");
             }
 
+            HashSet<Pairing> roundPairings = [.. round.Pairings];
             foreach (Player player in tournament.Players.Append(tournament.ByePlayer))
             {
                 if (player.Pairings.TryGetValue((sbyte)i, out Pairing? pairing)
-                    && (pairing is null || !round.Pairings.Contains(pairing) || !pairing.IsPlayerPaired(player)))
+                    && (pairing is null || !roundPairings.Contains(pairing) || !pairing.IsPlayerPaired(player)))
                 {
                     throw new JsonSerializationException("The tournament file contains invalid pairing references.");
                 }

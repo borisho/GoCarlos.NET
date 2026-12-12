@@ -23,11 +23,13 @@ using System.Linq;
 
 namespace GoCarlos.NET.Models;
 
+[JsonObject(IsReference = false)]
 [method: JsonConstructor]
 public class Tournament()
 {
-    [JsonProperty(nameof(Rounds))]
+    [JsonProperty(nameof(Rounds), NullValueHandling = NullValueHandling.Ignore)]
     private List<Round> _rounds = [];
+    private sbyte _numberOfRounds = 5;
 
     [JsonProperty]
     public Player ByePlayer { get; private set; } = new() { Group = Group.Bye };
@@ -63,9 +65,10 @@ public class Tournament()
     public sbyte CurrentRound { get; set; } = 0;
     [JsonIgnore]
     public sbyte CriteriaRound => CountCurrentRound ? (sbyte)(CurrentRound + 1) : CurrentRound;
+    [JsonIgnore]
     public sbyte NumberOfRounds
     {
-        get;
+        get => _numberOfRounds;
         set
         {
             if (value < 1)
@@ -78,10 +81,17 @@ public class Tournament()
                 throw new ArgumentException("Number of rounds must be at most 10!");
             }
 
-            field = value;
+            _numberOfRounds = value;
             AddOrRemoveRounds();
         }
-    } = 5;
+    }
+
+    [JsonProperty(nameof(NumberOfRounds))]
+    private sbyte StoredNumberOfRounds
+    {
+        get => _numberOfRounds;
+        set => _numberOfRounds = value;
+    }
 
     public bool AutomaticTopGroupBar { get; set; } = true;
     public decimal SuperGroupGap { get; set; } = 2M;

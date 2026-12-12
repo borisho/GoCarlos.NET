@@ -34,18 +34,18 @@ public sealed class TournamentFileService : ITournamentFileService
     internal const int ProgressAtQuarter = 25;
     internal const int ProgressCompleted = 100;
 
-    private readonly Func<string, string, CancellationToken, Task> _writeAsync;
+    private readonly Func<string, ReadOnlyMemory<byte>, CancellationToken, Task> _writeAsync;
     private readonly TimeSpan _timeout;
 
     public TournamentFileService(
-        Func<string, string, CancellationToken, Task>? writeAsync = null,
+        Func<string, ReadOnlyMemory<byte>, CancellationToken, Task>? writeAsync = null,
         TimeSpan? timeout = null)
     {
         TimeSpan effectiveTimeout = timeout ?? DefaultTimeout;
         if (effectiveTimeout <= TimeSpan.Zero && effectiveTimeout != Timeout.InfiniteTimeSpan)
             throw new ArgumentOutOfRangeException(nameof(timeout), timeout, "Timeout must be positive or infinite.");
 
-        _writeAsync = writeAsync ?? File.WriteAllTextAsync;
+        _writeAsync = writeAsync ?? ((path, bytes, token) => File.WriteAllBytesAsync(path, bytes, token));
         _timeout = effectiveTimeout;
     }
 
@@ -58,19 +58,32 @@ public sealed class TournamentFileService : ITournamentFileService
         cancellation.ThrowIfCancellationRequested();
 
         progress?.Report(ProgressStarted);
-        return await RunWithTimeoutAsync(async internalToken =>
+        return await RunWithTimeoutAsync(internalToken =>
         {
             progress?.Report(ProgressAtQuarter);
-            string json = await File.ReadAllTextAsync(path, internalToken);
+            Tournament loaded = ReadTournament(path, internalToken);
 
             progress?.Report(ProgressAtQuarter * 3);
-            Tournament loaded = TournamentPersistence.Deserialize(json);
-
             internalToken.ThrowIfCancellationRequested();
-            progress?.Report(ProgressCompleted);
 
-            return loaded;
+            loaded.CalculateCriteria(loaded.CriteriaRound);
+            internalToken.ThrowIfCancellationRequested();
+
+            progress?.Report(ProgressCompleted);
+            return Task.FromResult(loaded);
         }, cancellation);
+    }
+
+    private static Tournament ReadTournament(string path, CancellationToken cancellation)
+    {
+        const int BufferSize = 16 * 1024;
+        cancellation.ThrowIfCancellationRequested();
+
+        using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        using CancellableReadStream stream = new(file, cancellation);
+        using StreamReader reader = new(stream, bufferSize: BufferSize);
+        return TournamentPersistence.Deserialize(reader);
     }
 
     public async Task SaveTournamentAsync(
@@ -89,12 +102,10 @@ public sealed class TournamentFileService : ITournamentFileService
         await RunWithTimeoutAsync(async internalToken =>
         {
             progress?.Report(ProgressAtQuarter);
-            string json = TournamentPersistence.Serialize(snapshot.Tournament);
-
             internalToken.ThrowIfCancellationRequested();
             progress?.Report(ProgressAtQuarter * 3);
 
-            await WriteAtomicallyAsync(path, json, internalToken);
+            await WriteAtomicallyAsync(path, snapshot.Utf8Json, internalToken);
             progress?.Report(ProgressCompleted);
             return true;
         }, cancellation);
@@ -110,7 +121,7 @@ public sealed class TournamentFileService : ITournamentFileService
         return await Task.Run(() => operation(linked.Token), linked.Token);
     }
 
-    private async Task WriteAtomicallyAsync(string path, string content, CancellationToken cancellationToken)
+    private async Task WriteAtomicallyAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
         string fullPath = Path.GetFullPath(path);
         string directory = Path.GetDirectoryName(fullPath) ?? throw new IOException("Neplatná cesta k súboru: " + path);
