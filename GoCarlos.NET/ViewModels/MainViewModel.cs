@@ -69,7 +69,8 @@ public partial class MainViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(egdService);
 
         if (!ReferenceEquals(persistenceViewModel.TournamentState, tournamentState))
-            throw new ArgumentException("The persistence view model must use the same tournament state.");
+            throw new ArgumentException("The persistence view model must use the same tournament state.",
+                nameof(persistenceViewModel));
 
         _tournamentExportService = tournamentExportService;
         _persistenceViewModel = persistenceViewModel;

@@ -19,7 +19,7 @@ using GoCarlos.NET.Services.Api;
 
 namespace GoCarlos.NET.Tests;
 
-public static class TournamentStateTestExtensions
+public static class TestExtensions
 {
     public static void Replace(this ITournamentState state, Tournament tournament)
     {
@@ -27,4 +27,16 @@ public static class TournamentStateTestExtensions
 
         if (state.TrySwap(tournament)) state.NotifyReplaced(tournament);
     }
+
+    public static Player CreatePlayer(
+        string name,
+        string lastName,
+        sbyte numberOfRounds = 5) =>
+        new(new EGD_Data
+        {
+            Name = name,
+            Last_Name = lastName,
+            Grade = "1d",
+            Gor = "2100"
+        }, numberOfRounds);
 }

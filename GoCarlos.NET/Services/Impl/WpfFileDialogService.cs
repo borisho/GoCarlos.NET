@@ -37,7 +37,7 @@ public sealed class WpfFileDialogService : IFileDialogService
 
     public string? PickTournamentFileToSave()
     {
-        OpenFileDialog dialog = new()
+        SaveFileDialog dialog = new()
         {
             Title = "Uložiť turnaj do",
             DefaultExt = ".json",

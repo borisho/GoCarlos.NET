@@ -17,6 +17,7 @@
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
+using GoCarlos.NET.Persistence;
 using Newtonsoft.Json;
 
 namespace GoCarlos.NET.Tests.Models;
@@ -81,7 +82,7 @@ public class TournamentTests
         for (int i = 0; i < tournament.Rounds.Count; i++)
             Assert.Equal(i, tournament.Rounds[i].RoundIndex);
 
-        IList<Round> mutableView = Assert.IsAssignableFrom<IList<Round>>(tournament.Rounds);
+        IList<Round> mutableView = Assert.IsType<IList<Round>>(tournament.Rounds, exactMatch: false);
         Assert.Throws<NotSupportedException>(() => mutableView.Add(new(99)));
     }
 
@@ -738,5 +739,51 @@ public class TournamentTests
         Assert.DoesNotContain(player, tournament.Players);
         Assert.All(tournament.Rounds, r => Assert.DoesNotContain(player, r.Players));
         Assert.False(tournament.RemovePlayer(player));
+    }
+
+    [Theory]
+    [InlineData(false, 0, 0)]
+    [InlineData(true, 0, 1)]
+    [InlineData(false, 3, 3)]
+    [InlineData(true, 3, 4)]
+    public void CriteriaRound_IncludesCurrentRoundOnlyWhenCounted(bool countCurrentRound, sbyte currentRound, sbyte expected)
+    {
+        Tournament t = new(5) { CountCurrentRound = countCurrentRound, CurrentRound = currentRound };
+
+        Assert.Equal(expected, t.CriteriaRound);
+    }
+
+    [Fact]
+    public void CriteriaRound_IsNotSerialized()
+    {
+        string json = JsonConvert.SerializeObject(new Tournament(5) { CountCurrentRound = true });
+
+        Assert.DoesNotContain(nameof(Tournament.CriteriaRound), json);
+    }
+
+    [Theory]
+    [InlineData(4, 2, 1)]
+    [InlineData(2, 3, 2)]
+    [InlineData(1, 10, 1)]
+    public void ApplySettings_FewerRounds_ClampsCurrentRound(sbyte currentRound, sbyte numberOfRounds, sbyte expected)
+    {
+        Tournament t = new(5) { CurrentRound = currentRound };
+
+        t.ApplySettings(TournamentSettings.FromTournament(t) with { NumberOfRounds = numberOfRounds });
+
+        Assert.Equal(expected, t.CurrentRound);
+        Assert.Equal(numberOfRounds, t.Rounds.Count);
+    }
+
+    [Fact]
+    public void Deserialize_LastRoundOfLongTournament_KeepsCurrentRound()
+    {
+        Tournament source = new(10) { CurrentRound = 8 };
+
+        Tournament loaded = TournamentPersistence.Deserialize(
+            TournamentPersistence.Serialize(source));
+
+        Assert.Equal((sbyte)8, loaded.CurrentRound);
+        Assert.Equal((sbyte)10, loaded.NumberOfRounds);
     }
 }
