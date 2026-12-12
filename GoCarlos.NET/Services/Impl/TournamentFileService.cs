@@ -113,10 +113,10 @@ public sealed class TournamentFileService : ITournamentFileService
     public async Task<Tournament> LoadTournamentAsync(
         string path,
         IProgress<int>? progress,
-        CancellationToken cancellation)
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        cancellation.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         progress?.Report(ProgressStarted);
         return await RunWithTimeoutAsync(internalToken =>
@@ -132,7 +132,7 @@ public sealed class TournamentFileService : ITournamentFileService
 
             progress?.Report(ProgressCompleted);
             return Task.FromResult(loaded);
-        }, cancellation);
+        }, cancellationToken);
     }
 
     /// <summary>
@@ -165,11 +165,11 @@ public sealed class TournamentFileService : ITournamentFileService
         Tournament tournament,
         string path,
         IProgress<int>? progress,
-        CancellationToken cancellation)
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(tournament);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        cancellation.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         progress?.Report(ProgressStarted);
 
@@ -183,7 +183,7 @@ public sealed class TournamentFileService : ITournamentFileService
             await WriteAtomicallyAsync(path, snapshot.Utf8Json, internalToken);
             progress?.Report(ProgressCompleted);
             return true;
-        }, cancellation);
+        }, cancellationToken);
     }
 
     /// <summary>
