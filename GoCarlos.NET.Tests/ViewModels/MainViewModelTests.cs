@@ -528,21 +528,22 @@ public class MainViewModelTests
         Action<string>? showPairingError = null,
         Func<string, string, bool>? confirm = null)
     {
-        TestDialogService dialogService = new()
+        TestDialogService dialogService = new();
+        TestNotificationService notificationService = new()
         {
             OnError = showPairingError ?? showPersistenceError,
             OnConfirm = confirm
         };
 
         TournamentState state = new(new Tournament(5));
-        IPairingService pairingService = new PairingService(dialogService);
+        IPairingService pairingService = new PairingService(notificationService);
         return new MainViewModel(
             new TournamentExportService(),
-            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, dialogService),
+            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService),
             state,
             pairingService,
             dialogService,
-            new TestNotificationService(),
+            notificationService,
             new TestEgdSelectionDialogService(),
             new TestEgdService());
     }
@@ -558,14 +559,15 @@ public class MainViewModelTests
         ITournamentState state)
     {
         TestDialogService dialogService = new();
-        IPairingService pairingService = new PairingService(dialogService);
+        TestNotificationService notificationService = new();
+        IPairingService pairingService = new PairingService(notificationService);
         return new MainViewModel(
             exportService,
-            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, dialogService),
+            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService),
             state,
             pairingService,
             dialogService,
-            new TestNotificationService(),
+            notificationService,
             new TestEgdSelectionDialogService(),
             new TestEgdService());
     }
@@ -574,17 +576,19 @@ public class MainViewModelTests
     public void Constructor_PersistenceWithDifferentState_Throws()
     {
         TestDialogService dialogService = new();
+        TestNotificationService notificationService = new();
         TournamentState state = new(new Tournament(5));
         PersistenceViewModel otherPersistence = new(
-            new FakeTournamentFileService(), new FakeFileDialogService(), new TournamentState(new Tournament(5)), dialogService);
+            new FakeTournamentFileService(), new FakeFileDialogService(),
+            new TournamentState(new Tournament(5)), notificationService);
 
         ArgumentException ex = Assert.Throws<ArgumentException>(() => new MainViewModel(
             new TournamentExportService(),
             otherPersistence,
             state,
-            new PairingService(dialogService),
+            new PairingService(notificationService),
             dialogService,
-            new TestNotificationService(),
+            notificationService,
             new TestEgdSelectionDialogService(),
             new TestEgdService()));
         Assert.Equal("persistenceViewModel", ex.ParamName);

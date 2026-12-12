@@ -26,7 +26,7 @@ namespace GoCarlos.NET.Services.Impl;
 public class PairingService : IPairingService
 {
     private readonly Func<string, string, bool> _confirmCollision;
-    public PairingService(IDialogService service)
+    public PairingService(INotificationService service)
     {
         ArgumentNullException.ThrowIfNull(service);
         _confirmCollision = service.Confirm;

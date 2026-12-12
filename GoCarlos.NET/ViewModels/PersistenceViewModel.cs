@@ -37,24 +37,24 @@ public partial class PersistenceViewModel : ObservableObject
     private readonly ITournamentFileService _tournamentFileService;
     private readonly IFileDialogService _fileDialogService;
     private readonly ITournamentState _tournamentState;
-    private readonly IDialogService _dialogService;
+    private readonly INotificationService _notificationService;
     private readonly PersistenceCoordinator _coordinator = new();
 
     public PersistenceViewModel(
         ITournamentFileService tournamentFileService,
         IFileDialogService fileDialogService,
         ITournamentState tournamentState,
-        IDialogService dialogService)
+        INotificationService notificationService)
     {
         ArgumentNullException.ThrowIfNull(tournamentFileService);
         ArgumentNullException.ThrowIfNull(fileDialogService);
         ArgumentNullException.ThrowIfNull(tournamentState);
-        ArgumentNullException.ThrowIfNull(dialogService);
+        ArgumentNullException.ThrowIfNull(notificationService);
 
         _tournamentFileService = tournamentFileService;
         _fileDialogService = fileDialogService;
         _tournamentState = tournamentState;
-        _dialogService = dialogService;
+        _notificationService = notificationService;
     }
 
     [ObservableProperty]
@@ -79,7 +79,7 @@ public partial class PersistenceViewModel : ObservableObject
     [RelayCommand]
     private async Task<bool> CreateNewTournament()
     {
-        if (!_dialogService.Confirm("Vytvoriť nový turnaj? Neuložené zmeny budú stratené!",
+        if (!_notificationService.Confirm("Vytvoriť nový turnaj? Neuložené zmeny budú stratené!",
             "Vytvoriť nový turnaj")) return false;
         using GoCarlosBarrier barrier = _coordinator.AcquireBarrier();
         await barrier.ActivePersistence;
@@ -174,7 +174,7 @@ public partial class PersistenceViewModel : ObservableObject
         });
     }
 
-    public Task<bool> RequestCloseAsync() => _coordinator.RequestCloseAsync(() => _dialogService.Confirm(
+    public Task<bool> RequestCloseAsync() => _coordinator.RequestCloseAsync(() => _notificationService.Confirm(
         "Ukončiť program? Neuložené zmeny budú stratené!", "Ukončiť program"));
 
     private async Task RunPersistenceOperationAsync(string status, Func<CancellationToken, Task> operation)
@@ -198,5 +198,5 @@ public partial class PersistenceViewModel : ObservableObject
 
     private void UpdatePersistenceProgress(int progress) => PersistenceProgress = Math.Clamp(progress, 0, 100);
 
-    private void ShowError(string message) => _dialogService.ShowError(message, "Chyba!");
+    private void ShowError(string message) => _notificationService.ShowError(message, "Chyba!");
 }

@@ -307,7 +307,9 @@ public class PlayerWindowViewModelTests
     {
         public List<string> Errors { get; } = [];
         public List<string> Warnings { get; } = [];
-        public void ShowError(string message) => Errors.Add(message);
-        public void ShowWarning(string message) => Warnings.Add(message);
+        public void ShowError(string message, string title = "Chyba") => Errors.Add(message);
+        public void ShowWarning(string message, string title = "Upozornenie") => Warnings.Add(message);
+        public void ShowMessage(string message, string title) { }
+        public bool Confirm(string message, string title) => true;
     }
 }

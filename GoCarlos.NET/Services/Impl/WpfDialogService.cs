@@ -17,12 +17,11 @@
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.ViewModels;
 using System;
-using System.Windows;
 
 namespace GoCarlos.NET.Services.Impl;
 
 /// <summary>
-/// Provides WPF implementations of application window and message dialog operations.
+/// WPF implementations of <see cref="IDialogService"/> that opens the application windows.
 /// </summary>
 public sealed class WpfDialogService : IDialogService
 {
@@ -62,16 +61,4 @@ public sealed class WpfDialogService : IDialogService
         SettingsWindow window = new(viewModel);
         window.ShowDialog();
     }
-
-    /// <inheritdoc/>
-    public bool Confirm(string message, string title) => MessageBox.Show(message, title,
-        MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
-
-    /// <inheritdoc/>
-    public void ShowError(string message, string title) => MessageBox.Show(message, title,
-        MessageBoxButton.OK, MessageBoxImage.Error);
-
-    /// <inheritdoc/>
-    public void ShowMessage(string message, string title) => MessageBox.Show(message, title,
-        MessageBoxButton.OK, MessageBoxImage.Information);
 }

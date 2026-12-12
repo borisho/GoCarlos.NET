@@ -22,24 +22,27 @@ namespace GoCarlos.NET.Tests;
 
 public sealed class TestDialogService : IDialogService
 {
-    public Action<string>? OnError { get; set; }
-    public Func<string, string, bool>? OnConfirm { get; set; }
     public SettingsViewModel? LastSettingsViewModel { get; private set; }
-
     public void ShowPlayerDialog(PlayerWindowViewModel viewModel, string title, bool modal) { }
     public void ShowPairingDialog(PairingViewModel viewModel) { }
     public void ShowSettingsDialog(SettingsViewModel viewModel) => LastSettingsViewModel = viewModel;
-    public bool Confirm(string message, string title) => OnConfirm?.Invoke(message, title) ?? true;
-    public void ShowError(string message, string title) => OnError?.Invoke(message);
-    public void ShowMessage(string message, string title) { }
 }
 
 public sealed class TestNotificationService : INotificationService
 {
+    public Action<string>? OnError { get; set; }
+    public Func<string, string, bool>? OnConfirm { get; set; }
     public List<string> Errors { get; } = [];
     public List<string> Warnings { get; } = [];
-    public void ShowError(string message) => Errors.Add(message);
-    public void ShowWarning(string message) => Warnings.Add(message);
+    public List<string> Messages { get; } = [];
+    public void ShowError(string message, string title = "Chyba")
+    {
+        Errors.Add(message);
+        OnError?.Invoke(message);
+    }
+    public void ShowWarning(string message, string title = "Upozornenie") => Warnings.Add(message);
+    public void ShowMessage(string message, string title) => Messages.Add(message);
+    public bool Confirm(string message, string title) => OnConfirm?.Invoke(message, title) ?? true;
 }
 
 public sealed class TestEgdService : IEgdService

@@ -93,7 +93,7 @@ public partial class MainViewModel : ObservableObject
             _dialogService,
             () => _tournamentState.NotifyChanged(TournamentChangeType.CriteriaChanged
             | TournamentChangeType.PairingsChanged),
-            message => _dialogService.ShowError(message, "Chyba párovania!"));
+            message => notificationService.ShowError(message, "Chyba párovania!"));
 
         _roundViewModel = new RoundViewModel(_tournamentState, RefreshRound);
         _roundViewModel.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Title));
