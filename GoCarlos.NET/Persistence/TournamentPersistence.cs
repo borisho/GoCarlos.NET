@@ -101,8 +101,10 @@ public static class TournamentPersistence
     private static void ValidateStructure(Tournament tournament)
     {
         if (tournament.NumberOfRounds is < 1 or > 10)
+        {
             throw new JsonSerializationException("The tournament file " +
-                "contains an invalid number of rounds");
+                "contains an invalid number of rounds.");
+        }
 
         try
         {

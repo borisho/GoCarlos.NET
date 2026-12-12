@@ -96,9 +96,9 @@ public sealed class TournamentFileServiceTests : IDisposable
         await Task.Delay(100);
         cts.Cancel();
 
-        using var cts2 = new CancellationTokenSource();
-        Task finished = await Task.WhenAny(load, Task.Delay(TimeSpan.FromSeconds(10), cts2.Token));
-        cts2.Cancel();
+        using var timeoutCts = new CancellationTokenSource();
+        Task finished = await Task.WhenAny(load, Task.Delay(TimeSpan.FromSeconds(10), timeoutCts.Token));
+        timeoutCts.Cancel();
 
         Assert.Same(load, finished);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load);
