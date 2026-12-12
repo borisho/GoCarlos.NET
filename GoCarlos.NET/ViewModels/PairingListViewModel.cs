@@ -33,18 +33,42 @@ using System.Windows.Data;
 
 namespace GoCarlos.NET.ViewModels;
 
+/// <summary>
+/// View model for the pairings of the current round and the players who are not paired yet.
+/// It generates, edits and deletes pairings.
+/// </summary>
+/// <remarks>
+/// Changes are made directly to the current <see cref="Round"/>. Afterwards the refresh callback passed to
+/// the constructor is called, which reports the change to the shared tournament state.
+/// </remarks>
 public sealed partial class PairingListViewModel : ObservableObject
 {
     private readonly ITournamentState _tournamentState;
     private readonly IPairingService _pairingService;
     private readonly IDialogService _dialogService;
 
+    /// <summary>
+    /// Called after the current round was changed, so the whole view is refreshed.
+    /// </summary>
     private readonly Action _refreshCurrentRound;
+
+    /// <summary>
+    /// Shows a pairing error to the user.
+    /// </summary>
     private readonly Action<string> _showPairingError;
 
     private readonly ObservableCollection<PairingViewModel> _pairings = [];
     private readonly ObservableCollection<PlayerViewModel> _unpairedPlayers = [];
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PairingListViewModel"/> class and loads the current round.
+    /// </summary>
+    /// <param name="tournamentState">The shared state that holds the open tournament.</param>
+    /// <param name="pairingService">Generates pairings.</param>
+    /// <param name="dialogService">Opens the pairing window.</param>
+    /// <param name="refreshCurrentRound">Called after the current round was changed.</param>
+    /// <param name="showPairingError">Shows a pairing error to the user.</param>
+    /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
     public PairingListViewModel(
         ITournamentState tournamentState,
         IPairingService pairingService,
@@ -74,18 +98,51 @@ public sealed partial class PairingListViewModel : ObservableObject
         RefreshCollection(_tournamentState.Tournament.Rounds[_tournamentState.Tournament.CurrentRound]);
     }
 
+    /// <summary>
+    /// Gets the pairings of the current round, sorted by board number.
+    /// </summary>
     public ICollectionView PairingData { get; }
+
+    /// <summary>
+    /// Gets the players without a pairing in the current round, sorted by score and then by rating, highest first.
+    /// </summary>
     public ICollectionView UnpairedPlayers { get; }
 
+    /// <summary>
+    /// Gets or sets the pairing selected in the list, or <see langword="null"/> if none is selected.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedPairing), nameof(SelectedPairingIsBye))]
     [NotifyCanExecuteChangedFor(nameof(EditPairingResultCommand))]
     public partial PairingViewModel? SelectedPairing { get; set; }
 
+    /// <summary>
+    /// Gets a value indicating whether a pairing is selected.
+    /// </summary>
     public bool HasSelectedPairing => SelectedPairing is not null;
+
+    /// <summary>
+    /// Gets <see cref="Visibility.Visible"/> when a pairing is selected and white is not the BYE player;
+    /// otherwise <see cref="Visibility.Collapsed"/>.
+    /// </summary>
     public Visibility SelectedPairingIsBye => SelectedPairing is not null && SelectedPairing
         .Pairing.White.Group != Group.Bye ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Gets the pairing view models of the current round, unsorted.
+    /// </summary>
     public IEnumerable<PairingViewModel> Pairings => _pairings;
+
+    /// <summary>
+    /// Rebuilds the pairing and unpaired player lists from <paramref name="round"/>.
+    /// </summary>
+    /// <remarks>
+    /// New view models are created for all items. The selected pairing is selected again if it still exists.
+    /// </remarks>
+    /// <param name="round">The round to show.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="round"/> is <see langword="null"/>.
+    /// </exception>
     public void RefreshCollection(Round round)
     {
         ArgumentNullException.ThrowIfNull(round);
@@ -108,6 +165,13 @@ public sealed partial class PairingListViewModel : ObservableObject
             => ReferenceEquals(pvm.Pairing, selectedPairing));
     }
 
+    /// <summary>
+    /// Pairs all unpaired players with the original GoCarlos (MSR) algorithm.
+    /// </summary>
+    /// <remarks>
+    /// The BYE player is added when the number of players is odd. The pairings are added with fixed
+    /// handicap settings instead of the tournament's. Errors are shown to the user.
+    /// </remarks>
     [RelayCommand]
     private void MakeMsrPairings()
     {
@@ -142,12 +206,18 @@ public sealed partial class PairingListViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Pairs all unpaired players with the tournament's pairing settings.
+    /// </summary>
     [RelayCommand]
     private void MakePairings()
     {
         MakePairings([.. _unpairedPlayers.Select(pvm => pvm.Player)]);
     }
 
+    /// <summary>
+    /// Removes all pairings of the current round.
+    /// </summary>
     [RelayCommand]
     private void DropPairings()
     {
@@ -159,6 +229,11 @@ public sealed partial class PairingListViewModel : ObservableObject
         _refreshCurrentRound();
     }
 
+
+    /// <summary>Pairs only the unpaired players selected in the list.</summary>
+    /// <param name="obj">
+    /// The selected items of the list, as an <see cref="IList"/> of <see cref="PlayerViewModel"/>.
+    /// </param>
     [RelayCommand]
     private void MakePairingSelection(object? obj)
     {
@@ -168,6 +243,14 @@ public sealed partial class PairingListViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Pairs <paramref name="playersToPair"/> with the tournament's pairing settings and adds the pairings to the current round.
+    /// </summary>
+    /// <remarks>
+    /// The players are ordered by the tournament criteria, and the BYE player is added when the number is odd.
+    /// Nothing happens if the list is empty or the user cancels. Errors are shown to the user.
+    /// </remarks>
+    /// <param name="playersToPair">The players to pair.</param>
     private void MakePairings(List<Player> playersToPair)
     {
         if (playersToPair.Count == 0) return;
@@ -217,6 +300,9 @@ public sealed partial class PairingListViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Opens the pairing window for the selected pairing and refreshes the view when it closes.
+    /// </summary>
     [RelayCommand]
     private void EditSelectedPairing()
     {
@@ -225,6 +311,9 @@ public sealed partial class PairingListViewModel : ObservableObject
         _refreshCurrentRound();
     }
 
+    /// <summary>
+    /// Swaps black and white in the selected pairing.
+    /// </summary>
     [RelayCommand]
     private void SwapColors()
     {
@@ -232,6 +321,10 @@ public sealed partial class PairingListViewModel : ObservableObject
         _refreshCurrentRound();
     }
 
+    /// <summary>
+    /// Sets the result of <paramref name="pairing"/> to the next value in the result cycle.
+    /// </summary>
+    /// <param name="pairing">The pairing to change. BYE pairings are ignored.</param>
     [RelayCommand(CanExecute = nameof(CanEditPairingResult))]
     private void EditPairingResult(PairingViewModel? pairing)
     {
@@ -241,6 +334,11 @@ public sealed partial class PairingListViewModel : ObservableObject
         _refreshCurrentRound();
     }
 
+    /// <summary>Determines whether the result of <paramref name="pairing"/> can be changed.</summary>
+    /// <param name="pairing">The pairing to check.</param>
+    /// <returns>
+    /// <see langword="true"/> if <paramref name="pairing"/> is not <see langword="null"/> and neither player is the BYE player.
+    /// </returns>
     private static bool CanEditPairingResult(PairingViewModel? pairing)
     {
         return pairing is not null
@@ -248,6 +346,9 @@ public sealed partial class PairingListViewModel : ObservableObject
             && pairing.Pairing.White.Group != Group.Bye;
     }
 
+    /// <summary>
+    /// Deletes the selected pairing.
+    /// </summary>
     [RelayCommand]
     private void DeleteSelectedPairing()
     {
@@ -255,6 +356,12 @@ public sealed partial class PairingListViewModel : ObservableObject
             DeletePairingViewModel(SelectedPairing);
     }
 
+    /// <summary>
+    /// Removes the pairing from the current round and renumbers the boards.
+    /// </summary>
+    /// <param name="pairing">
+    /// The pairing to remove. Nothing happens if it is not in the current round.
+    /// </param>
     private void DeletePairingViewModel(PairingViewModel pairing)
     {
         Tournament tournament = _tournamentState.Tournament;
@@ -266,12 +373,20 @@ public sealed partial class PairingListViewModel : ObservableObject
         _refreshCurrentRound();
     }
 
+    /// <summary>
+    /// Handles <see cref="PairingViewModel.DeletePairingRequested"/> by deleting the pairing that raised it.
+    /// </summary>
+    /// <param name="sender">The pairing view model.</param>
+    /// <param name="args">Not used.</param>
     private void OnSelectedPairingDelete(object? sender, EventArgs args)
     {
         if (sender is PairingViewModel pairing)
             DeletePairingViewModel(pairing);
     }
 
+    /// <summary>
+    /// Unsubscribes from all pairing view models and clears the list.
+    /// </summary>
     private void ClearPairingViewModels()
     {
         foreach (PairingViewModel pairing in _pairings)
@@ -280,6 +395,12 @@ public sealed partial class PairingListViewModel : ObservableObject
         _pairings.Clear();
     }
 
+    /// <summary>
+    /// Logs an unexpected pairing error and shows it to the user.
+    /// </summary>
+    /// <param name="ex">
+    /// The exception thrown by the pairing generator.
+    /// </param>
     private void HandlePairingError(Exception ex)
     {
         Trace.TraceError("Pairing generation failed: {0}", ex);
