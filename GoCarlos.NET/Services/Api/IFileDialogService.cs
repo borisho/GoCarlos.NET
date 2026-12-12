@@ -16,17 +16,30 @@
 
 namespace GoCarlos.NET.Services.Api;
 
+/// <summary>
+/// Abstracts the file pickers used to open and save tournament files.
+/// Using an interface keeps view models independent of the UI framework and allows test fakes.
+/// </summary>
+/// <remarks>
+/// Implementations may show modal UI, so they should be called on the UI thread.
+/// They only return a path selected by the user. They do not read or write files.
+/// </remarks>
 public interface IFileDialogService
 {
     /// <summary>
-    /// Asks the user for a tournament file to load.
+    /// Asks the user to select an existing tournament file to load.
     /// </summary>
-    /// <returns><c>null</c> if cancelled</returns>
+    /// <returns>
+    /// The full path of the selected file, or <see langword="null"/> if the user cancelled the dialog.
+    /// </returns>
     string? PickTournamentFileToOpen();
 
     /// <summary>
-    /// Asks the user where to save the tournament.
+    /// Asks the user to choose the file path where the tournament should be saved.
     /// </summary>
-    /// <returns><c>null</c> if cancelled</returns>
+    /// <returns>
+    /// The full path of the target file, or <see langword="null"/> if the user cancelled the dialog.
+    /// The file may not exist yet.
+    /// </returns>
     string? PickTournamentFileToSave();
 }
