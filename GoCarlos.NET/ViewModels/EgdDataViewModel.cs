@@ -20,6 +20,14 @@ using System;
 
 namespace GoCarlos.NET.ViewModels;
 
+/// <summary>
+/// Bindable copy of an <see cref="EGD_Data"/> record from the European Go Database (EGD),
+/// used by the player window to show and edit player data.
+/// </summary>
+/// <remarks>
+/// The property names match <see cref="EGD_Data"/> and the EGD JSON fields. All values are strings,
+/// as returned by the EGD, and are never <see langword="null"/>.
+/// </remarks>
 public partial class EgdDataViewModel : ObservableObject
 {
     [ObservableProperty]
@@ -52,6 +60,11 @@ public partial class EgdDataViewModel : ObservableObject
     [ObservableProperty]
     public partial string EGF_Placement { get; set; } = string.Empty;
 
+
+    /// <summary>Gets or sets the player's EGD rating (GoR).</summary>
+    /// <remarks>
+    /// Changing it also raises <see cref="ObservableObject.PropertyChanged"/> for <see cref="RatingGrade"/>.
+    /// </remarks>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RatingGrade))]
     public partial string Gor { get; set; } = string.Empty;
@@ -80,13 +93,28 @@ public partial class EgdDataViewModel : ObservableObject
     [ObservableProperty]
     public partial string Real_Name { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="EgdDataViewModel"/> class with empty values.
+    /// </summary>
     public EgdDataViewModel() { }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="EgdDataViewModel"/> class with values copied from <paramref name="data"/>.
+    /// </summary>
+    /// <param name="data">The EGD record to copy.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.</exception>
     public EgdDataViewModel(EGD_Data data)
     {
         ApplyForm(data);
     }
 
+
+    /// <summary>
+    /// Gets the grade that matches <see cref="Gor"/>, for example <c>3k</c>.
+    /// </summary>
+    /// <remarks>
+    /// If <see cref="Gor"/> is not a whole number, the grade for the lowest rating is returned.
+    /// </remarks>
     public string RatingGrade
     {
         get
@@ -96,6 +124,13 @@ public partial class EgdDataViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Copies all values from <paramref name="data"/> into this view model, raising change notifications.
+    /// </summary>
+    /// <param name="data">The EGD record to copy.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="data"/> is <see langword="null"/>.
+    /// </exception>
     public void ApplyForm(EGD_Data data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -121,6 +156,13 @@ public partial class EgdDataViewModel : ObservableObject
         Real_Name = data.Real_Name;
     }
 
+
+    /// <summary>
+    /// Creates a new <see cref="EGD_Data"/> record with the current values.
+    /// </summary>
+    /// <returns>
+    /// A new record. Later changes to this view model do not affect it.
+    /// </returns>
     public EGD_Data ToEgdData() => new()
     {
         Retcode = Retcode,
