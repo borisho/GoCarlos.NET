@@ -26,8 +26,18 @@ using System.Text;
 
 namespace GoCarlos.NET.Persistence;
 
+/// <summary>
+/// Serializes, deserializes, and validates tournament data stored as JSON.
+/// </summary>
 public static class TournamentPersistence
 {
+    /// <summary>
+    /// Creates a validated UTF-8 JSON snapshot of a tournament.
+    /// </summary>
+    /// <param name="tournament">The tournament to validate and serialize.</param>
+    /// <returns>A snapshot containing UTF-8 JSON without a byte-order mark.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="tournament"/> is <see langword="null"/>.</exception>
+    /// <exception cref="JsonSerializationException">The tournament contains invalid structure or references.</exception>
     public static TournamentSnapshot CreateSnapshot(Tournament tournament)
     {
         ArgumentNullException.ThrowIfNull(tournament);
@@ -35,6 +45,12 @@ public static class TournamentPersistence
         return new(SerializeToUtf8(tournament));
     }
 
+    /// <summary>
+    /// Deserializes a tournament from a JSON string.
+    /// </summary>
+    /// <param name="json">The JSON text containing the tournament.</param>
+    /// <returns>The deserialized and validated tournament.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="json"/> is <see langword="null"/>.</exception>
     public static Tournament Deserialize(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
@@ -42,6 +58,14 @@ public static class TournamentPersistence
         return Deserialize(reader);
     }
 
+    /// <summary>
+    /// Deserializes a tournament directly from a text reader, rebuilding derived player indexes
+    /// and validating the complete object graph.
+    /// </summary>
+    /// <param name="reader">The reader providing the tournament JSON.</param>
+    /// <returns>The deserialized and validated tournament.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.</exception>
+    /// <exception cref="JsonSerializationException">The JSON is empty or contains invalid tournament data.</exception>
     public static Tournament Deserialize(TextReader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
@@ -59,9 +83,20 @@ public static class TournamentPersistence
         return tournament;
     }
 
+    /// <summary>
+    /// Serializes a tournament to a JSON string using the application's shared JSON settings.
+    /// </summary>
+    /// <param name="tournament">The tournament to serialize.</param>
+    /// <returns>The compact JSON representation of the tournament.</returns>
     public static string Serialize(Tournament tournament) =>
         JsonConvert.SerializeObject(tournament, Utils.JsonSerializerSettings);
 
+    /// <summary>
+    /// Serializes a tournament directly to UTF-8 bytes without a byte-order mark.
+    /// </summary>
+    /// <param name="tournament">The tournament to serialize.</param>
+    /// <returns>The serialized JSON bytes.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="tournament"/> is <see langword="null"/>.</exception>
     public static ReadOnlyMemory<byte> SerializeToUtf8(Tournament tournament)
     {
         ArgumentNullException.ThrowIfNull(tournament);
@@ -77,6 +112,10 @@ public static class TournamentPersistence
         return buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
     }
 
+    /// <summary>
+    /// Rebuilds each player's opponent and pairing indexes from the rounds' pairing collections.
+    /// </summary>
+    /// <param name="tournament">The structurally valid tournament to index.</param>
     private static void IndexPlayerPairings(Tournament tournament)
     {
         for (int i = 0; i < tournament.Rounds.Count; i++)
@@ -92,12 +131,21 @@ public static class TournamentPersistence
         }
     }
 
+    /// <summary>
+    /// Validates a tournament before serialization or after deserialization.
+    /// </summary>
+    /// <param name="tournament">The tournament to validate.</param>
     private static void Validate(Tournament tournament)
     {
         ValidateStructure(tournament);
         ValidateReferences(tournament);
     }
 
+    /// <summary>
+    /// Validates tournament and round collections for missing, null, or out-of-range values.
+    /// </summary>
+    /// <param name="tournament">The tournament whose structure will be checked.</param>
+    /// <exception cref="JsonSerializationException">The tournament structure is invalid.</exception>
     private static void ValidateStructure(Tournament tournament)
     {
         if (tournament.NumberOfRounds is < 1 or > 10)
@@ -136,6 +184,12 @@ public static class TournamentPersistence
         }
     }
 
+    /// <summary>
+    /// Validates that players, rounds, pairings, opponents, and unpaired-player collections refer
+    /// consistently to the same object graph.
+    /// </summary>
+    /// <param name="tournament">The structurally valid tournament to validate.</param>
+    /// <exception cref="JsonSerializationException">One or more references are inconsistent or invalid.</exception>
     private static void ValidateReferences(Tournament tournament)
     {
         HashSet<Player> knownPlayers = [.. tournament.Players, tournament.ByePlayer];
@@ -208,6 +262,14 @@ public static class TournamentPersistence
         }
     }
 
+    /// <summary>
+    /// Checks whether a player indexes the expected pairing and opponent for a round.
+    /// </summary>
+    /// <param name="player">The player whose indexes are checked.</param>
+    /// <param name="opponent">The expected opponent.</param>
+    /// <param name="pairing">The expected pairing.</param>
+    /// <param name="roundNumber">The zero-based round index.</param>
+    /// <returns><see langword="true"/> when both stored references match; otherwise <see langword="false"/>.</returns>
     private static bool HasMatchingPlayerReferences(Player player, Player opponent, Pairing pairing, int roundNumber) =>
         player.Pairings.TryGetValue((sbyte)roundNumber, out Pairing? storedPairing)
             && storedPairing is not null
