@@ -18,7 +18,7 @@ using GoCarlos.NET.Services.Api;
 
 namespace GoCarlos.NET.Tests.Services;
 
-public sealed class FakeFileDialogService(string? path = FakeFileDialogService.DefaultPath) : IFileDialogService
+internal sealed class FakeFileDialogService(string? path = FakeFileDialogService.DefaultPath) : IFileDialogService
 {
     public const string DefaultPath = "tournament.json";
 

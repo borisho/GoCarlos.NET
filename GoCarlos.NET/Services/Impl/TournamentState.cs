@@ -26,7 +26,7 @@ namespace GoCarlos.NET.Services.Impl;
 public sealed class TournamentState : ITournamentState
 {
     private readonly Lock _lock = new();
-    private readonly Lock _notfyLock = new();
+    private readonly Lock _notifyLock = new();
     private Tournament _tournament;
     public TournamentState(Tournament tournament)
     {
@@ -64,7 +64,7 @@ public sealed class TournamentState : ITournamentState
 
     private void Raise(TournamentChangeType changes, Tournament? expected)
     {
-        lock (_notfyLock)
+        lock (_notifyLock)
         {
             Tournament current;
             EventHandler<TournamentStateChangedEventArgs>? handler;

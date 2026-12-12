@@ -30,9 +30,9 @@ public sealed class TournamentFileService : ITournamentFileService
     internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
     internal static readonly TimeSpan StaleTempFileTimeout = TimeSpan.FromMinutes(5);
     private const string TempFileSuffix = ".tmp";
-    internal const int ProgessStarted = 10;
-    internal const int ProgessAtQuarter = 25;
-    internal const int ProgessCompleted = 100;
+    internal const int ProgressStarted = 10;
+    internal const int ProgressAtQuarter = 25;
+    internal const int ProgressCompleted = 100;
 
     private readonly Func<string, string, CancellationToken, Task> _writeAsync;
     private readonly TimeSpan _timeout;
@@ -57,17 +57,17 @@ public sealed class TournamentFileService : ITournamentFileService
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         cancellation.ThrowIfCancellationRequested();
 
-        progress?.Report(ProgessStarted);
+        progress?.Report(ProgressStarted);
         return await RunWithTimeoutAsync(async internalToken =>
         {
-            progress?.Report(ProgessAtQuarter);
+            progress?.Report(ProgressAtQuarter);
             string json = await File.ReadAllTextAsync(path, internalToken);
 
-            progress?.Report(ProgessAtQuarter * 3);
+            progress?.Report(ProgressAtQuarter * 3);
             Tournament loaded = TournamentPersistence.Deserialize(json);
 
-            cancellation.ThrowIfCancellationRequested();
-            progress?.Report(ProgessCompleted);
+            internalToken.ThrowIfCancellationRequested();
+            progress?.Report(ProgressCompleted);
 
             return loaded;
         }, cancellation);
@@ -83,19 +83,19 @@ public sealed class TournamentFileService : ITournamentFileService
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         cancellation.ThrowIfCancellationRequested();
 
-        progress?.Report(ProgessStarted);
+        progress?.Report(ProgressStarted);
 
         TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(tournament);
         await RunWithTimeoutAsync(async internalToken =>
         {
-            progress?.Report(ProgessAtQuarter);
+            progress?.Report(ProgressAtQuarter);
             string json = TournamentPersistence.Serialize(snapshot.Tournament);
 
             internalToken.ThrowIfCancellationRequested();
-            progress?.Report(ProgessAtQuarter * 3);
+            progress?.Report(ProgressAtQuarter * 3);
 
             await WriteAtomicallyAsync(path, json, internalToken);
-            progress?.Report(ProgessCompleted);
+            progress?.Report(ProgressCompleted);
             return true;
         }, cancellation);
     }
@@ -113,7 +113,7 @@ public sealed class TournamentFileService : ITournamentFileService
     private async Task WriteAtomicallyAsync(string path, string content, CancellationToken cancellationToken)
     {
         string fullPath = Path.GetFullPath(path);
-        string directory = Path.GetDirectoryName(fullPath) ?? throw new IOException("Neplatná cesta k súboru:" + path);
+        string directory = Path.GetDirectoryName(fullPath) ?? throw new IOException("Neplatná cesta k súboru: " + path);
         string tempPrefix = "." + Path.GetFileName(fullPath) + ".";
         string tempPath = Path.Combine(directory, tempPrefix + Guid.NewGuid().ToString("N") + TempFileSuffix);
 
@@ -129,7 +129,7 @@ public sealed class TournamentFileService : ITournamentFileService
         catch (Exception ex)
         {
             if (targetExisted && !File.Exists(fullPath) && File.Exists(tempPath))
-                throw new IOException("Pôvodný súbor sa nepodarilo nahradiť." +
+                throw new IOException("Pôvodný súbor sa nepodarilo nahradiť. " +
                     "Uložený turnaj zostal v súbore: " + tempPath, ex);
 
             TryDelete(tempPath);

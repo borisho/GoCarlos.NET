@@ -21,7 +21,6 @@ using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.Tests.Services;
 using GoCarlos.NET.ViewModels;
-using System.Windows.Shapes;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
