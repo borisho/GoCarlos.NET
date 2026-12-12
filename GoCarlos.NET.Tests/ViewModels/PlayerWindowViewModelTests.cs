@@ -293,16 +293,13 @@ public class PlayerWindowViewModelTests
         public TaskCompletionSource<EGD_Data?>? PinSearchCompletion { get; set; }
         public CancellationToken? PinCancellationToken { get; private set; }
 
-        public Task<EGD_Data?> SearchByPinAsync(string pin)
-            => Task.FromResult(JsonConvert.DeserializeObject<EGD_Data>(PinJson));
-
         public Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token)
         {
             PinCancellationToken = token;
             return PinSearchCompletion?.Task ?? Task.FromResult(JsonConvert.DeserializeObject<EGD_Data>(PinJson));
         }
 
-        public Task<EGD_DataList?> SearchByDataAsync(string lastName, string name)
+        public Task<EGD_DataList?> SearchByDataAsync(string lastName, string name, CancellationToken token)
             => Task.FromResult<EGD_DataList?>(new EGD_DataList { Retcode = "Ok", Players = [] });
     }
 
