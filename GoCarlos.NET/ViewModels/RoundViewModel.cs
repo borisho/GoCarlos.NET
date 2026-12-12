@@ -69,10 +69,11 @@ public sealed partial class RoundViewModel : ObservableObject
         get => _tournamentState.Tournament.CountCurrentRound;
         set
         {
+            if (_tournamentState.Tournament.CountCurrentRound == value) return;
             _tournamentState.Tournament.CountCurrentRound = value;
+            OnPropertyChanged(nameof(IsCurrentRoundCounting));
             _tournamentState.NotifyChanged(TournamentChangeType.CriteriaChanged
                 | TournamentChangeType.RoundChanged);
-            RefreshCurrentRound();
         }
     }
 

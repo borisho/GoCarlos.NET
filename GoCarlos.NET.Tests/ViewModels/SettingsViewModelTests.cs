@@ -19,7 +19,9 @@ using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
+using GoCarlos.NET.Tests.Services;
 using GoCarlos.NET.ViewModels;
+using System.Windows.Shapes;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
@@ -32,7 +34,7 @@ public class SettingsViewModelTests
         IPairingService pairingService = new PairingService(dialogService);
         return new MainViewModel(
             new TournamentExportService(),
-            fileService,
+            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, dialogService),
             state,
             pairingService,
             dialogService,
@@ -393,9 +395,16 @@ public class SettingsViewModelTests
 
     private sealed class NoOpTournamentFileService : ITournamentFileService
     {
-        public Task<Tournament?> LoadTournamentAsync() => Task.FromResult<Tournament?>(null);
+        public Task<Tournament> LoadTournamentAsync(
+            string path,
+            IProgress<int>? progress,
+            CancellationToken cancellation) => Task.FromResult<Tournament>(new(5));
 
-        public Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress) => Task.CompletedTask;
+        public Task SaveTournamentAsync(
+            Tournament tournament,
+            string path,
+            IProgress<int>? progress,
+            CancellationToken cancellation) => Task.CompletedTask;
     }
 
     private sealed class FakeNotificationService : INotificationService

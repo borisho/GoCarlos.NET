@@ -75,10 +75,26 @@ public sealed class TournamentExportService : ITournamentExportService
         };
 
         if (dialog.ShowDialog() != true) return false;
+        return TryWriteExport(dialog.OpenFile, write, message
+            => new WpfDialogService().ShowError(message, "Výpis"));
+    }
 
-        using Stream stream = dialog.OpenFile();
-        using StreamWriter writer = new(stream);
-        write(writer);
-        return true;
+    internal static bool TryWriteExport(
+        Func<Stream> openStream,
+        Action<StreamWriter> write,
+        Action<string> showError)
+    {
+        try
+        {
+            using Stream stream = openStream();
+            using StreamWriter writer = new(stream);
+            write(writer);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            showError("Nepodarilo sa exportovať do súboru!\n\n" + ex.Message);
+            return false;
+        }
     }
 }

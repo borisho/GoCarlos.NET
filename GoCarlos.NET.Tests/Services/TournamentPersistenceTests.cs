@@ -17,7 +17,7 @@
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
-using GoCarlos.NET.Services.Impl;
+using GoCarlos.NET.Persistence;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Windows.Xps.Serialization;

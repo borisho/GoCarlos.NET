@@ -24,7 +24,34 @@ namespace GoCarlos.NET.Services.Api;
 public interface ITournamentState
 {
     Tournament Tournament { get; }
+
+    /// <summary>
+    /// Occurs when the tournament state changes.
+    /// </summary>
     event EventHandler<TournamentStateChangedEventArgs>? TournamentStateChanged;
-    void Replace(Tournament tournament);
+
+    /// <summary>
+    /// Atomically swaps the tournament <b>without</b> raising <see cref="TournamentStateChanged"/>,
+    /// so the caller can do it while holding its own lock; the caller must then call
+    /// <see cref="NotifyReplaced"/> after releasing that lock. Application code should not call
+    /// this directly, use the persistence coordinator, which follows this protocol.
+    /// </summary>
+    /// <param name="replacement">The new tournament.</param>
+    /// <param name="expected">If given, the swap only happens while this is still the current tournament.</param>
+    /// <returns><c>false</c> if <paramref name="expected"/> is no longer current or
+    /// <paramref name="replacement"/> already is the current tournament.</returns>
+    bool TrySwap(Tournament replacement, Tournament? expected = null);
+
+    /// <summary>
+    /// Raises <see cref="TournamentStateChanged"/> for a replacement made by <see cref="TrySwap"/>
+    /// Nothing is raised if <paramref name="tournament"/> has already been replaced again.
+    /// </summary>
+    /// <param name="tournament"></param>
+    void NotifyReplaced(Tournament tournament);
+
+    /// <summary>
+    /// Raises <see cref="TournamentStateChanged"/> for changes made to the current tournament.
+    /// </summary>
+    /// <param name="changes">The types of tournament changes that occurred.</param>
     void NotifyChanged(TournamentChangeType changes);
 }

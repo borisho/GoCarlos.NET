@@ -16,13 +16,36 @@
 
 using GoCarlos.NET.Models;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace GoCarlos.NET.Services.Api;
 
 public interface ITournamentFileService
 {
-    Task<Tournament?> LoadTournamentAsync();
-    Task<Tournament?> LoadTournamentAsync(IProgress<int>? progress) => LoadTournamentAsync();
-    Task SaveTournamentAsync(Tournament tournament, IProgress<int>? progress);
+    /// <summary>
+    ///  Reads and validates the tournament stored in <paramref name="path"/>
+    /// </summary>
+    /// <param name="path">Path to the tournament file</param>
+    /// <param name="progress"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
+    Task<Tournament> LoadTournamentAsync(
+        string path,
+        IProgress<int>? progress,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="tournament"></param>
+    /// <param name="path"></param>
+    /// <param name="progress"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
+    Task SaveTournamentAsync(
+        Tournament tournament,
+        string path,
+        IProgress<int>? progress,
+        CancellationToken cancellationToken);
 }

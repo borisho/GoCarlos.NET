@@ -20,11 +20,8 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
-using Newtonsoft.Json;
 using System;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 
 namespace GoCarlos.NET.ViewModels;
@@ -32,53 +29,38 @@ namespace GoCarlos.NET.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly TournamentSettingsViewModel _settingsViewModel;
+    private readonly PersistenceViewModel _persistenceViewModel;
     private readonly PlayerListViewModel _playerListViewModel;
     private readonly PairingListViewModel _pairingListViewModel;
     private readonly RoundViewModel _roundViewModel;
 
     private readonly ITournamentExportService _tournamentExportService;
-    private readonly ITournamentFileService _tournamentFileService;
     private readonly ITournamentState _tournamentState;
     private readonly IDialogService _dialogService;
 
-    private readonly Action<string> _showPersistenceError;
-    private readonly SemaphoreSlim _persistenceSemaphore = new(1, 1);
-    private readonly Lock _activePersistenceLock = new();
-
-    private TaskCompletionSource? _activePersistenceCompletion;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BarVisibility))]
-    public partial bool IsPersistenceOperationInProgress { get; set; }
-
-    [ObservableProperty]
-    public partial int PersistenceProgress { get; set; }
-
-    [ObservableProperty]
-    public partial string PersistenceStatus { get; set; } = string.Empty;
     public TournamentSettingsViewModel TournamentSettings => _settingsViewModel;
+    public PersistenceViewModel Persistence => _persistenceViewModel;
     public PlayerListViewModel PlayerList => _playerListViewModel;
     public PairingListViewModel PairingList => _pairingListViewModel;
     public RoundViewModel Round => _roundViewModel;
     public ITournamentState TournamentState => _tournamentState;
     public Tournament Tournament => _tournamentState.Tournament;
     public string Title { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (Tournament.CurrentRound + 1); }
-    public Visibility BarVisibility => IsPersistenceOperationInProgress ? Visibility.Visible : Visibility.Collapsed;
 
     public event EventHandler? CloseRequested;
 
     public MainViewModel(
         ITournamentExportService tournamentExportService,
-        ITournamentFileService tournamentFileService,
+        PersistenceViewModel persistenceViewModel,
         ITournamentState tournamentState,
         IPairingService pairingService,
-        IDialogService? dialogService,
+        IDialogService dialogService,
         INotificationService notificationService,
         IEgdSelectionDialogService selectionDialogService,
         IEgdService egdService)
     {
         ArgumentNullException.ThrowIfNull(tournamentExportService);
-        ArgumentNullException.ThrowIfNull(tournamentFileService);
+        ArgumentNullException.ThrowIfNull(persistenceViewModel);
         ArgumentNullException.ThrowIfNull(tournamentState);
         ArgumentNullException.ThrowIfNull(pairingService);
         ArgumentNullException.ThrowIfNull(dialogService);
@@ -86,13 +68,14 @@ public partial class MainViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(selectionDialogService);
         ArgumentNullException.ThrowIfNull(egdService);
 
+        if (!ReferenceEquals(persistenceViewModel.TournamentState, tournamentState))
+            throw new ArgumentException("The persistence view model must use the same tournament state.",
+                nameof(persistenceViewModel));
+
         _tournamentExportService = tournamentExportService;
-        _tournamentFileService = tournamentFileService;
+        _persistenceViewModel = persistenceViewModel;
         _tournamentState = tournamentState;
         _dialogService = dialogService;
-        _showPersistenceError = message => _dialogService.ShowError(message, "Chyba!");
-
-        SetTournament(_tournamentState.Tournament);
 
         _playerListViewModel = new PlayerListViewModel(
             _tournamentState,
@@ -119,82 +102,14 @@ public partial class MainViewModel : ObservableObject
             _tournamentState,
             notificationService,
             _dialogService,
-            () => _tournamentState.NotifyChanged(TournamentChangeType.CriteriaChanged
-            | TournamentChangeType.RoundChanged));
+            () =>
+            {
+                _roundViewModel.RefreshTournamentPresentation();
+                _tournamentState.NotifyChanged(TournamentChangeType.CriteriaChanged
+                | TournamentChangeType.RoundChanged);
+            });
 
         _tournamentState.TournamentStateChanged += OnTournamentStateChanged;
-    }
-
-    [RelayCommand]
-    private void CreateNewTournament()
-    {
-        if (_dialogService.Confirm("Vytvoriť nový turnaj? Neuložené zmeny budú stratené!",
-            "Vytvoriť nový turnaj"))
-            ReplaceTournament(new(5));
-    }
-
-    private void ReplaceTournament(Tournament tournament)
-    {
-        _playerListViewModel.SelectedPlayer = null;
-        _pairingListViewModel.SelectedPairing = null;
-        SetTournament(tournament);
-    }
-
-    [RelayCommand]
-    private async Task LoadTournamentAsync()
-    {
-        await RunPersistenceOperationAsync("Načítavam turnaj...", async () =>
-        {
-            Progress<int> progress = new(UpdatePersistenceProgress);
-
-            try
-            {
-                Tournament? loadedTournament = await _tournamentFileService.LoadTournamentAsync(progress);
-                if (loadedTournament is null) return;
-
-                CommitLoadedTournament(loadedTournament);
-            }
-            catch (OperationCanceledException)
-            {
-                _showPersistenceError("Nepodarilo sa načítať turnaj zo súboru: operácia trvala viac ako 30 sekúnd.");
-            }
-            catch (Exception ex)
-            {
-                _showPersistenceError("Nepodarilo sa načítať turnaj zo súboru!\n\n" + ex.Message);
-            }
-        });
-    }
-
-    private void CommitLoadedTournament(Tournament loadedTournament)
-    {
-        loadedTournament.CalculateCriteria(GetCriteriaRound(loadedTournament));
-        ReplaceTournament(loadedTournament);
-    }
-
-    [RelayCommand]
-    private async Task SaveTournamentAsync()
-    {
-        await RunPersistenceOperationAsync("Ukladám turnaj...", async () =>
-        {
-            Progress<int> progress = new(UpdatePersistenceProgress);
-
-            try
-            {
-                await _tournamentFileService.SaveTournamentAsync(Tournament, progress);
-            }
-            catch (OperationCanceledException)
-            {
-                _showPersistenceError("Nepodarilo sa uložiť turnaj do súboru: operácia trvala dlhšie ako 30 sekúnd.");
-            }
-            catch (JsonException ex)
-            {
-                _showPersistenceError("Nepodarilo sa pripraviť alebo serializovať turnaj!\n\n" + ex.Message);
-            }
-            catch (Exception ex)
-            {
-                _showPersistenceError("Nepodarilo sa uložiť turnaj do súboru!\n\n" + ex.Message);
-            }
-        });
     }
 
     [RelayCommand]
@@ -276,18 +191,20 @@ public partial class MainViewModel : ObservableObject
 
     private void OnTournamentStateChanged(object? sender, TournamentStateChangedEventArgs e)
     {
-        Pairing? selectedPairing = (e.Changes & TournamentChangeType.TournamentReplaced) == 0
-            ? _pairingListViewModel.SelectedPairing?.Pairing : null;
-        Player? selectedPlayer = (e.Changes & TournamentChangeType.TournamentReplaced) == 0
-            ? _playerListViewModel.SelectedPlayer?.Player : null;
-
-        RefreshPresentation(e.Changes, selectedPairing, selectedPlayer);
+        if (Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        {
+            _ = dispatcher.InvokeAsync(() => ApplyTournamentStateChanged(e));
+            return;
+        }
+        ApplyTournamentStateChanged(e);
     }
 
-    private void CalculateCriteria() => Tournament.CalculateCriteria(GetCriteriaRound(Tournament));
+    private void ApplyTournamentStateChanged(TournamentStateChangedEventArgs e) =>
+        RefreshPresentation(e.Changes,
+            _pairingListViewModel.SelectedPairing?.Pairing,
+            _playerListViewModel.SelectedPlayer?.Player);
 
-    private static sbyte GetCriteriaRound(Tournament t) => t.CountCurrentRound
-        ? (sbyte)(t.CurrentRound + 1) : t.CurrentRound;
+    private void CalculateCriteria() => Tournament.CalculateCriteria(Tournament.CriteriaRound);
 
     private void CallPropertyChangedEvent()
     {
@@ -296,70 +213,6 @@ public partial class MainViewModel : ObservableObject
         _roundViewModel.IncreaseRoundCommand.NotifyCanExecuteChanged();
         _roundViewModel.DecreaseRoundCommand.NotifyCanExecuteChanged();
         _playerListViewModel.DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
-    }
-
-    private void SetTournament(Tournament newTournament)
-    {
-        ArgumentNullException.ThrowIfNull(newTournament);
-
-        if (!ReferenceEquals(_tournamentState.Tournament, newTournament))
-        {
-            _tournamentState.Replace(newTournament);
-        }
-    }
-
-    public Task WaitForActivePersistenceAsync()
-    {
-        lock (_activePersistenceLock)
-        {
-            return _activePersistenceCompletion?.Task ?? Task.CompletedTask;
-        }
-    }
-
-    private async Task RunPersistenceOperationAsync(string status, Func<Task> operation)
-    {
-        if (!await _persistenceSemaphore.WaitAsync(0)) return;
-
-        TaskCompletionSource completion;
-        lock (_activePersistenceLock)
-        {
-            completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _activePersistenceCompletion = completion;
-        }
-
-        try
-        {
-            PersistenceProgress = 0;
-            PersistenceStatus = status;
-            IsPersistenceOperationInProgress = true;
-
-            await operation();
-        }
-        finally
-        {
-            IsPersistenceOperationInProgress = false;
-            PersistenceProgress = 100;
-            PersistenceStatus = string.Empty;
-
-            lock (_activePersistenceLock)
-            {
-                if (ReferenceEquals(_activePersistenceCompletion, completion))
-                    _activePersistenceCompletion = null;
-
-                completion.TrySetResult();
-            }
-
-            _persistenceSemaphore.Release();
-        }
-    }
-
-    private void UpdatePersistenceProgress(int progress) => PersistenceProgress = Math.Clamp(progress, 0, 100);
-
-    public async Task<bool> CanCloseAsync()
-    {
-        await WaitForActivePersistenceAsync();
-        return _dialogService.Confirm("Ukončiť program? Neuložené zmeny budú navždy stratené!",
-            "Ukončiť program");
     }
 
     [RelayCommand]

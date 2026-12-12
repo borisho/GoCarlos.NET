@@ -22,7 +22,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace GoCarlos.NET.Services.Impl;
+namespace GoCarlos.NET.Persistence;
 
 public static class TournamentPersistence
 {

@@ -61,6 +61,8 @@ public class Tournament()
 
     public bool CountCurrentRound { get; set; } = false;
     public sbyte CurrentRound { get; set; } = 0;
+    [JsonIgnore]
+    public sbyte CriteriaRound => CountCurrentRound ? (sbyte)(CurrentRound + 1) : CurrentRound;
     public sbyte NumberOfRounds
     {
         get;
@@ -121,6 +123,7 @@ public class Tournament()
 
         Name = settings.Name;
         NumberOfRounds = settings.NumberOfRounds;
+        if (CurrentRound >= NumberOfRounds) CurrentRound = (sbyte)(NumberOfRounds - 1);
         HandicapReduction = settings.HandicapReduction;
         HandicapMaxNine = settings.HandicapMaxNine;
         AutomaticTopGroupBar = settings.AutomaticTopGroupBar;

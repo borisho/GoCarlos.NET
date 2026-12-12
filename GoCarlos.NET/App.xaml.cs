@@ -22,20 +22,56 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace GoCarlos.NET;
 
 public partial class App : Application
 {
     private IHost? _host;
+    private bool _showingUnhandledError;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
         base.OnStartup(e);
         _ = StartHostSafelyAsync();
     }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Trace.TraceError("Unhandled UI exception: {0}", e.Exception);
+        e.Handled = true;
+
+        if (_showingUnhandledError) return;
+        _showingUnhandledError = true;
+        try
+        {
+            MessageBox.Show("Nastala nečakaná chyba. Odporúčam uložiť turnaj do nového súboru a reštartovať program.\n\n",
+                "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _showingUnhandledError = false;
+        }
+    }
+
+    private static void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e) =>
+        Trace.TraceError("Unhandled exception (terminating: {0}): {1}", e.IsTerminating, e.ExceptionObject);
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        Trace.TraceError("Unobserved task exception: {0}", e.Exception);
+        e.SetObserved();
+    }
+
+
     private async Task StartHostSafelyAsync()
     {
         try
@@ -63,12 +99,14 @@ public partial class App : Application
                 services.AddSingleton<ITournamentExportService, TournamentExportService>();
                 services.AddSingleton<ITournamentFileService, TournamentFileService>();
                 services.AddSingleton<ITournamentState>(new TournamentState(new Tournament(5)));
+                services.AddSingleton<IFileDialogService, WpfFileDialogService>();
                 services.AddSingleton<INotificationService, WpfNotificationService>();
                 services.AddSingleton<IEgdSelectionDialogService, WpfEgdSelectionDialogService>();
                 services.AddSingleton<IEgdService, EgdService>();
                 services.AddSingleton<IPairingService>(serviceProvider =>
                     new PairingService(serviceProvider.GetRequiredService<IDialogService>()));
                 services.AddSingleton<IDialogService, WpfDialogService>();
+                services.AddSingleton<PersistenceViewModel>();
                 services.AddSingleton<MainViewModel>();
             })
             .Build();
@@ -85,6 +123,10 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        DispatcherUnhandledException -= OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException -= OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
+
         StopAndDisposeHost();
         base.OnExit(e);
     }

@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
 
@@ -140,5 +141,30 @@ public class RoundViewModelTests
         Assert.Equal(2, viewModel.RoundMenuItems.Count);
         Assert.NotSame(originalItems, viewModel.RoundMenuItems);
         Assert.True(roundMenuNotifications > 0);
+    }
+
+    [Fact]
+    public void IsCurrentRoundCounting_Toggle_NotifiesOnceWithoutRoundRefresh()
+    {
+        TournamentState state = new(new Tournament(5));
+        int refreshCount = 0;
+        RoundViewModel viewModel = new(state, (_, _) => refreshCount++);
+        List<TournamentChangeType> stateChanges = [];
+        state.TournamentStateChanged += (_, e) => stateChanges.Add(e.Changes);
+        List<string?> propertyChanges = [];
+        viewModel.PropertyChanged += (_, e) => propertyChanges.Add(e.PropertyName);
+
+        viewModel.IsCurrentRoundCounting = true;
+
+        Assert.True(state.Tournament.CountCurrentRound);
+        Assert.Equal(0, refreshCount);
+        TournamentChangeType change = Assert.Single(stateChanges);
+        Assert.Equal(TournamentChangeType.CriteriaChanged | TournamentChangeType.RoundChanged, change);
+        Assert.Equal([nameof(RoundViewModel.IsCurrentRoundCounting)], propertyChanges);
+
+        viewModel.IsCurrentRoundCounting = true;
+
+        Assert.Single(stateChanges);
+        Assert.Single(propertyChanges);
     }
 }
