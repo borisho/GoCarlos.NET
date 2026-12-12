@@ -24,10 +24,20 @@ using System.Threading.Tasks;
 
 namespace GoCarlos.NET.Services.Impl;
 
+/// <summary>
+/// Provides HTTP access to the European Go Database (EGD) for player searches.
+/// </summary>
+/// <remarks>
+/// The service keeps an <see cref="HttpClient"/> with a socket handler whose pooled connections
+/// expire after 90 seconds.
+/// </remarks>
 public sealed class EgdService : IEgdService
 {
     private readonly HttpClient _client;
 
+    /// <summary>
+    /// Initializes a new EGD service and configures its HTTP connection pool.
+    /// </summary>
     public EgdService()
     {
         SocketsHttpHandler socketsHandler = new()
@@ -38,8 +48,10 @@ public sealed class EgdService : IEgdService
         _client = new HttpClient(socketsHandler);
     }
 
-    public Task<EGD_Data?> SearchByPinAsync(string pin) => SearchByPinAsync(pin, CancellationToken.None);
-
+    /// <inheritdoc/>
+    /// <remarks>
+    /// EscapeDataString URL-encodes the PIN before querying the EGD player-by-PIN endpoint.
+    /// </remarks>
     public async Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token)
     {
         string json = await GetJsonAsync("https://www.europeangodatabase.eu/EGD/GetPlayerDataByPIN.php?pin="
@@ -47,9 +59,10 @@ public sealed class EgdService : IEgdService
         return JsonConvert.DeserializeObject<EGD_Data>(json);
     }
 
-    public Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName)
-        => SearchByDataAsync(lastName, firstName, CancellationToken.None);
-
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Both name parts are URL-encoded before querying the EGD player-by-name endpoint.
+    /// </remarks>
     public async Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName, CancellationToken token)
     {
         string json = await GetJsonAsync("https://www.europeangodatabase.eu/EGD/GetPlayerDataByData.php?lastname="
@@ -57,6 +70,14 @@ public sealed class EgdService : IEgdService
         return JsonConvert.DeserializeObject<EGD_DataList>(json);
     }
 
+    /// <summary>
+    /// Downloads and returns the response body for an EGD endpoint.
+    /// </summary>
+    /// <param name="url">The fully constructed EGD request URL.</param>
+    /// <param name="token">The token used to cancel the HTTP request or response read.</param>
+    /// <returns>The response body as text.</returns>
+    /// <exception cref="HttpRequestException">The HTTP response does not indicate success.</exception>
+    /// <exception cref="TaskCanceledException">The request is cancelled by <paramref name="token"/>.</exception>
     private async Task<string> GetJsonAsync(string url, CancellationToken token)
     {
         using HttpResponseMessage response = await _client.GetAsync(url, token).ConfigureAwait(false);

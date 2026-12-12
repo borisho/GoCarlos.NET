@@ -20,12 +20,31 @@ using System.Threading.Tasks;
 
 namespace GoCarlos.NET.Services.Api;
 
+/// <summary>
+/// Defines operations for searching the EGD player database by player number or name.
+/// </summary>
 public interface IEgdService
 {
-    Task<EGD_Data?> SearchByPinAsync(string pin);
-    Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName);
+    /// <summary>
+    /// Searches for an EGD player using the player's PIN.
+    /// </summary>
+    /// <param name="pin">The PIN identifying the player.</param>
+    /// <param name="token">The token used to request cancellation of the search.</param>
+    /// <returns>
+    /// A task whose result contains the matching <see cref="EGD_Data"/>, or <see langword="null"/>
+    /// when no player matches.
+    /// </returns>
+    Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token);
 
-    Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token) => SearchByPinAsync(pin);
-    Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName, CancellationToken token)
-        => SearchByDataAsync(lastName, firstName);
+    /// <summary>
+    /// Searches for EGD players using the player's last and first names.
+    /// </summary>
+    /// <param name="lastName">The player's last name.</param>
+    /// <param name="firstName">The player's first name.</param>
+    /// <param name="token">The token used to request cancellation of the search.</param>
+    /// <returns>
+    /// A task whose result contains matching EGD player records, or <see langword="null"/> when
+    /// no result is available.
+    /// </returns>
+    Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName, CancellationToken token);
 }

@@ -44,9 +44,9 @@ public sealed class TestNotificationService : INotificationService
 
 public sealed class TestEgdService : IEgdService
 {
-    public Task<EGD_Data?> SearchByPinAsync(string pin)
+    public Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token)
         => Task.FromResult<EGD_Data?>(null);
-    public Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName)
+    public Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName, CancellationToken token)
         => Task.FromResult<EGD_DataList?>(null);
 }
 
