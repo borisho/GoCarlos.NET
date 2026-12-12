@@ -21,8 +21,41 @@ using System.Collections.Generic;
 
 namespace GoCarlos.NET.Services.Api;
 
+/// <summary>
+/// Generates pairings for a tournament round.
+/// </summary>
+/// <remarks>
+/// The pairing generators keep state in static fields, so call these methods from one thread at a time.
+/// The methods only calculate pairings. The caller adds them to the round.
+/// </remarks>
 public interface IPairingService
 {
+    /// <summary>
+    /// Pairs the players using the pairing methods set for the tournament.
+    /// </summary>
+    /// <param name="parameters">The round to pair and the tournament's pairing and handicap settings.</param>
+    /// <param name="players">
+    /// The players to pair, ordered by the tournament criteria. The list must have an even number of players,
+    /// so the caller adds the BYE player when needed.
+    /// </param>
+    /// <returns>
+    /// A result with <see cref="Models.Enums.PairingGenerationStatus.Success"/> and the pairings,
+    /// <see cref="Models.Enums.PairingGenerationStatus.NoValidPairing"/> when no valid pairing exists
+    /// (including an empty player list), or <see cref="Models.Enums.PairingGenerationStatus.Cancelled"/>
+    /// when the user declines to pair players who already played each other.
+    /// </returns>
     PairingGenerationResult Generate(PairParameters parameters, List<Player> players);
+
+    /// <summary>
+    /// Pairs the players using the original GoCarlos (MSR) algorithm.
+    /// </summary>
+    /// <param name="players">
+    /// The players to pair, ordered by the tournament criteria. The list must have an even number of players,
+    /// so the caller adds the BYE player when needed.
+    /// </param>
+    /// <returns>
+    /// The pairs of players, or <see langword="null"/> when the list is empty, has an odd number of players,
+    /// or cannot be paired without repeating opponents.
+    /// </returns>
     List<(PlayerWrapper P1, PlayerWrapper P2)>? GenerateMsr(List<Player> players);
 }

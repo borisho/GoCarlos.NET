@@ -23,16 +23,38 @@ using System.Collections.Generic;
 
 namespace GoCarlos.NET.Services.Impl;
 
+/// <summary>
+/// Default implementation of <see cref="IPairingService"/> that delegates to
+/// <see cref="Generator"/> and <see cref="MsrGenerator"/>.
+/// </summary>
 public class PairingService : IPairingService
 {
+    /// <summary>
+    /// Asks the user whether to pair two players who already played each other.
+    /// </summary>
     private readonly Func<string, string, bool> _confirmCollision;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PairingService"/> class.
+    /// </summary>
+    /// <param name="service">The service used to ask the user to confirm a repeated pairing.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="service"/> is <see langword="null"/>.</exception>
     public PairingService(INotificationService service)
     {
         ArgumentNullException.ThrowIfNull(service);
         _confirmCollision = service.Confirm;
     }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Uses <see cref="Generator"/>. When only two players are left and they already played each other,
+    /// the user is asked through <see cref="INotificationService.Confirm"/> whether to pair them anyway.
+    /// </remarks>
     public PairingGenerationResult Generate(PairParameters parameters, List<Player> players)
         => Generator.Pair(parameters, players, _confirmCollision);
+
+    /// <inheritdoc/>
+    /// <remarks>Uses <see cref="MsrGenerator"/>.</remarks>
     public List<(PlayerWrapper P1, PlayerWrapper P2)>? GenerateMsr(List<Player> players)
         => MsrGenerator.Pair(players);
 }
