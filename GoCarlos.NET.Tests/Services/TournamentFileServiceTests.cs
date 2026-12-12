@@ -68,7 +68,7 @@ public sealed class TournamentFileServiceTests : IDisposable
         // so only the token passed to the write can stop it.
         IProgress<int> progress = new SyncProgress(value =>
         {
-            if (value == TournamentFileService.ProgessAtQuarter * 3) cts.Cancel();
+            if (value == TournamentFileService.ProgressAtQuarter * 3) cts.Cancel();
         });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -86,7 +86,7 @@ public sealed class TournamentFileServiceTests : IDisposable
         TournamentFileService service = new();
         IProgress<int> progress = new SyncProgress(value =>
         {
-            if (value == TournamentFileService.ProgessAtQuarter * 3) cts.Cancel();
+            if (value == TournamentFileService.ProgressAtQuarter * 3) cts.Cancel();
         });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -160,7 +160,7 @@ public sealed class TournamentFileServiceTests : IDisposable
         using CancellationTokenSource cts = new();
         IProgress<int> progress = new SyncProgress(value =>
         {
-            if (value == TournamentFileService.ProgessAtQuarter) cts.Cancel();
+            if (value == TournamentFileService.ProgressAtQuarter) cts.Cancel();
         });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(

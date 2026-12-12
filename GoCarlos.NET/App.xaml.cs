@@ -22,7 +22,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System;
 using System.Diagnostics;
-using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -53,8 +52,8 @@ public partial class App : Application
         _showingUnhandledError = true;
         try
         {
-            MessageBox.Show("Nastala nečakaná chyba. Odporúčam uložiť turnaj do nového súboru a reštartovať program.\n\n",
-                "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show("Nastala nečakaná chyba. Odporúčam uložiť turnaj do nového súboru a reštartovať program.\n\n"
+                + e.Exception.Message, "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {

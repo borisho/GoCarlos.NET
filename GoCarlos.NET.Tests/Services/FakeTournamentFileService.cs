@@ -20,7 +20,7 @@ using GoCarlos.NET.Services.Api;
 
 namespace GoCarlos.NET.Tests.Services;
 
-public sealed class FakeTournamentFileService(
+internal sealed class FakeTournamentFileService(
     Func<Task<Tournament?>>? loadAsync = null,
     Func<Tournament, Task>? saveAsync = null,
     Func<CancellationToken, Task<Tournament?>>? loadWithTokenAsync = null,

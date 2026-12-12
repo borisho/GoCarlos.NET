@@ -70,7 +70,6 @@ public partial class PersistenceViewModel : ObservableObject
 
     public Visibility BarVisibility => IsPersistenceOperationInProgress ? Visibility.Visible : Visibility.Collapsed;
 
-    // Test only
     internal PersistenceCoordinator Coordinator => _coordinator;
     internal ITournamentState TournamentState => _tournamentState;
 

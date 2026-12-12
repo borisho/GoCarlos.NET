@@ -19,7 +19,7 @@ using GoCarlos.NET.Services.Api;
 
 namespace GoCarlos.NET.Tests;
 
-public static class TestExtensions
+internal static class TestExtensions
 {
     public static void Replace(this ITournamentState state, Tournament tournament)
     {
