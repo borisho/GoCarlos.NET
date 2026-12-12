@@ -18,7 +18,6 @@ namespace GoCarlos.NET.Services.Api;
 
 /// <summary>
 /// Shows message boxes to the user: errors, warnings, information and yes/no questions.
-/// Using an interface keeps view models independent of the UI framework and allows test fakes.
 /// </summary>
 /// <remarks>
 /// Implementations may show modal UI, so call them on the UI thread.

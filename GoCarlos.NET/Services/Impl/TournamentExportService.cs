@@ -25,8 +25,19 @@ using System.IO;
 
 namespace GoCarlos.NET.Services.Impl;
 
+/// <summary>
+/// WPF implementation of <see cref="ITournamentExportService"/> that asks for a <c>.txt</c> file with a
+/// <see cref="SaveFileDialog"/> and writes it with <see cref="TournamentExportWriter"/>.
+/// </summary>
+/// <remarks>
+/// Messages are shown through a new <see cref="WpfNotificationService"/>, so call these methods on the UI thread.
+/// </remarks>
 public sealed class TournamentExportService : ITournamentExportService
 {
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The players are copied before the file dialog opens. An empty list shows the message "Prázdny wallist!".
+    /// </remarks>
     public bool ExportWallist(Tournament tournament, IEnumerable<PlayerViewModel> players)
     {
         PlayerViewModel[] snapshot = players as PlayerViewModel[] ?? [.. players];
@@ -39,6 +50,10 @@ public sealed class TournamentExportService : ITournamentExportService
         return ExportToFile(writer => TournamentExportWriter.WriteWallist(writer, tournament, snapshot));
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The pairings are copied before the file dialog opens. An empty list shows the message "Prázdne párovanie!".
+    /// </remarks>
     public bool ExportPairings(Tournament tournament, IEnumerable<PairingViewModel> pairings)
     {
         PairingViewModel[] snapshot = pairings as PairingViewModel[] ?? [.. pairings];
@@ -51,6 +66,10 @@ public sealed class TournamentExportService : ITournamentExportService
         return ExportToFile(writer => TournamentExportWriter.WritePairings(writer, tournament, snapshot));
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The players are copied before the file dialog opens. An empty list shows the message "Prázdny wallist!".
+    /// </remarks>
     public bool ExportEgd(Tournament tournament, IEnumerable<PlayerViewModel> players)
     {
         PlayerViewModel[] snapshot = players as PlayerViewModel[] ?? [.. players];
@@ -63,8 +82,18 @@ public sealed class TournamentExportService : ITournamentExportService
         return ExportToFile(writer => TournamentExportWriter.WriteEgd(writer, tournament, snapshot));
     }
 
+    /// <summary>Tells the user that there is nothing to export.</summary>
+    /// <param name="message">The message to show.</param>
     private static void ShowEmpty(string message) => new WpfNotificationService().ShowMessage(message, "Výpis");
 
+    /// <summary>
+    /// Asks the user for a <c>.txt</c> file and writes the export to it.
+    /// </summary>
+    /// <param name="write">Writes the export content to the opened file.</param>
+    /// <returns>
+    /// <see langword="true"/> if the file was written; <see langword="false"/> if the user cancelled
+    /// or the file could not be written.
+    /// </returns>
     private static bool ExportToFile(Action<StreamWriter> write)
     {
         SaveFileDialog dialog = new()
@@ -79,6 +108,18 @@ public sealed class TournamentExportService : ITournamentExportService
             => new WpfNotificationService().ShowError(message, "Výpis"));
     }
 
+    /// <summary>
+    /// Opens the target stream and writes the export, reporting file errors instead of throwing them.
+    /// </summary>
+    /// <remarks>
+    /// Kept separate from the file dialog so that tests can call it with any stream.
+    /// Only <see cref="IOException"/> and <see cref="UnauthorizedAccessException"/> are caught.
+    /// Other exceptions, such as errors in the export content, are passed on.
+    /// </remarks>
+    /// <param name="openStream">Opens the stream to write to.</param>
+    /// <param name="write">Writes the export content.</param>
+    /// <param name="showError">Shows an error message when the file cannot be opened or written.</param>
+    /// <returns><see langword="true"/> if the export was written; otherwise <see langword="false"/>.</returns>
     internal static bool TryWriteExport(
         Func<Stream> openStream,
         Action<StreamWriter> write,

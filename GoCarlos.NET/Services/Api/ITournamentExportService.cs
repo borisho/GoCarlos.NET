@@ -20,9 +20,46 @@ using System.Collections.Generic;
 
 namespace GoCarlos.NET.Services.Api;
 
+/// <summary>
+/// Exports tournament standings and pairings to text files.
+/// </summary>
+/// <remarks>
+/// Implementations may ask the user for the target file and show messages, so call them on the UI thread.
+/// Problems such as an empty list or a failed write are reported to the user, not thrown.
+/// </remarks>
 public interface ITournamentExportService
 {
+    /// <summary>
+    /// Exports the wallist: the standings table with each player's round results and tiebreak criteria.
+    /// </summary>
+    /// <param name="tournament">The tournament that supplies the name, the current round and the criteria settings.</param>
+    /// <param name="players">The players to export, in standings order.</param>
+    /// <returns>
+    /// <see langword="true"/> if the file was written; <see langword="false"/> if there are no players,
+    /// the user cancelled, or the file could not be written.
+    /// </returns>
     bool ExportWallist(Tournament tournament, IEnumerable<PlayerViewModel> players);
+
+    /// <summary>
+    /// Exports the pairings of the current round, with board numbers, results and handicaps.
+    /// </summary>
+    /// <param name="tournament">The tournament that supplies the name and the current round.</param>
+    /// <param name="pairings">The pairings to export, in board order.</param>
+    /// <returns>
+    /// <see langword="true"/> if the file was written; <see langword="false"/> if there are no pairings,
+    /// the user cancelled, or the file could not be written.
+    /// </returns>
     bool ExportPairings(Tournament tournament, IEnumerable<PairingViewModel> pairings);
+
+
+    /// <summary>
+    /// Exports the results in the European Go Database (EGD) format for rating submission.
+    /// </summary>
+    /// <param name="tournament">The tournament that supplies the name and the criteria settings.</param>
+    /// <param name="players">The players to export, in standings order.</param>
+    /// <returns>
+    /// <see langword="true"/> if the file was written; <see langword="false"/> if there are no players,
+    /// the user cancelled, or the file could not be written.
+    /// </returns>
     bool ExportEgd(Tournament tournament, IEnumerable<PlayerViewModel> players);
 }
