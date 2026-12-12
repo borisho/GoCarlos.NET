@@ -103,7 +103,7 @@ public partial class App : Application
                 services.AddSingleton<IEgdSelectionDialogService, WpfEgdSelectionDialogService>();
                 services.AddSingleton<IEgdService, EgdService>();
                 services.AddSingleton<IPairingService>(serviceProvider =>
-                    new PairingService(serviceProvider.GetRequiredService<IDialogService>()));
+                    new PairingService(serviceProvider.GetRequiredService<INotificationService>()));
                 services.AddSingleton<IDialogService, WpfDialogService>();
                 services.AddSingleton<PersistenceViewModel>();
                 services.AddSingleton<MainViewModel>();

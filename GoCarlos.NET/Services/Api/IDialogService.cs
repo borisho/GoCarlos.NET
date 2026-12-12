@@ -19,8 +19,11 @@ using GoCarlos.NET.ViewModels;
 namespace GoCarlos.NET.Services.Api;
 
 /// <summary>
-/// Defines operations for displaying application windows and modal message dialogs.
+/// Defines operations for opening application windows.
 /// </summary>
+/// <remarks>
+/// Message boxes (errors, warnings, information, confirmations) are shown through <see cref="INotificationService"/>
+/// </remarks>
 public interface IDialogService
 {
     /// <summary>
@@ -42,26 +45,4 @@ public interface IDialogService
     /// </summary>
     /// <param name="viewModel">The view model that supplies and updates the settings.</param>
     void ShowSettingsDialog(SettingsViewModel viewModel);
-
-    /// <summary>
-    /// Displays a confirmation question and waits for the user's decision.
-    /// </summary>
-    /// <param name="message">The question or warning presented to the user.</param>
-    /// <param name="title">The text displayed in the dialog title bar.</param>
-    /// <returns><see langword="true"/> if the user confirms; otherwise <see langword="false"/>.</returns>
-    bool Confirm(string message, string title);
-
-    /// <summary>
-    /// Displays an error message to the user.
-    /// </summary>
-    /// <param name="message">The error details to display.</param>
-    /// <param name="title">The text displayed in the dialog title bar.</param>
-    void ShowError(string message, string title);
-
-    /// <summary>
-    /// Displays an informational message to the user.
-    /// </summary>
-    /// <param name="message">The information to display.</param>
-    /// <param name="title">The text displayed in the dialog title bar.</param>
-    void ShowMessage(string message, string title);
 }

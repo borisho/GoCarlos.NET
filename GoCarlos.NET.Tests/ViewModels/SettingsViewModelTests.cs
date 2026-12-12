@@ -29,15 +29,16 @@ public class SettingsViewModelTests
     private static MainViewModel CreateTestMainViewModel(NoOpTournamentFileService fileService)
     {
         TestDialogService dialogService = new();
+        TestNotificationService notificationService = new();
         TournamentState state = new(new Tournament(5));
-        IPairingService pairingService = new PairingService(dialogService);
+        IPairingService pairingService = new PairingService(notificationService);
         return new MainViewModel(
             new TournamentExportService(),
-            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, dialogService),
+            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService),
             state,
             pairingService,
             dialogService,
-            new TestNotificationService(),
+            notificationService,
             new TestEgdSelectionDialogService(),
             new TestEgdService());
     }
@@ -409,7 +410,9 @@ public class SettingsViewModelTests
     private sealed class FakeNotificationService : INotificationService
     {
         public List<string> Errors { get; } = [];
-        public void ShowError(string message) => Errors.Add(message);
-        public void ShowWarning(string message) => Errors.Add(message);
+        public void ShowError(string message, string title = "Chyba") => Errors.Add(message);
+        public void ShowWarning(string message, string title = "Upozornenie") => Errors.Add(message);
+        public void ShowMessage(string message, string title) { }
+        public bool Confirm(string message, string title) => true;
     }
 }

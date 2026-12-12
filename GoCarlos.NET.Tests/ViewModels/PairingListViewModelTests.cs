@@ -176,7 +176,7 @@ public class PairingListViewModelTests
     {
         PairingListViewModel? viewModel = null;
         TestDialogService service = new();
-        viewModel = new(state, new PairingService(service), service,
+        viewModel = new(state, new PairingService(new TestNotificationService()), service,
             () => viewModel!.RefreshCollection(state.Tournament.Rounds[state.Tournament.CurrentRound]),
             _ => { });
         return viewModel;

@@ -37,13 +37,13 @@ public class PersistenceViewModelTests
         IFileDialogService? fileDialogs = null)
     {
         _state = new TournamentState(new Tournament(5));
-        TestDialogService dialogService = new()
+        TestNotificationService notificationService = new()
         {
             OnError = showPersistenceError,
             OnConfirm = confirm
         };
 
-        return new PersistenceViewModel(fileService, fileDialogs ?? new FakeFileDialogService(), _state, dialogService);
+        return new PersistenceViewModel(fileService, fileDialogs ?? new FakeFileDialogService(), _state, notificationService);
     }
 
     [Fact]
@@ -685,11 +685,11 @@ public class PersistenceViewModelTests
         FakeTournamentFileService files = new();
         FakeFileDialogService fileDialogs = new();
         TournamentState state = new(new Tournament(5));
-        TestDialogService dialogs = new();
+        TestNotificationService notificationService = new();
 
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(null!, fileDialogs, state, dialogs));
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, null!, state, dialogs));
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, null!, dialogs));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(null!, fileDialogs, state, notificationService));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, null!, state, notificationService));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, null!, notificationService));
         Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, state, null!));
     }
 

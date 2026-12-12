@@ -58,13 +58,13 @@ public partial class MainWindow : Window
             persistence.Coordinator.ResetClose();
             IsEnabled = true;
 
-            new WpfDialogService().ShowError("Chyba pri zatváraní turnaja:\n\n" + ex.Message, "Chyba");
+            new WpfNotificationService().ShowError("Chyba pri zatváraní turnaja:\n\n" + ex.Message);
         }
     }
 
     private void LicenseMenuItem_Click(object sender, RoutedEventArgs e)
     {
-        new WpfDialogService().ShowMessage(
+        new WpfNotificationService().ShowMessage(
             "Copyright (C) 2023 Boris Dovčík\n\n" +
             "This program is free software: you can redistribute it and/or modify " +
             "it under the terms of the GNU General Public License as published by " +

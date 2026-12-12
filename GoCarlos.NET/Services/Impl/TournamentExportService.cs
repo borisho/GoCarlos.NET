@@ -63,7 +63,7 @@ public sealed class TournamentExportService : ITournamentExportService
         return ExportToFile(writer => TournamentExportWriter.WriteEgd(writer, tournament, snapshot));
     }
 
-    private static void ShowEmpty(string message) => new WpfDialogService().ShowMessage(message, "Výpis");
+    private static void ShowEmpty(string message) => new WpfNotificationService().ShowMessage(message, "Výpis");
 
     private static bool ExportToFile(Action<StreamWriter> write)
     {
@@ -76,7 +76,7 @@ public sealed class TournamentExportService : ITournamentExportService
 
         if (dialog.ShowDialog() != true) return false;
         return TryWriteExport(dialog.OpenFile, write, message
-            => new WpfDialogService().ShowError(message, "Výpis"));
+            => new WpfNotificationService().ShowError(message, "Výpis"));
     }
 
     internal static bool TryWriteExport(
