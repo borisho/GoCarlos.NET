@@ -18,7 +18,6 @@ namespace GoCarlos.NET.Services.Api;
 
 /// <summary>
 /// Abstracts the file pickers used to open and save tournament files.
-/// Using an interface keeps view models independent of the UI framework and allows test fakes.
 /// </summary>
 /// <remarks>
 /// Implementations may show modal UI, so they should be called on the UI thread.
