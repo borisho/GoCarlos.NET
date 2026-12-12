@@ -79,7 +79,7 @@ public sealed class Player() : IEquatable<Player?>
     [JsonIgnore] public bool SharedPlace { get; set; } = false;
     [JsonIgnore] public int Place { get; set; } = 0;
 
-    [JsonIgnore] public int StartScore { get; set; } = 0;
+    public int StartScore { get; set; } = 0;
     [JsonIgnore] public decimal Points { get; set; } = 0M;
     [JsonIgnore] public decimal Score { get; set; } = 0M;
     [JsonIgnore] public decimal ScoreX { get; set; } = 0M;

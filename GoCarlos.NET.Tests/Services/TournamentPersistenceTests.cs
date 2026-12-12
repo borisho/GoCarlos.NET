@@ -20,7 +20,6 @@ using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Persistence;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using System.Windows.Xps.Serialization;
 
 namespace GoCarlos.NET.Tests.Services;
 
@@ -115,6 +114,33 @@ public class TournamentPersistenceTests
     }
 
     [Fact]
+    public void SerializeToUtf8_MatchesSerialize_WithoutBom()
+    {
+        Tournament tournament = CreateTournament();
+        tournament.Name = "Turnaj Dovčík – Žilina";
+
+        ReadOnlyMemory<byte> utf8 = TournamentPersistence.SerializeToUtf8(tournament);
+
+        Assert.Equal(new System.Text.UTF8Encoding(false).GetBytes(TournamentPersistence.Serialize(tournament)), utf8.ToArray());
+    }
+
+    [Fact]
+    public void Serialize_WritesIdsOnlyForPlayersAndPairings()
+    {
+        Tournament tournament = CreateTournament();
+
+        JObject json = JObject.Parse(TournamentPersistence.Serialize(tournament));
+        List<JObject> withId = [.. json.DescendantsAndSelf().OfType<JObject>().Where(o => o["$id"] is not null)];
+
+        // Two players, the bye player and the single pairing.
+        Assert.Equal(4, withId.Count);
+        Assert.All(withId, o => Assert.NotNull(o["Guid"]));
+        Assert.Null(json["$id"]);
+        Assert.Null(json["CriteriaSettings"]!["$id"]);
+        Assert.All(json["Rounds"]!.Children<JObject>(), round => Assert.Null(round["$id"]));
+    }
+
+    [Fact]
     public void CreateSnapshot_MutatingOriginalDoesNotChangeSnapshot()
     {
         Tournament original = CreateTournament();
@@ -123,9 +149,18 @@ public class TournamentPersistenceTests
         original.Name = "Changed after snapshot";
         original.Players.Clear();
 
-        Assert.Equal("Cup", snapshot.Tournament.Name);
-        Assert.Equal(2, snapshot.Tournament.Players.Count);
-        Assert.NotSame(original, snapshot.Tournament);
+        Tournament restored = TournamentPersistence.Deserialize(snapshot.Json);
+        Assert.Equal("Cup", restored.Name);
+        Assert.Equal(2, restored.Players.Count);
+    }
+
+    [Fact]
+    public void CreateSnapshot_InvalidTournament_ThrowsInsteadOfProducingUnloadableJson()
+    {
+        Tournament invalidTournament = CreateTournament();
+        invalidTournament.Rounds[0].Players.Add(CreatePlayer("Unknown"));
+
+        Assert.Throws<JsonSerializationException>(() => TournamentPersistence.CreateSnapshot(invalidTournament));
     }
 
     [Fact]
@@ -144,7 +179,7 @@ public class TournamentPersistenceTests
         Assert.Equal(originalPlayerCount, tournament.Players.Count);
         Assert.Equal(originalCurrentRound, tournament.CurrentRound);
         Assert.Equal(originalScore, tournament.Players[0].Score);
-        Assert.Equal(originalCriteria, tournament.CriteriaSettings.Criterias.Select(c =>c.Type));
+        Assert.Equal(originalCriteria, tournament.CriteriaSettings.Criterias.Select(c => c.Type));
     }
 
     [Fact]
@@ -162,7 +197,7 @@ public class TournamentPersistenceTests
         {
             serializationStarted.SetResult();
             await serializationRelease.Task;
-            return TournamentPersistence.Serialize(snapshot.Tournament);
+            return snapshot.Json;
         });
 
         await serializationStarted.Task;
@@ -190,12 +225,210 @@ public class TournamentPersistenceTests
         {
             TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
             original.Name = "ThreadPool";
-            return TournamentPersistence.Serialize(snapshot.Tournament);
+            return snapshot.Json;
         });
 
         JObject persistedTournament = JObject.Parse(json);
         Assert.Equal("Cup", (string?)persistedTournament["Name"]);
         Assert.Equal("ThreadPool", original.Name);
+    }
+
+    private static readonly string[] DerivedPlayerProperties =
+        ["Points", "Score", "ScoreX", "SOS", "SOSOS", "SODOS", "Place", "SharedPlace"];
+
+    [Fact]
+    public void Serialize_OmitsDerivedPlayerCriteria()
+    {
+        Tournament tournament = CreateTournament();
+        tournament.CalculateCriteria(tournament.CriteriaRound);
+
+        List<JObject> players = FullPlayerObjects(JObject.Parse(TournamentPersistence.Serialize(tournament)));
+
+        Assert.Equal(3, players.Count); // two players and the bye player
+        Assert.All(players, player =>
+        {
+            Assert.NotNull(player["StartScore"]);
+            Assert.All(DerivedPlayerProperties, name => Assert.Null(player[name]));
+        });
+    }
+
+    // Players are written in full only at their first occurrence; later ones are "$ref" objects.
+    private static List<JObject> FullPlayerObjects(JObject json) =>
+        [.. json.DescendantsAndSelf().OfType<JObject>().Where(o => o["Guid"] is not null && o["RoundsPlaying"] is not null)];
+
+    [Fact]
+    public void Serialize_OmitsOpponentsAndPairingsOfPlayers()
+    {
+        List<JObject> players = FullPlayerObjects(JObject.Parse(TournamentPersistence.Serialize(CreateTournament())));
+
+        Assert.Equal(3, players.Count);
+        Assert.All(players, player =>
+        {
+            Assert.Null(player["Opponents"]);
+            Assert.Null(player["Pairings"]);
+        });
+    }
+
+    [Fact]
+    public void SerializeAndDeserialize_LargeTournament_LoadsWithLowNestingDepth()
+    {
+        Tournament original = CreateLargeTournament(playerCount: 301, numberOfRounds: 10);
+
+        string json = TournamentPersistence.Serialize(original);
+        Tournament restored = TournamentPersistence.Deserialize(json);
+
+        Assert.True(MaxDepth(json) <= 16, $"Nesting depth {MaxDepth(json)} should not grow with the number of players.");
+        Assert.Equal(301, restored.Players.Count);
+        Assert.All(restored.Rounds, round => Assert.Equal(151, round.Pairings.Count));
+        AssertSamePlayerPairings(original, restored);
+    }
+
+    [Fact]
+    public void Serialize_NestingDepthDoesNotDependOnPlayerCount()
+    {
+        int small = MaxDepth(TournamentPersistence.Serialize(CreateLargeTournament(playerCount: 5, numberOfRounds: 10)));
+        int large = MaxDepth(TournamentPersistence.Serialize(CreateLargeTournament(playerCount: 301, numberOfRounds: 10)));
+
+        Assert.Equal(small, large);
+    }
+
+    [Fact]
+    public void Deserialize_NestingDeeperThanLimit_ThrowsInsteadOfOverflowingTheStack()
+    {
+        // Far deeper than any saved tournament; must fail as a catchable JsonException.
+        string json = "{\"Name\":\"Deep\",\"Unknown\":" + new string('[', 5000) + new string(']', 5000) + "}";
+
+        Assert.ThrowsAny<JsonException>(() => TournamentPersistence.Deserialize(json));
+    }
+
+    [Fact]
+    public void Deserialize_NullRounds_ThrowsJsonSerializationException()
+    {
+        JObject json = JObject.Parse(TournamentPersistence.Serialize(CreateTournament()));
+        // Players are first written in full inside "Rounds"; move them to "Players" so that dropping
+        // the rounds leaves no unresolved "$ref" and only the missing rounds are wrong.
+        JToken bye = json["ByePlayer"]!;
+        json["Players"] = new JArray(FullPlayerObjects(json)
+            .Where(player => !JToken.DeepEquals(player, bye))
+            .Select(player => player.DeepClone()));
+        json["Rounds"] = JValue.CreateNull();
+
+        JsonSerializationException e = Assert.Throws<JsonSerializationException>(() =>
+            TournamentPersistence.Deserialize(json.ToString()));
+        Assert.Contains("round data", e.Message);
+    }
+
+    [Fact]
+    public void Deserialize_NumberOfRoundsDoesNotMatchRounds_ThrowsInsteadOfDroppingRounds()
+    {
+        JObject json = JObject.Parse(TournamentPersistence.Serialize(CreateTournament()));
+        json["NumberOfRounds"] = 1;
+        json["CurrentRound"] = 0;
+
+        JsonSerializationException e = Assert.Throws<JsonSerializationException>(() =>
+            TournamentPersistence.Deserialize(json.ToString()));
+        Assert.Contains("round data", e.Message);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(11)]
+    public void Deserialize_NumberOfRoundsOutOfRange_ThrowsJsonSerializationException(int numberOfRounds)
+    {
+        JObject json = JObject.Parse(TournamentPersistence.Serialize(CreateTournament()));
+        json["NumberOfRounds"] = numberOfRounds;
+
+        Assert.Throws<JsonSerializationException>(() => TournamentPersistence.Deserialize(json.ToString()));
+    }
+
+    [Fact]
+    public void Deserialize_DoesNotRunNumberOfRoundsSetter()
+    {
+        Tournament original = CreateTournament();
+
+        Tournament restored = TournamentPersistence.Deserialize(TournamentPersistence.Serialize(original));
+
+        Assert.Equal(2, restored.NumberOfRounds);
+        Assert.Equal(2, restored.Rounds.Count);
+        Assert.Single(restored.Rounds[1].Pairings);
+        // The public setter still adds and removes rounds after loading.
+        restored.NumberOfRounds = 3;
+        Assert.Equal(3, restored.Rounds.Count);
+    }
+
+    [Fact]
+    public void Deserialize_PlayerPairedTwiceInOneRound_ThrowsJsonSerializationException()
+    {
+        Tournament tournament = CreateLargeTournament(playerCount: 4, numberOfRounds: 1);
+        Round round = tournament.Rounds[0];
+        // Bypasses Round.AddPairing: the first pairing's black player is paired a second time.
+        round.Pairings.Add(new Pairing(round.Pairings[0].Black, round.Pairings[1].White, 0, "", 0));
+
+        Assert.Throws<JsonSerializationException>(() =>
+            TournamentPersistence.Deserialize(TournamentPersistence.Serialize(tournament)));
+    }
+
+    private static void AssertSamePlayerPairings(Tournament expected, Tournament actual)
+    {
+        Dictionary<Guid, Player> actualPlayers = actual.Players.Append(actual.ByePlayer).ToDictionary(p => p.Guid);
+
+        foreach (Player expectedPlayer in expected.Players.Append(expected.ByePlayer))
+        {
+            Player actualPlayer = actualPlayers[expectedPlayer.Guid];
+
+            Assert.Equal(
+                expectedPlayer.Opponents.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value.Guid)),
+                actualPlayer.Opponents.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value.Guid)));
+            Assert.Equal(
+                expectedPlayer.Pairings.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value.Guid)),
+                actualPlayer.Pairings.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value.Guid)));
+
+            // The rebuilt dictionaries point at the very objects of the loaded rounds.
+            foreach ((sbyte round, Pairing pairing) in actualPlayer.Pairings)
+            {
+                Assert.Contains(actual.Rounds[round].Pairings, p => ReferenceEquals(p, pairing));
+                Assert.Same(pairing.Black == actualPlayer ? pairing.White : pairing.Black, actualPlayer.Opponents[round]);
+            }
+        }
+    }
+
+    private static int MaxDepth(string json)
+    {
+        using JsonTextReader reader = new(new StringReader(json));
+        int max = 0;
+        while (reader.Read())
+            max = Math.Max(max, reader.Depth);
+        return max;
+    }
+
+    // Every player plays every round; an odd player count gives one player a bye per round.
+    private static Tournament CreateLargeTournament(int playerCount, sbyte numberOfRounds)
+    {
+        Tournament tournament = new(numberOfRounds) { Name = "Large", CurrentRound = (sbyte)(numberOfRounds - 1) };
+        for (int i = 0; i < playerCount; i++)
+        {
+            Player player = new(new EGD_Data
+            {
+                Name = $"P{i}",
+                Last_Name = "Player",
+                Grade = "1d",
+                Gor = "2100",
+            }, numberOfRounds);
+            tournament.Players.Add(player);
+            tournament.UpdatePlayerPlayingRounds(player);
+        }
+
+        Random random = new(12345);
+        foreach (Round round in tournament.Rounds)
+        {
+            List<Player> order = [.. tournament.Players.OrderBy(_ => random.Next())];
+            for (int k = 0; k + 1 < order.Count; k += 2)
+                Assert.NotNull(round.AddPairing(order[k], order[k + 1], 0, true, false));
+            if (order.Count % 2 == 1)
+                Assert.NotNull(round.AddPairing(order[^1], tournament.ByePlayer, 0, true, false));
+        }
+
+        return tournament;
     }
 
     private static Tournament CreateTournament()
