@@ -21,8 +21,15 @@ using System.Windows;
 
 namespace GoCarlos.NET.Services.Impl;
 
+/// <summary>
+/// Provides WPF implementations of application window and message dialog operations.
+/// </summary>
 public sealed class WpfDialogService : IDialogService
 {
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Throws <see cref="ArgumentNullException"/> when <paramref name="viewModel"/> is <see langword="null"/>.
+    /// </remarks>
     public void ShowPlayerDialog(PlayerWindowViewModel viewModel, string title, bool modal)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
@@ -32,6 +39,10 @@ public sealed class WpfDialogService : IDialogService
         else window.Show();
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Throws <see cref="ArgumentNullException"/> when <paramref name="viewModel"/> is <see langword="null"/>.
+    /// </remarks>
     public void ShowPairingDialog(PairingViewModel viewModel)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
@@ -40,6 +51,10 @@ public sealed class WpfDialogService : IDialogService
         window.ShowDialog();
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Throws <see cref="ArgumentNullException"/> when <paramref name="viewModel"/> is <see langword="null"/>.
+    /// </remarks>
     public void ShowSettingsDialog(SettingsViewModel viewModel)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
@@ -48,10 +63,15 @@ public sealed class WpfDialogService : IDialogService
         window.ShowDialog();
     }
 
+    /// <inheritdoc/>
     public bool Confirm(string message, string title) => MessageBox.Show(message, title,
         MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
+    /// <inheritdoc/>
     public void ShowError(string message, string title) => MessageBox.Show(message, title,
         MessageBoxButton.OK, MessageBoxImage.Error);
+
+    /// <inheritdoc/>
     public void ShowMessage(string message, string title) => MessageBox.Show(message, title,
-    MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBoxButton.OK, MessageBoxImage.Information);
 }
