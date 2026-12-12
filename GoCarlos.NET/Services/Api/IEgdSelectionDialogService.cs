@@ -18,7 +18,18 @@ using GoCarlos.NET.Models;
 
 namespace GoCarlos.NET.Services.Api;
 
+/// <summary>
+/// Defines operations for showing a dialog that lets the user select an EGD player.
+/// </summary>
 public interface IEgdSelectionDialogService
 {
+    /// <summary>
+    /// Shows a player selection dialog for the supplied EGD player collection.
+    /// </summary>
+    /// <param name="players">The available EGD players from which the user can select.</param>
+    /// <returns>
+    /// The selected <see cref="EGD_Data"/> when the user confirms a selection;
+    /// otherwise <see langword="null"/> when the dialog is cancelled or dismissed.
+    /// </returns>
     EGD_Data? ShowSelection(EGD_Data[] players);
 }
