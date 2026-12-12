@@ -21,8 +21,16 @@ using System;
 
 namespace GoCarlos.NET.Services.Impl;
 
+/// <summary>
+/// Provides a WPF implementation of <see cref="IEgdSelectionDialogService"/>.
+/// </summary>
 public sealed class WpfEgdSelectionDialogService : IEgdSelectionDialogService
 {
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Throws <see cref="ArgumentNullException"/> when <paramref name="players"/> is <see langword="null"/>.
+    /// A confirmed window returns the view model's selected EGD player; cancelling it returns <see langword="null"/>.
+    /// </remarks>
     public EGD_Data? ShowSelection(EGD_Data[] players)
     {
         ArgumentNullException.ThrowIfNull(players);
