@@ -25,11 +25,11 @@ internal static class PairingDebugUtils
     [Conditional("DEBUG")]
     internal static void PrintPlayer(Player player)
     {
-        Debug.WriteLine(player.Data.Last_Name + ", " 
-            + player.Data.Name + ": " 
-            + player.Score + ", " 
-            + player.SODOS + ", " 
-            + player.SOS + ", " 
+        Debug.WriteLine(player.Data.Last_Name + ", "
+            + player.Data.Name + ": "
+            + player.Score + ", "
+            + player.SODOS + ", "
+            + player.SOS + ", "
             + player.SOSOS);
     }
 
@@ -41,7 +41,7 @@ internal static class PairingDebugUtils
             Debug.Write("Paired: " + wrapper.IsPaired + ", ");
             PrintPlayer(wrapper.Player);
         }
-    }   
+    }
 
     [Conditional("DEBUG")]
     internal static void PrintGroupsOfPlayers(IEnumerable<IEnumerable<PlayerWrapper>> playerGroups)
