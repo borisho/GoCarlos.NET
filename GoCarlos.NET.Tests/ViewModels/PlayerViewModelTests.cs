@@ -23,6 +23,8 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class PlayerViewModelTests
 {
+    // Display values
+
     [Fact]
     public void PlayerProperties_ExposeUnderlyingPlayerValues()
     {
@@ -74,6 +76,8 @@ public class PlayerViewModelTests
         Assert.Equal(Group.SuperGroup, viewModel.GroupColor);
         Assert.Contains(nameof(PlayerViewModel.GroupColor), changedProperties);
     }
+
+    // Round results
 
     [Fact]
     public void RoundResult_ReturnsDashWhenPlayerDoesNotPlayAndQuestionMarkWhenUnpaired()
@@ -132,6 +136,30 @@ public class PlayerViewModelTests
 
         Assert.Equal("2+/b", viewModel.R1);
     }
+
+    [Fact]
+    public void RoundResult_UsesPlayerGuidIdentityAcrossInstances()
+    {
+        Player originalBlack = CreatePlayer("Black", "Player");
+        Player newBlack = CreatePlayer("Black", "Player");
+        SetGuid(newBlack, originalBlack.Guid);
+        Player newWhite = CreatePlayer("White", "Player");
+
+        newBlack.Place = 1;
+        newWhite.Place = 2;
+        Pairing pairing = new(newBlack, newWhite, 0, string.Empty, 0)
+        {
+            Result = Result.BLACK_WON,
+        };
+        originalBlack.RoundsPlaying.Add(0);
+        originalBlack.Pairings.Add(0, pairing);
+
+        PlayerViewModel viewModel = new(new Tournament(1), originalBlack);
+
+        Assert.Equal("2+/b", viewModel.R1);
+    }
+
+    // EGD and criteria values
 
     [Fact]
     public void EGDScoreProperties_FormatFractionalScoresWithEqualsSuffix()
@@ -194,27 +222,7 @@ public class PlayerViewModelTests
         Assert.Equal(expectedPairingBalance, viewModel.PairingBalancer);
     }
 
-    [Fact]
-    public void RoundResult_UsesPlayerGuidIdentityAcrossInstances()
-    {
-        Player originalBlack = CreatePlayer("Black", "Player");
-        Player newBlack = CreatePlayer("Black", "Player");
-        SetGuid(newBlack, originalBlack.Guid);
-        Player newWhite = CreatePlayer("White", "Player");
-
-        newBlack.Place = 1;
-        newWhite.Place = 2;
-        Pairing pairing = new(newBlack, newWhite, 0, string.Empty, 0)
-        {
-            Result = Result.BLACK_WON
-        };
-        originalBlack.RoundsPlaying.Add(0);
-        originalBlack.Pairings.Add(0, pairing);
-
-        PlayerViewModel viewModel = new(new Tournament(1), originalBlack);
-
-        Assert.Equal("2+/b", viewModel.R1);
-    }
+    // Editing and tournament state
 
     [Fact]
     public void ApplyEdit_RemovingPairedRound_RemovesPairingAndLeavesOpponentUnpaired()
@@ -230,8 +238,8 @@ public class PlayerViewModelTests
         tournament.Rounds[1].AddPlayer(black);
         tournament.Rounds[1].AddPlayer(white);
 
-        Pairing pairing = Assert.IsType<Pairing>(tournament.Rounds[0]
-            .AddPairing(black, white, 0, true, false));
+        Pairing pairing = Assert.IsType<Pairing>(
+            tournament.Rounds[0].AddPairing(black, white, 0, true, false));
 
         PlayerViewModel viewModel = new(tournament, black);
         Player editedPlayer = new(new EGD_Data
@@ -239,7 +247,7 @@ public class PlayerViewModelTests
             Name = "Black",
             Last_Name = "Player",
             Grade = "1d",
-            Gor = "2100"
+            Gor = "2100",
         }, [1]);
 
         viewModel.ApplyEdit(editedPlayer);
@@ -251,14 +259,13 @@ public class PlayerViewModelTests
         Assert.DoesNotContain(pairing, white.Pairings.Values);
         Assert.DoesNotContain(black, tournament.Rounds[0].UnpairedPlayers);
         Assert.Contains(white, tournament.Rounds[0].UnpairedPlayers);
-
     }
 
     [Fact]
     public void TournamentState_IsSharedWithPlayerViewModel()
     {
-        Tournament init = new(2);
-        TournamentState state = new(init);
+        Tournament initialTournament = new(2);
+        TournamentState state = new(initialTournament);
         Player player = CreatePlayer();
         PlayerViewModel viewModel = new(state, player);
         Tournament replacement = new(3);
@@ -268,6 +275,8 @@ public class PlayerViewModelTests
         Assert.Same(state, viewModel.TournamentState);
         Assert.Same(replacement, viewModel.TournamentState.Tournament);
     }
+
+    // Helpers
 
     private static Player CreatePlayer(
         string name = "Test",
@@ -284,6 +293,7 @@ public class PlayerViewModelTests
     {
         var id = typeof(Player).GetField("<Guid>k__BackingField",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
         Assert.NotNull(id);
         id!.SetValue(player, guid);
     }
