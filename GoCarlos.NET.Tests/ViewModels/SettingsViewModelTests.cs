@@ -26,22 +26,7 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class SettingsViewModelTests
 {
-    private static MainViewModel CreateTestMainViewModel(NoOpTournamentFileService fileService)
-    {
-        TestDialogService dialogService = new();
-        TestNotificationService notificationService = new();
-        TournamentState state = new(new Tournament(5));
-        IPairingService pairingService = new PairingService(notificationService);
-        return new MainViewModel(
-            new TournamentExportService(),
-            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService),
-            state,
-            pairingService,
-            dialogService,
-            notificationService,
-            new TestEgdSelectionDialogService(),
-            new TestEgdService());
-    }
+    // Save validation and application
 
     [Fact]
     public void Save_InvalidNumericFields_LeavesTournamentUnchangedAndWindowOpen()
@@ -84,6 +69,7 @@ public class SettingsViewModelTests
         Assert.Same(originalCriterion, tournament.CriteriaSettings.Criterias[0]);
         Assert.Equal(3, mainViewModel.Round.CurrentRoundNumber);
         Assert.Equal(0, closeRequests);
+
         viewModel.CloseRequested -= OnCloseRequested;
 
         void OnCloseRequested(object? sender, EventArgs e) => closeRequests++;
@@ -141,6 +127,69 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void Save_WhenApplicationFails_RemainsDirtyAndOpen()
+    {
+        TournamentSettings initial = CreateInitialSettings();
+        SettingsViewModel viewModel = new(initial, new FakeNotificationService())
+        {
+            Name = "Changed",
+            TryApplySettings = _ => false,
+        };
+
+        int closeRequests = 0;
+        viewModel.CloseRequested += OnCloseRequested;
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.True(viewModel.IsDirty);
+        Assert.Equal(0, closeRequests);
+
+        viewModel.CloseRequested -= OnCloseRequested;
+
+        void OnCloseRequested(object? sender, EventArgs e) => closeRequests++;
+    }
+
+    [Fact]
+    public void Save_MarksViewModelClean()
+    {
+        MainViewModel mainViewModel = CreateTestMainViewModel(new NoOpTournamentFileService());
+        FakeNotificationService notifications = new();
+        SettingsViewModel viewModel = new(mainViewModel.Tournament, notifications)
+        {
+            Name = "Updated tournament",
+            NumberOfRounds = "2",
+            HandicapReduction = "0",
+            SuperGroupGap = "2",
+            TopGroupBar = "29",
+            BottomGroupBar = "0",
+        };
+
+        Assert.True(viewModel.IsDirty);
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.False(viewModel.IsDirty);
+        Assert.False(viewModel.SaveCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Save_WhitescapeTournamentName_IsRejected()
+    {
+        TournamentSettings initial = CreateInitialSettings();
+        FakeNotificationService notifications = new();
+        SettingsViewModel viewModel = new(initial, notifications)
+        {
+            Name = "     ",
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Contains(notifications.Errors, error => error.Contains("Názov turnaja"));
+    }
+
+    // Cancel and dirty tracking
+
+    [Fact]
     public void Cancel_RequestsCloseWithoutChangingTournament()
     {
         MainViewModel mainViewModel = CreateTestMainViewModel(new NoOpTournamentFileService());
@@ -164,6 +213,40 @@ public class SettingsViewModelTests
 
         void OnCloseRequested(object? sender, EventArgs e) => closeRequests++;
     }
+
+    [Fact]
+    public void Save_IsDisabledUntilASettingChanges()
+    {
+        TournamentSettings initial = CreateInitialSettings();
+        SettingsViewModel viewModel = new(initial, new FakeNotificationService());
+
+        Assert.False(viewModel.IsDirty);
+        Assert.False(viewModel.SaveCommand.CanExecute(null));
+
+        viewModel.Name = "Changed";
+
+        Assert.True(viewModel.IsDirty);
+        Assert.True(viewModel.SaveCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Save_BecomesCleanWhenASettingIsReverted()
+    {
+        TournamentSettings initial = CreateInitialSettings();
+        SettingsViewModel viewModel = new(initial, new FakeNotificationService())
+        {
+            Name = "Changed",
+        };
+
+        Assert.True(viewModel.IsDirty);
+
+        viewModel.Name = "Turnaj";
+
+        Assert.False(viewModel.IsDirty);
+        Assert.False(viewModel.SaveCommand.CanExecute(null));
+    }
+
+    // Round normalization
 
     [Fact]
     public void Save_NumberOfRoundsAboveMaximum_NormalizesToTen()
@@ -221,139 +304,12 @@ public class SettingsViewModelTests
         Assert.Contains("Minimálny počet kôl", notifications.Errors[0]);
     }
 
-    [Fact]
-    public void Save_IsDisabledUntilASettingChanges()
-    {
-        TournamentSettings initial = new(
-            "Turnaj", 5, 2, true, true, 2m, 29m, 0m, true, true,
-            PairingMethod.Cross, PairingMethod.Random, PairingMethod.Weakest,
-            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
-
-        SettingsViewModel viewModel = new(initial, new FakeNotificationService());
-
-        Assert.False(viewModel.IsDirty);
-        Assert.False(viewModel.SaveCommand.CanExecute(null));
-
-        viewModel.Name = "Changed";
-
-        Assert.True(viewModel.IsDirty);
-        Assert.True(viewModel.SaveCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void Save_BecomesCleanWhenASettingIsReverted()
-    {
-        TournamentSettings initial = new(
-            "Turnaj", 5, 2, true, true, 2m, 29m, 0m, true, true,
-            PairingMethod.Cross, PairingMethod.Random, PairingMethod.Weakest,
-            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
-
-        SettingsViewModel viewModel = new(initial, new FakeNotificationService())
-        {
-            Name = "Changed"
-        };
-        Assert.True(viewModel.IsDirty);
-
-        viewModel.Name = "Turnaj";
-        Assert.False(viewModel.IsDirty);
-        Assert.False(viewModel.SaveCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void Save_MarksViewModelClean()
-    {
-        MainViewModel mainViewModel = CreateTestMainViewModel(new NoOpTournamentFileService());
-        FakeNotificationService notifications = new();
-        SettingsViewModel viewModel = new(mainViewModel.Tournament, notifications)
-        {
-            Name = "Updated tournament",
-            NumberOfRounds = "2",
-            HandicapReduction = "0",
-            SuperGroupGap = "2",
-            TopGroupBar = "29",
-            BottomGroupBar = "0",
-        };
-
-        Assert.True(viewModel.IsDirty);
-
-        viewModel.SaveCommand.Execute(null);
-
-        Assert.False(viewModel.IsDirty);
-        Assert.False(viewModel.SaveCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void Save_WhenApplicationFails_RemainsDirtyAndOpen()
-    {
-        TournamentSettings initial = new(
-            "Turnaj", 5, 2, true, true, 2m, 29m, 0m, true, true,
-            PairingMethod.Cross, PairingMethod.Random, PairingMethod.Weakest,
-            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
-
-        SettingsViewModel viewModel = new(initial, new FakeNotificationService())
-        {
-            Name = "Changed",
-            TryApplySettings = _ => false
-        };
-
-        int closeRequests = 0;
-        viewModel.CloseRequested += OnCloseRequested;
-
-        viewModel.SaveCommand.Execute(null);
-
-        Assert.True(viewModel.IsDirty);
-        Assert.Equal(0, closeRequests);
-
-        viewModel.CloseRequested -= OnCloseRequested;
-
-        void OnCloseRequested(object? sender, EventArgs e) => closeRequests++;
-    }
-
-    [Fact]
-    public void Save_WhitescapeTournamentName_IsRejected()
-    {
-        TournamentSettings initial = new(
-            "Turnaj", 5, 2, true, true, 2m, 29m, 0m, true, true,
-            PairingMethod.Cross, PairingMethod.Random, PairingMethod.Weakest,
-            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
-        FakeNotificationService notifications = new();
-        SettingsViewModel viewModel = new(initial, notifications)
-        {
-            Name = "     "
-        };
-
-        viewModel.SaveCommand.Execute(null);
-
-        Assert.Contains(notifications.Errors, error => error.Contains("Názov turnaja"));
-    }
+    // Criteria handling
 
     [Fact]
     public void Save_DuplicateCriteria_IsAllowed()
     {
-        TournamentSettings initial = new(
-            "Turnaj", 5, 2, true, true, 2m, 29m, 0m, true, true,
-            PairingMethod.Cross, PairingMethod.Random, PairingMethod.Weakest,
-            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
+        TournamentSettings initial = CreateInitialSettings();
         FakeNotificationService notifications = new();
         TournamentSettings? saved = null;
         SettingsViewModel viewModel = new(initial, notifications)
@@ -363,7 +319,7 @@ public class SettingsViewModelTests
             {
                 saved = settings;
                 return true;
-            }
+            },
         };
 
         viewModel.SaveCommand.Execute(null);
@@ -374,24 +330,60 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void Save_NullCrtiteria_ThrowsArgumentNullException()
+    public void Save_NullCriteria_ThrowsArgumentNullException()
     {
-        TournamentSettings initial = new(
-            "Turnaj", 5, 2, true, true, 2m, 29m, 0m, true, true,
-            PairingMethod.Cross, PairingMethod.Random, PairingMethod.Weakest,
-            CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
-            CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
-
+        TournamentSettings initial = CreateInitialSettings();
         SettingsViewModel viewModel = new(initial, new FakeNotificationService())
         {
-            C1 = null!
+            C1 = null!,
         };
 
         Assert.Throws<ArgumentNullException>(() => viewModel.SaveCommand.Execute(null));
     }
+
+    // Helpers and fakes
+
+    private static MainViewModel CreateTestMainViewModel(NoOpTournamentFileService fileService)
+    {
+        TestDialogService dialogService = new();
+        TestNotificationService notificationService = new();
+        TournamentState state = new(new Tournament(5));
+        IPairingService pairingService = new PairingService(notificationService);
+
+        return new MainViewModel(
+            new TournamentExportService(),
+            new PersistenceViewModel(
+                fileService,
+                new FakeFileDialogService(),
+                state,
+                notificationService),
+            state,
+            pairingService,
+            dialogService,
+            notificationService,
+            new TestEgdSelectionDialogService(),
+            new TestEgdService());
+    }
+
+    private static TournamentSettings CreateInitialSettings() => new(
+        "Turnaj",
+        5,
+        2,
+        true,
+        true,
+        2m,
+        29m,
+        0m,
+        true,
+        true,
+        PairingMethod.Cross,
+        PairingMethod.Random,
+        PairingMethod.Weakest,
+        CriteriaSettings.AllCriteriaDict[CriteriaType.MMS],
+        CriteriaSettings.AllCriteriaDict[CriteriaType.SDS],
+        CriteriaSettings.AllCriteriaDict[CriteriaType.SOS],
+        CriteriaSettings.AllCriteriaDict[CriteriaType.VZP],
+        CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]);
 
     private sealed class NoOpTournamentFileService : ITournamentFileService
     {
@@ -410,9 +402,13 @@ public class SettingsViewModelTests
     private sealed class FakeNotificationService : INotificationService
     {
         public List<string> Errors { get; } = [];
+
         public void ShowError(string message, string title = "Chyba") => Errors.Add(message);
+
         public void ShowWarning(string message, string title = "Upozornenie") => Errors.Add(message);
+
         public void ShowMessage(string message, string title) { }
+
         public bool Confirm(string message, string title) => true;
     }
 }
