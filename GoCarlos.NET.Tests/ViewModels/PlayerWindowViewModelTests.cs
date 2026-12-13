@@ -24,18 +24,35 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class PlayerWindowViewModelTests
 {
+    // Add and edit behavior
+
     [Fact]
     public void AddPlayer_ValidData_RaisesEventAndRequestsClose()
     {
         FakeEgdService egd = new();
         FakeNotificationService notifications = new();
-        PlayerWindowViewModel viewModel = new(null, 5, false, notifications, new TestEgdSelectionDialogService(), egd);
-        viewModel.Data.Name = "Test";
-        viewModel.Data.Last_Name = "Player";
+        PlayerWindowViewModel viewModel = new(
+            null,
+            5,
+            false,
+            notifications,
+            new TestEgdSelectionDialogService(),
+            egd)
+        {
+            Data = new EgdDataViewModel
+            {
+                Name = "Test",
+                Last_Name = "Player",
+            },
+        };
 
         PlayerEventArgs? result = null;
         int closeRequests = 0;
-        viewModel.TryAddPlayer = player => { result = new PlayerEventArgs(player); return true; };
+        viewModel.TryAddPlayer = player =>
+        {
+            result = new PlayerEventArgs(player);
+            return true;
+        };
         viewModel.CloseRequested += OnCloseRequested;
 
         viewModel.AddPlayerCommand.Execute(null);
@@ -55,7 +72,14 @@ public class PlayerWindowViewModelTests
     {
         FakeEgdService egd = new();
         FakeNotificationService notifications = new();
-        PlayerWindowViewModel viewModel = new(null, 5, false, notifications, new TestEgdSelectionDialogService(), egd);
+        PlayerWindowViewModel viewModel = new(
+            null,
+            5,
+            false,
+            notifications,
+            new TestEgdSelectionDialogService(),
+            egd);
+
         int closeRequests = 0;
         viewModel.CloseRequested += OnCloseRequested;
 
@@ -71,61 +95,67 @@ public class PlayerWindowViewModelTests
     }
 
     [Fact]
-    public async Task SearchByPinAsync_ValidPin_LoadsPlayer()
+    public void AddPlayer_AddOneMore_DoesNotCloseAndResetForm()
     {
-        FakeEgdService egd = new()
+        PlayerWindowViewModel viewModel = new(
+            null,
+            5,
+            true,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService())
         {
-            PinJson = "{\"Retcode\":\"Ok\",\"Name\":\"Found\",\"Last_Name\":\"Player\"}"
+            Data = new EgdDataViewModel
+            {
+                Name = "First",
+                Last_Name = "Player",
+                Gor = "2100",
+            },
         };
-        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), egd);
-        viewModel.Data.Pin_Player = "12345";
 
-        await viewModel.SearchByPinCommand.ExecuteAsync(null);
+        int closeRequests = 0;
+        int addedPlayers = 0;
+        viewModel.TryAddPlayer = _ =>
+        {
+            addedPlayers++;
+            return true;
+        };
+        viewModel.CloseRequested += (_, _) => closeRequests++;
 
-        Assert.Equal("Found", viewModel.Data.Name);
-        Assert.Equal("Player", viewModel.Data.Last_Name);
-        Assert.False(viewModel.IsBusy);
-    }
+        viewModel.AddPlayerCommand.Execute(null);
 
-    [Fact]
-    public void SearchByPinAsync_EmptyPin_IsDisabled()
-    {
-        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
-
-        Assert.False(viewModel.SearchByPinCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void Constructor_CreatesRoundSelectionsForTournamentRounds()
-    {
-        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
-
-        Assert.Equal(5, viewModel.RoundSelections.Count);
-        Assert.Equal(new sbyte[] { 0, 1, 2, 3, 4 }, viewModel.RoundSelections.Select(r => r.RoundNumber));
+        Assert.Equal(1, addedPlayers);
+        Assert.Equal(0, closeRequests);
+        Assert.Equal(string.Empty, viewModel.Data.Name);
+        Assert.Equal(string.Empty, viewModel.Data.Last_Name);
+        Assert.Equal(string.Empty, viewModel.Data.Gor);
+        Assert.All(viewModel.RoundSelections, selection => Assert.True(selection.IsSelected));
     }
 
     [Fact]
     public void EditPlayerCommand_IsEnabledOnlyForExistingPlayer()
     {
-        PlayerWindowViewModel addViewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
+        PlayerWindowViewModel addViewModel = new(
+            null,
+            5,
+            false,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService());
+
         Assert.False(addViewModel.EditPlayerCommand.CanExecute(null));
 
         Player existing = new(new EGD_Data(), 5);
         PlayerViewModel existingViewModel = new(new Tournament(5), existing);
-        PlayerWindowViewModel editViewModel = new(existingViewModel, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
+        PlayerWindowViewModel editViewModel = new(
+            existingViewModel,
+            5,
+            false,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService());
 
         Assert.True(editViewModel.EditPlayerCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void NumberOfRoundsChange_RebuildsRoundSelections()
-    {
-        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService())
-        {
-            NumberOfRounds = 3
-        };
-
-        Assert.Equal(3, viewModel.RoundSelections.Count);
     }
 
     [Fact]
@@ -133,7 +163,13 @@ public class PlayerWindowViewModelTests
     {
         Player existing = new(new EGD_Data(), 5);
         PlayerViewModel existingViewModel = new(new Tournament(5), existing);
-        PlayerWindowViewModel viewModel = new(existingViewModel, 3, false, new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService());
+        PlayerWindowViewModel viewModel = new(
+            existingViewModel,
+            3,
+            false,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService());
 
         viewModel.RoundSelections[0].IsSelected = false;
         viewModel.RoundSelections[1].IsSelected = true;
@@ -143,6 +179,7 @@ public class PlayerWindowViewModelTests
             existing.RoundsPlaying.Clear();
             foreach (sbyte round in editedPlayer.RoundsPlaying)
                 existing.RoundsPlaying.Add(round);
+
             return true;
         };
 
@@ -152,6 +189,73 @@ public class PlayerWindowViewModelTests
         Assert.Contains((sbyte)1, existing.RoundsPlaying);
         Assert.DoesNotContain((sbyte)3, existing.RoundsPlaying);
         Assert.DoesNotContain((sbyte)4, existing.RoundsPlaying);
+    }
+
+    [Fact]
+    public void EditPlayer_CreatesFreshEGDDataAndDoesNotReuseEditorInstance()
+    {
+        EGD_Data originalData = new()
+        {
+            Name = "Original",
+            Last_Name = "Player",
+            Gor = "2500",
+        };
+        Player existing = new(originalData, 5);
+        PlayerWindowViewModel viewModel = new(
+            new PlayerViewModel(new Tournament(5), existing),
+            5,
+            false,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService());
+
+        viewModel.Data.Name = "Edited";
+        EGD_Data? committedData = null;
+        viewModel.TryEditPlayer = player =>
+        {
+            committedData = player.Data;
+            return true;
+        };
+
+        viewModel.EditPlayerCommand.Execute(null);
+
+        Assert.NotNull(committedData);
+        Assert.Equal("Edited", committedData.Name);
+        Assert.NotSame(originalData, committedData);
+    }
+
+    // Constructor and round state
+
+    [Fact]
+    public void Constructor_CreatesRoundSelectionsForTournamentRounds()
+    {
+        PlayerWindowViewModel viewModel = new(
+            null,
+            5,
+            false,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService());
+
+        Assert.Equal(5, viewModel.RoundSelections.Count);
+        Assert.Equal(new sbyte[] { 0, 1, 2, 3, 4 }, viewModel.RoundSelections.Select(r => r.RoundNumber));
+    }
+
+    [Fact]
+    public void NumberOfRoundsChange_RebuildsRoundSelections()
+    {
+        PlayerWindowViewModel viewModel = new(
+            null,
+            5,
+            false,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService())
+        {
+            NumberOfRounds = 3,
+        };
+
+        Assert.Equal(3, viewModel.RoundSelections.Count);
     }
 
     [Fact]
@@ -190,44 +294,55 @@ public class PlayerWindowViewModelTests
         Assert.Equal("Edited", viewModel.Data.Name);
     }
 
+    // EGD search and cancellation
+
     [Fact]
-    public void EditPlayer_CreatesFreshEGDDataAndDoesNotReuseEditorInstance()
+    public async Task SearchByPinAsync_ValidPin_LoadsPlayer()
     {
-        EGD_Data originalData = new()
+        FakeEgdService egd = new()
         {
-            Name = "Original",
-            Last_Name = "Player",
-            Gor = "2500",
+            PinJson = "{\"Retcode\":\"Ok\",\"Name\":\"Found\",\"Last_Name\":\"Player\"}",
         };
-        Player existing = new(originalData, 5);
         PlayerWindowViewModel viewModel = new(
-            new PlayerViewModel(new Tournament(5), existing),
+            null,
+            5,
+            false,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            egd);
+        viewModel.Data.Pin_Player = "12345";
+
+        await viewModel.SearchByPinCommand.ExecuteAsync(null);
+
+        Assert.Equal("Found", viewModel.Data.Name);
+        Assert.Equal("Player", viewModel.Data.Last_Name);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public void SearchByPinAsync_EmptyPin_IsDisabled()
+    {
+        PlayerWindowViewModel viewModel = new(
+            null,
             5,
             false,
             new FakeNotificationService(),
             new TestEgdSelectionDialogService(),
             new FakeEgdService());
 
-        viewModel.Data.Name = "Edited";
-        EGD_Data? committedData = null;
-        viewModel.TryEditPlayer = player =>
-        {
-            committedData = player.Data;
-            return true;
-        };
-
-        viewModel.EditPlayerCommand.Execute(null);
-
-        Assert.NotNull(committedData);
-        Assert.Equal("Edited", committedData.Name);
-        Assert.NotSame(originalData, committedData);
+        Assert.False(viewModel.SearchByPinCommand.CanExecute(null));
     }
 
     [Fact]
     public void SearchByDataAsync_WhitespaceName_IsEnabled()
     {
-        PlayerWindowViewModel viewModel = new(null, 5, false,
-            new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService()); ;
+        PlayerWindowViewModel viewModel = new(
+            null,
+            5,
+            false,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new FakeEgdService());
         viewModel.Data.Last_Name = "Player";
         viewModel.Data.Name = "  ";
 
@@ -239,10 +354,16 @@ public class PlayerWindowViewModelTests
     {
         FakeEgdService egd = new()
         {
-            PinSearchCompletion = new TaskCompletionSource<EGD_Data?>(TaskCreationOptions.RunContinuationsAsynchronously)
+            PinSearchCompletion = new TaskCompletionSource<EGD_Data?>(
+                TaskCreationOptions.RunContinuationsAsynchronously),
         };
-        PlayerWindowViewModel viewModel = new(null, 5, false, new FakeNotificationService(),
-            new TestEgdSelectionDialogService(), egd);
+        PlayerWindowViewModel viewModel = new(
+            null,
+            5,
+            false,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            egd);
         viewModel.Data.Pin_Player = "12345";
 
         Task search = viewModel.SearchByPinCommand.ExecuteAsync(null);
@@ -256,36 +377,7 @@ public class PlayerWindowViewModelTests
         await search;
     }
 
-    [Fact]
-    public void AddPlayer_AddOneMore_DoesNotCloseAndResetForm()
-    {
-        PlayerWindowViewModel viewModel = new(null, 5, true,
-            new FakeNotificationService(), new TestEgdSelectionDialogService(), new FakeEgdService())
-        {
-            Data = new()
-            {
-                Name = "First",
-                Last_Name = "Player",
-                Gor = "2100",
-            }
-        };
-
-        int closeRequests = 0, addedPlayers = 0;
-        viewModel.TryAddPlayer = _ =>
-        {
-            addedPlayers++;
-            return true;
-        };
-        viewModel.CloseRequested += (_, _) => closeRequests++;
-        viewModel.AddPlayerCommand.Execute(null);
-
-        Assert.Equal(1, addedPlayers);
-        Assert.Equal(0, closeRequests);
-        Assert.Equal(string.Empty, viewModel.Data.Name);
-        Assert.Equal(string.Empty, viewModel.Data.Last_Name);
-        Assert.Equal(string.Empty, viewModel.Data.Gor);
-        Assert.All(viewModel.RoundSelections, selection => Assert.True(selection.IsSelected));
-    }
+    // Fakes
 
     private sealed class FakeEgdService : IEgdService
     {
@@ -296,20 +388,29 @@ public class PlayerWindowViewModelTests
         public Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token)
         {
             PinCancellationToken = token;
-            return PinSearchCompletion?.Task ?? Task.FromResult(JsonConvert.DeserializeObject<EGD_Data>(PinJson));
+            return PinSearchCompletion?.Task
+                ?? Task.FromResult(JsonConvert.DeserializeObject<EGD_Data>(PinJson));
         }
 
-        public Task<EGD_DataList?> SearchByDataAsync(string lastName, string name, CancellationToken token)
-            => Task.FromResult<EGD_DataList?>(new EGD_DataList { Retcode = "Ok", Players = [] });
+        public Task<EGD_DataList?> SearchByDataAsync(
+            string lastName,
+            string name,
+            CancellationToken token)
+            => Task.FromResult<EGD_DataList?>(
+                new EGD_DataList { Retcode = "Ok", Players = [] });
     }
 
     private sealed class FakeNotificationService : INotificationService
     {
         public List<string> Errors { get; } = [];
         public List<string> Warnings { get; } = [];
+
         public void ShowError(string message, string title = "Chyba") => Errors.Add(message);
+
         public void ShowWarning(string message, string title = "Upozornenie") => Warnings.Add(message);
+
         public void ShowMessage(string message, string title) { }
+
         public bool Confirm(string message, string title) => true;
     }
 }
