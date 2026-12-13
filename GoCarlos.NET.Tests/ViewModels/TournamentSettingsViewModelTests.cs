@@ -25,6 +25,8 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class TournamentSettingsViewModelTests
 {
+    // Applying settings
+
     [Fact]
     public void ApplySettings_AppliesTournamentValuesAndRefreshes()
     {
@@ -38,7 +40,7 @@ public class TournamentSettingsViewModelTests
         TournamentSettings settings = TournamentSettings.FromTournament(state.Tournament) with
         {
             Name = "Updated cup",
-            NumberOfRounds = 3
+            NumberOfRounds = 3,
         };
 
         bool applied = viewModel.ApplySettings(settings);
@@ -62,7 +64,7 @@ public class TournamentSettingsViewModelTests
             () => refreshCount++);
         TournamentSettings settings = TournamentSettings.FromTournament(state.Tournament) with
         {
-            Name = ""
+            Name = "",
         };
 
         bool applied = viewModel.ApplySettings(settings);
@@ -73,6 +75,8 @@ public class TournamentSettingsViewModelTests
         Assert.Single(notifications.Errors);
         Assert.Contains("nastavenia turnaja", notifications.Errors[0]);
     }
+
+    // Criteria visibility
 
     [Fact]
     public void CriteriaVisibility_UsesConfiguredCriteria()
@@ -114,6 +118,8 @@ public class TournamentSettingsViewModelTests
         Assert.Equal(Visibility.Collapsed, viewModel.MM);
         Assert.Equal(Visibility.Visible, viewModel.SOSOS);
     }
+
+    // Settings dialog
 
     [Fact]
     public void GoToSettingsCommand_CreatesDialogViewModelWithApplyCallback()
