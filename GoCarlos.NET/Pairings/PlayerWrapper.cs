@@ -23,20 +23,32 @@ namespace GoCarlos.NET.Pairings;
 
 public sealed class PlayerWrapper(Player player) : IEquatable<PlayerWrapper?>
 {
-    public bool IsPaired { get; set; } = false;
     public Player Player { get; set; } = player;
-    public HashSet<Player> TemporaryForbiddenPairing { get; set; } = [];
-    public HashSet<Player> ForbiddenPairing { get; set; } = [.. player.Opponents.Values];
+
+    public bool IsPaired { get; set; } = false;
 
     public int PairingBalancer { get; init; }
 
+    public HashSet<Player> TemporaryForbiddenPairing { get; set; } = [];
+
+    public HashSet<Player> ForbiddenPairing { get; set; } = [.. player.Opponents.Values];
+
     public bool PlayedDown { get; } = player.PairingBalancer.Values.Any(p => p < 0);
+
     public bool PlayedUp { get; } = player.PairingBalancer.Values.Any(p => p > 0);
 
     public override bool Equals(object? obj) => Equals(obj as PlayerWrapper);
-    public bool Equals(PlayerWrapper? other) => other is not null && EqualityComparer<Player>.Default.Equals(Player, other.Player);
+
+    public bool Equals(PlayerWrapper? other) => other is not null
+        && EqualityComparer<Player>.Default.Equals(Player, other.Player);
+
     public override int GetHashCode() => Player.GetHashCode();
-    public static bool operator ==(PlayerWrapper? left, PlayerWrapper? right) => left is null ? right is null : left.Equals(right);
-    public static bool operator !=(PlayerWrapper? left, PlayerWrapper? right) => !(left == right);
+
+    public static bool operator ==(PlayerWrapper? left, PlayerWrapper? right) =>
+        left is null ? right is null : left.Equals(right);
+
+    public static bool operator !=(PlayerWrapper? left, PlayerWrapper? right) =>
+        !(left == right);
+
     public override string? ToString() => Player.ToString();
 }
