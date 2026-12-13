@@ -29,17 +29,42 @@ using System.Windows;
 
 namespace GoCarlos.NET.ViewModels;
 
+/// <summary>
+/// Coordinates tournament creation, loading, saving, cancellation and close confirmation.
+/// </summary>
+/// <remarks>
+/// Only one persistence operation can be active at a time. The view model owns no UI implementation;
+/// file dialogs and notifications are supplied by services, and tournament state changes are delegated
+/// to <see cref="PersistenceCoordinator"/>.
+/// </remarks>
 public partial class PersistenceViewModel : ObservableObject
 {
     private static readonly string TimeoutSeconds = TournamentFileService.DefaultTimeout
         .TotalSeconds.ToString("0", CultureInfo.InvariantCulture);
 
+    /// <summary>The service that loads and saves tournament files.</summary>
     private readonly ITournamentFileService _tournamentFileService;
+
+    /// <summary>The service that chooses open and save file paths.</summary>
     private readonly IFileDialogService _fileDialogService;
+
+    /// <summary>The shared tournament state used for replacements and loaded tournaments.</summary>
     private readonly ITournamentState _tournamentState;
+
+    /// <summary>The service used to confirm destructive actions and show errors.</summary>
     private readonly INotificationService _notificationService;
+
+    /// <summary>Serializes persistence operations and close requests.</summary>
     private readonly PersistenceCoordinator _coordinator = new();
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PersistenceViewModel"/> class.
+    /// </summary>
+    /// <param name="tournamentFileService">Loads and saves tournaments.</param>
+    /// <param name="fileDialogService">Chooses the tournament file path.</param>
+    /// <param name="tournamentState">Receives created, loaded or replaced tournaments.</param>
+    /// <param name="notificationService">Confirms close/create actions and shows persistence errors.</param>
+    /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
     public PersistenceViewModel(
         ITournamentFileService tournamentFileService,
         IFileDialogService fileDialogService,
@@ -57,30 +82,75 @@ public partial class PersistenceViewModel : ObservableObject
         _notificationService = notificationService;
     }
 
+    /// <summary>Gets or sets whether a load or save operation is currently running.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BarVisibility))]
     [NotifyCanExecuteChangedFor(nameof(CancelActivePersistenceCommand))]
     public partial bool IsPersistenceOperationInProgress { get; set; }
 
+    /// <summary>Gets or sets the persistence progress from 0 to 100.</summary>
     [ObservableProperty]
     public partial int PersistenceProgress { get; set; }
 
+    /// <summary>
+    /// Gets or sets the short status text for the active persistence operation.
+    /// It becomes an empty string when no operation is running.
+    /// </summary>
     [ObservableProperty]
     public partial string PersistenceStatus { get; set; } = string.Empty;
 
-    public Visibility BarVisibility => IsPersistenceOperationInProgress ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Gets whether the persistence progress bar and status are visible.</summary>
+    public Visibility BarVisibility => IsPersistenceOperationInProgress
+        ? Visibility.Visible
+        : Visibility.Collapsed;
 
+    /// <summary>Gets the coordinator that owns active operations and close approval.</summary>
     internal PersistenceCoordinator Coordinator => _coordinator;
+
+    /// <summary>Gets the tournament state used by persistence operations.</summary>
     internal ITournamentState TournamentState => _tournamentState;
 
+    /// <summary>
+    /// Cancels the load or save operation that is currently active.
+    /// </summary>
+    /// <remarks>Nothing happens if no persistence operation is active.</remarks>
     [RelayCommand(CanExecute = nameof(IsPersistenceOperationInProgress))]
     public void CancelActivePersistence() => _coordinator.CancelActiveOperation();
 
+    /// <summary>
+    /// Requests confirmation and starts the close confirmation protocol.
+    /// </summary>
+    /// <remarks>
+    /// A close request waits for active persistence to finish. If another close request is already
+    /// waiting, this method delegates that in-progress request to <see cref="PersistenceCoordinator"/>.
+    /// </remarks>
+    /// <returns>A task that completes with <see langword="true"/> when the application is approved to close.</returns>
+    public Task<bool> RequestCloseAsync() => _coordinator.RequestCloseAsync(() =>
+        _notificationService.Confirm(
+            "Ukončiť program? Neuložené zmeny budú stratené!",
+            "Ukončiť program"));
+
+    /// <summary>
+    /// Confirms the action, waits for active persistence to finish and replaces the tournament with a new one.
+    /// </summary>
+    /// <remarks>
+    /// The new tournament has five rounds and calculated criteria. Replacement still may fail if closing
+    /// has already been approved or if the UI barrier rejects the change.
+    /// </remarks>
+    /// <returns>
+    /// <see langword="false"/> if the user cancels; <see langword="true"/> if the replacement succeeds,
+    /// or if it was replaced but the UI could not be refreshed.
+    /// </returns>
     [RelayCommand]
     private async Task<bool> CreateNewTournament()
     {
-        if (!_notificationService.Confirm("Vytvoriť nový turnaj? Neuložené zmeny budú stratené!",
-            "Vytvoriť nový turnaj")) return false;
+        if (!_notificationService.Confirm(
+                "Vytvoriť nový turnaj? Neuložené zmeny budú stratené!",
+                "Vytvoriť nový turnaj"))
+        {
+            return false;
+        }
+
         using GoCarlosBarrier barrier = _coordinator.AcquireBarrier();
         await barrier.ActivePersistence;
 
@@ -98,6 +168,13 @@ public partial class PersistenceViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Shows a file picker, loads the selected tournament and applies it to the shared state.
+    /// </summary>
+    /// <remarks>
+    /// User cancellation and caller cancellation are silent. A timeout or file/JSON error is shown to the user.
+    /// The loaded tournament is applied only if it still matches the state snapshot taken before loading.
+    /// </remarks>
     [RelayCommand]
     private async Task LoadTournamentAsync()
     {
@@ -110,7 +187,8 @@ public partial class PersistenceViewModel : ObservableObject
             try
             {
                 string? path = _fileDialogService.PickTournamentFileToOpen();
-                if (path is null || internalToken.IsCancellationRequested) return;
+                if (path is null || internalToken.IsCancellationRequested)
+                    return;
 
                 loaded = await _tournamentFileService.LoadTournamentAsync(path, progress, internalToken);
             }
@@ -129,7 +207,9 @@ public partial class PersistenceViewModel : ObservableObject
                 return;
             }
 
-            if (loaded is null || internalToken.IsCancellationRequested) return;
+            if (loaded is null || internalToken.IsCancellationRequested)
+                return;
+
             try
             {
                 _coordinator.TryApplyLoaded(_tournamentState, loaded, original);
@@ -141,6 +221,13 @@ public partial class PersistenceViewModel : ObservableObject
         });
     }
 
+    /// <summary>
+    /// Shows a file picker and saves the current tournament to the selected path.
+    /// </summary>
+    /// <remarks>
+    /// User cancellation and caller cancellation are silent. Other cancellation timeouts are reported
+    /// as timeout errors. JSON preparation and file write errors are shown separately.
+    /// </remarks>
     [RelayCommand]
     private async Task SaveTournamentAsync()
     {
@@ -151,9 +238,14 @@ public partial class PersistenceViewModel : ObservableObject
             try
             {
                 string? path = _fileDialogService.PickTournamentFileToSave();
-                if (path is null || internalToken.IsCancellationRequested) return;
-                await _tournamentFileService.SaveTournamentAsync(_tournamentState
-                    .Tournament, path, progress, internalToken);
+                if (path is null || internalToken.IsCancellationRequested)
+                    return;
+
+                await _tournamentFileService.SaveTournamentAsync(
+                    _tournamentState.Tournament,
+                    path,
+                    progress,
+                    internalToken);
             }
             catch (OperationCanceledException) when (internalToken.IsCancellationRequested)
             {
@@ -174,12 +266,17 @@ public partial class PersistenceViewModel : ObservableObject
         });
     }
 
-    public Task<bool> RequestCloseAsync() => _coordinator.RequestCloseAsync(() => _notificationService.Confirm(
-        "Ukončiť program? Neuložené zmeny budú stratené!", "Ukončiť program"));
-
+    /// <summary>
+    /// Starts one persistence operation, sets its progress state and guarantees that state is cleared afterwards.
+    /// </summary>
+    /// <param name="status">The status shown while the operation is running.</param>
+    /// <param name="operation">The work that receives the operation cancellation token.</param>
+    /// <remarks>If the coordinator does not accept the operation, this method returns without changing UI state.</remarks>
     private async Task RunPersistenceOperationAsync(string status, Func<CancellationToken, Task> operation)
     {
-        if (!_coordinator.TryBeginOperation(out GoCarlosOperation? activeOperation)) return;
+        if (!_coordinator.TryBeginOperation(out GoCarlosOperation? activeOperation))
+            return;
+
         try
         {
             PersistenceProgress = 0;
@@ -196,7 +293,13 @@ public partial class PersistenceViewModel : ObservableObject
         }
     }
 
-    private void UpdatePersistenceProgress(int progress) => PersistenceProgress = Math.Clamp(progress, 0, 100);
+    /// <summary>Updates persistence progress while keeping it between 0 and 100.</summary>
+    /// <param name="progress">The reported progress value.</param>
+    private void UpdatePersistenceProgress(int progress)
+        => PersistenceProgress = Math.Clamp(progress, 0, 100);
 
-    private void ShowError(string message) => _notificationService.ShowError(message, "Chyba!");
+    /// <summary>Shows a persistence error with the standard error title.</summary>
+    /// <param name="message">The error details to show.</param>
+    private void ShowError(string message)
+        => _notificationService.ShowError(message, "Chyba!");
 }

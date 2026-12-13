@@ -28,6 +28,7 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class PersistenceViewModelTests
 {
+
     private TournamentState _state = new(new Tournament(5));
 
     private PersistenceViewModel CreatePersistence(
@@ -43,8 +44,11 @@ public class PersistenceViewModelTests
             OnConfirm = confirm
         };
 
-        return new PersistenceViewModel(fileService, fileDialogs ?? new FakeFileDialogService(), _state, notificationService);
+        return new PersistenceViewModel(fileService, fileDialogs
+            ?? new FakeFileDialogService(), _state, notificationService);
     }
+
+    // Save and snapshot tests
 
     [Fact]
     public async Task SaveTournament_WriteFailure_ShowsError()
@@ -190,43 +194,7 @@ public class PersistenceViewModelTests
         Assert.Equal(1, loadCount);
     }
 
-    [Fact]
-    public async Task BarrierActivePersistence_WaitsUntilLoadCompletes()
-    {
-        TaskCompletionSource<Tournament?> loadCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        PersistenceViewModel viewModel = CreatePersistence(new FakeTournamentFileService(loadAsync: () => loadCompletion.Task));
-
-        Task load = viewModel.LoadTournamentCommand.ExecuteAsync(null);
-        using GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier();
-
-        Assert.False(barrier.ActivePersistence.IsCompleted);
-        loadCompletion.SetResult(null);
-        await Task.WhenAll(load, barrier.ActivePersistence);
-    }
-
-    [Fact]
-    public async Task BarrierActivePersistence_WaitsUntilSaveCompletes()
-    {
-        TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        PersistenceViewModel viewModel = CreatePersistence(new FakeTournamentFileService(saveAsync: (_) => saveCompletion.Task));
-
-        Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
-        using GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier();
-
-        Assert.False(barrier.ActivePersistence.IsCompleted);
-        saveCompletion.SetResult();
-        await Task.WhenAll(save, barrier.ActivePersistence);
-    }
-
-    [Fact]
-    public void BarrierActivePersistence_WhenIdle_IsCompleted()
-    {
-        PersistenceViewModel viewModel = CreatePersistence(new FakeTournamentFileService());
-
-        using GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier();
-
-        Assert.True(barrier.ActivePersistence.IsCompletedSuccessfully);
-    }
+    // Load tests
 
     [Fact]
     public async Task LoadTournament_IgnoresConcurrentLoadRequests()
@@ -305,6 +273,159 @@ public class PersistenceViewModelTests
     }
 
     [Fact]
+    public async Task LoadFinishingDuringCreateBarrier_IsDiscarded()
+    {
+        TaskCompletionSource<Tournament?> loadCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(loadAsync: () => loadCompletion.Task));
+        Tournament original = _state.Tournament;
+
+        Task load = viewModel.LoadTournamentCommand.ExecuteAsync(null);
+        using GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier();
+        loadCompletion.SetResult(new Tournament(5));
+
+        await load;
+
+        Assert.Same(original, _state.Tournament);
+    }
+
+    [Fact]
+    public async Task LoadTournament_CancelledAfterFileWasRead_DiscardsLoadedTournament()
+    {
+        PersistenceViewModel? viewModel = null;
+        string? error = null;
+        int events = 0;
+        viewModel = CreatePersistence(
+            new FakeTournamentFileService(loadWithTokenAsync: _ =>
+            {
+                // The file has been read completely when the user presses Cancel.
+                viewModel!.CancelActivePersistenceCommand.Execute(null);
+                return Task.FromResult<Tournament?>(new Tournament(5));
+            }),
+            message => error = message);
+        Tournament original = _state.Tournament;
+        _state.TournamentStateChanged += (_, _) => events++;
+
+        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
+
+        Assert.Same(original, _state.Tournament);
+        Assert.Equal(0, events);
+        Assert.Null(error);
+        Assert.False(viewModel.IsPersistenceOperationInProgress);
+    }
+
+    [Fact]
+    public async Task LoadTournament_RaisesTournamentReplacedEvent()
+    {
+        Tournament loaded = new(5);
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(loadAsync: () => Task.FromResult<Tournament?>(loaded)));
+        List<TournamentStateChangedEventArgs> received = [];
+        _state.TournamentStateChanged += (_, e) => received.Add(e);
+
+        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
+
+        TournamentStateChangedEventArgs change = Assert.Single(received);
+        Assert.Equal(TournamentChangeType.TournamentReplaced, change.Changes);
+        Assert.Same(loaded, change.Tournament);
+        Assert.Same(loaded, _state.Tournament);
+    }
+
+    [Fact]
+    public async Task LoadAndSave_UseThePathChosenInTheFileDialog()
+    {
+        FakeTournamentFileService files = new(loadAsync: () => Task.FromResult<Tournament?>(new Tournament(3)));
+        FakeFileDialogService fileDialogs = new(@"C:\turnaje\cup.json");
+        PersistenceViewModel viewModel = CreatePersistence(files, fileDialogs: fileDialogs);
+
+        await viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
+
+        Assert.Equal([@"C:\turnaje\cup.json"], files.SavedPaths);
+        Assert.Equal([@"C:\turnaje\cup.json"], files.LoadedPaths);
+        Assert.Equal(1, fileDialogs.SaveCount);
+        Assert.Equal(1, fileDialogs.OpenCount);
+        Assert.Equal(3, _state.Tournament.NumberOfRounds);
+    }
+
+    // Persistence barriers
+
+    [Fact]
+    public async Task BarrierActivePersistence_WaitsUntilLoadCompletes()
+    {
+        TaskCompletionSource<Tournament?> loadCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        PersistenceViewModel viewModel = CreatePersistence(new FakeTournamentFileService(loadAsync: () => loadCompletion.Task));
+
+        Task load = viewModel.LoadTournamentCommand.ExecuteAsync(null);
+        using GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier();
+
+        Assert.False(barrier.ActivePersistence.IsCompleted);
+        loadCompletion.SetResult(null);
+        await Task.WhenAll(load, barrier.ActivePersistence);
+    }
+
+    [Fact]
+    public async Task BarrierActivePersistence_WaitsUntilSaveCompletes()
+    {
+        TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        PersistenceViewModel viewModel = CreatePersistence(new FakeTournamentFileService(saveAsync: (_) => saveCompletion.Task));
+
+        Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        using GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier();
+
+        Assert.False(barrier.ActivePersistence.IsCompleted);
+        saveCompletion.SetResult();
+        await Task.WhenAll(save, barrier.ActivePersistence);
+    }
+
+    [Fact]
+    public void BarrierActivePersistence_WhenIdle_IsCompleted()
+    {
+        PersistenceViewModel viewModel = CreatePersistence(new FakeTournamentFileService());
+
+        using GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier();
+
+        Assert.True(barrier.ActivePersistence.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task PersistenceBarrier_BlocksAndReleasesConcurrentOperations()
+    {
+        int loadCount = 0;
+        int saveCount = 0;
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(
+                loadAsync: () =>
+                {
+                    loadCount++;
+                    return Task.FromResult<Tournament?>(null);
+                },
+                saveAsync: _ =>
+                {
+                    saveCount++;
+                    return Task.CompletedTask;
+                }));
+
+        using (GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier())
+        {
+            await barrier.ActivePersistence;
+            await viewModel.LoadTournamentCommand.ExecuteAsync(null);
+            await viewModel.SaveTournamentCommand.ExecuteAsync(null);
+
+            Assert.Equal(0, loadCount);
+            Assert.Equal(0, saveCount);
+        }
+
+        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
+        await viewModel.SaveTournamentCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, loadCount);
+        Assert.Equal(1, saveCount);
+    }
+
+    // Close requests and close state
+
+    [Fact]
     public async Task RequestCloseAsync_UsesInjectedDialogService()
     {
         string? receivedMessage = null;
@@ -365,41 +486,6 @@ public class PersistenceViewModelTests
         await viewModel.SaveTournamentCommand.ExecuteAsync(null);
         Assert.False(await viewModel.RequestCloseAsync());
         Assert.True(confirmationCalled);
-    }
-
-    [Fact]
-    public async Task PersistenceBarrier_BlocksAndReleasesConcurrentOperations()
-    {
-        int loadCount = 0;
-        int saveCount = 0;
-        PersistenceViewModel viewModel = CreatePersistence(
-            new FakeTournamentFileService(
-                loadAsync: () =>
-                {
-                    loadCount++;
-                    return Task.FromResult<Tournament?>(null);
-                },
-                saveAsync: _ =>
-                {
-                    saveCount++;
-                    return Task.CompletedTask;
-                }));
-
-        using (GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier())
-        {
-            await barrier.ActivePersistence;
-            await viewModel.LoadTournamentCommand.ExecuteAsync(null);
-            await viewModel.SaveTournamentCommand.ExecuteAsync(null);
-
-            Assert.Equal(0, loadCount);
-            Assert.Equal(0, saveCount);
-        }
-
-        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
-        await viewModel.SaveTournamentCommand.ExecuteAsync(null);
-
-        Assert.Equal(1, loadCount);
-        Assert.Equal(1, saveCount);
     }
 
     [Fact]
@@ -483,6 +569,33 @@ public class PersistenceViewModelTests
     }
 
     [Fact]
+    public async Task IsCloseApprovedAndInProcess_ReflectCloseRequest()
+    {
+        TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(saveAsync: _ => saveCompletion.Task),
+            confirm: (_, _) => true);
+
+        Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        Task<bool> close = viewModel.RequestCloseAsync();
+
+        Assert.True(viewModel.Coordinator.CloseInProcess);
+        Assert.False(viewModel.Coordinator.CloseApproved);
+
+        saveCompletion.SetResult();
+        Assert.True(await close);
+        await save;
+
+        Assert.False(viewModel.Coordinator.CloseInProcess);
+        Assert.True(viewModel.Coordinator.CloseApproved);
+
+        viewModel.Coordinator.ResetClose();
+        Assert.False(viewModel.Coordinator.CloseApproved);
+    }
+
+    // Cancellation and reset tests
+
+    [Fact]
     public async Task ResetClose_DoesNotCancelActiveSave()
     {
         CancellationToken observedToken = default;
@@ -522,23 +635,6 @@ public class PersistenceViewModelTests
 
         Assert.True(observedToken.IsCancellationRequested);
         Assert.False(viewModel.IsPersistenceOperationInProgress);
-    }
-
-    [Fact]
-    public async Task LoadFinishingDuringCreateBarrier_IsDiscarded()
-    {
-        TaskCompletionSource<Tournament?> loadCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        PersistenceViewModel viewModel = CreatePersistence(
-            new FakeTournamentFileService(loadAsync: () => loadCompletion.Task));
-        Tournament original = _state.Tournament;
-
-        Task load = viewModel.LoadTournamentCommand.ExecuteAsync(null);
-        using GoCarlosBarrier barrier = viewModel.Coordinator.AcquireBarrier();
-        loadCompletion.SetResult(new Tournament(5));
-
-        await load;
-
-        Assert.Same(original, _state.Tournament);
     }
 
     [Fact]
@@ -615,48 +711,6 @@ public class PersistenceViewModelTests
     }
 
     [Fact]
-    public async Task LoadTournament_CancelledAfterFileWasRead_DiscardsLoadedTournament()
-    {
-        PersistenceViewModel? viewModel = null;
-        string? error = null;
-        int events = 0;
-        viewModel = CreatePersistence(
-            new FakeTournamentFileService(loadWithTokenAsync: _ =>
-            {
-                // The file has been read completely when the user presses Cancel.
-                viewModel!.CancelActivePersistenceCommand.Execute(null);
-                return Task.FromResult<Tournament?>(new Tournament(5));
-            }),
-            message => error = message);
-        Tournament original = _state.Tournament;
-        _state.TournamentStateChanged += (_, _) => events++;
-
-        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
-
-        Assert.Same(original, _state.Tournament);
-        Assert.Equal(0, events);
-        Assert.Null(error);
-        Assert.False(viewModel.IsPersistenceOperationInProgress);
-    }
-
-    [Fact]
-    public async Task LoadTournament_RaisesTournamentReplacedEvent()
-    {
-        Tournament loaded = new(5);
-        PersistenceViewModel viewModel = CreatePersistence(
-            new FakeTournamentFileService(loadAsync: () => Task.FromResult<Tournament?>(loaded)));
-        List<TournamentStateChangedEventArgs> received = [];
-        _state.TournamentStateChanged += (_, e) => received.Add(e);
-
-        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
-
-        TournamentStateChangedEventArgs change = Assert.Single(received);
-        Assert.Equal(TournamentChangeType.TournamentReplaced, change.Changes);
-        Assert.Same(loaded, change.Tournament);
-        Assert.Same(loaded, _state.Tournament);
-    }
-
-    [Fact]
     public async Task CancelActivePersistenceCommand_IsEnabledOnlyWhileOperationRuns()
     {
         CancellationToken observedToken = default;
@@ -679,36 +733,7 @@ public class PersistenceViewModelTests
         Assert.False(viewModel.CancelActivePersistenceCommand.CanExecute(null));
     }
 
-    [Fact]
-    public void Constructor_RejectsNullDependencies()
-    {
-        FakeTournamentFileService files = new();
-        FakeFileDialogService fileDialogs = new();
-        TournamentState state = new(new Tournament(5));
-        TestNotificationService notificationService = new();
-
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(null!, fileDialogs, state, notificationService));
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, null!, state, notificationService));
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, null!, notificationService));
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, state, null!));
-    }
-
-    [Fact]
-    public async Task LoadAndSave_UseThePathChosenInTheFileDialog()
-    {
-        FakeTournamentFileService files = new(loadAsync: () => Task.FromResult<Tournament?>(new Tournament(3)));
-        FakeFileDialogService fileDialogs = new(@"C:\turnaje\cup.json");
-        PersistenceViewModel viewModel = CreatePersistence(files, fileDialogs: fileDialogs);
-
-        await viewModel.SaveTournamentCommand.ExecuteAsync(null);
-        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
-
-        Assert.Equal([@"C:\turnaje\cup.json"], files.SavedPaths);
-        Assert.Equal([@"C:\turnaje\cup.json"], files.LoadedPaths);
-        Assert.Equal(1, fileDialogs.SaveCount);
-        Assert.Equal(1, fileDialogs.OpenCount);
-        Assert.Equal(3, _state.Tournament.NumberOfRounds);
-    }
+    // File dialog tests
 
     [Fact]
     public async Task FileDialogCancelled_DoesNotTouchFilesOrTournament()
@@ -729,28 +754,19 @@ public class PersistenceViewModelTests
         Assert.False(viewModel.IsPersistenceOperationInProgress);
     }
 
+    // Constructor validation
+
     [Fact]
-    public async Task IsCloseApprovedAndInProcess_ReflectCloseRequest()
+    public void Constructor_RejectsNullDependencies()
     {
-        TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        PersistenceViewModel viewModel = CreatePersistence(
-            new FakeTournamentFileService(saveAsync: _ => saveCompletion.Task),
-            confirm: (_, _) => true);
+        FakeTournamentFileService files = new();
+        FakeFileDialogService fileDialogs = new();
+        TournamentState state = new(new Tournament(5));
+        TestNotificationService notifications = new();
 
-        Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
-        Task<bool> close = viewModel.RequestCloseAsync();
-
-        Assert.True(viewModel.Coordinator.CloseInProcess);
-        Assert.False(viewModel.Coordinator.CloseApproved);
-
-        saveCompletion.SetResult();
-        Assert.True(await close);
-        await save;
-
-        Assert.False(viewModel.Coordinator.CloseInProcess);
-        Assert.True(viewModel.Coordinator.CloseApproved);
-
-        viewModel.Coordinator.ResetClose();
-        Assert.False(viewModel.Coordinator.CloseApproved);
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(null!, fileDialogs, state, notifications));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, null!, state, notifications));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, null!, notifications));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, state, null!));
     }
 }
