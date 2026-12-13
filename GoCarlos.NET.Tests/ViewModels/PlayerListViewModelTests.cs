@@ -23,26 +23,73 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class PlayerListViewModelTests
 {
+    // Collection mutations
+
     [Fact]
     public void AddPlayer_AddsToTournamentRoundsAndCollection()
     {
         TournamentState state = new(new Tournament(3));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
+        PlayerListViewModel viewModel = CreateViewModel(state);
         Player player = CreatePlayer("Alice", "Player", 3);
 
         viewModel.AddPlayer(player);
 
         Assert.Contains(player, state.Tournament.Players);
         Assert.Single(viewModel.Players);
-        Assert.Contains(viewModel.Players, P => ReferenceEquals(P.Player, player));
+        Assert.Contains(viewModel.Players, p => ReferenceEquals(p.Player, player));
         Assert.All(state.Tournament.Rounds, r => Assert.Contains(player, r.Players));
     }
+
+    [Fact]
+    public void AddPlayer_InvalidRoundNumbers_Ignored()
+    {
+        TournamentState state = new(new Tournament(2));
+        PlayerListViewModel viewModel = CreateViewModel(state);
+        Player player = CreatePlayer("Alice", "Player", 2);
+        player.RoundsPlaying.Add(-1);
+        player.RoundsPlaying.Add(2);
+
+        viewModel.AddPlayer(player);
+
+        Assert.Contains(player, state.Tournament.Players);
+        Assert.Contains(player, state.Tournament.Rounds[0].Players);
+        Assert.Contains(player, state.Tournament.Rounds[1].Players);
+    }
+
+    [Fact]
+    public void GeneratePlayers_AddsRequestedCount()
+    {
+        TournamentState state = new(new Tournament(2));
+        PlayerListViewModel viewModel = CreateViewModel(state);
+
+        viewModel.GeneratePlayersCommand.Execute(3);
+
+        Assert.Equal(3, viewModel.Count);
+        Assert.Equal(3, state.Tournament.Players.Count);
+    }
+
+    [Fact]
+    public void Clear_ClearsSelectionAndPlayerData()
+    {
+        TournamentState state = new(new Tournament(2));
+        PlayerListViewModel viewModel = CreateViewModel(state);
+        viewModel.AddPlayer(CreatePlayer("Alice", "Player", 2));
+        viewModel.SelectedPlayer = viewModel.Players.Single();
+
+        viewModel.Clear();
+
+        Assert.Null(viewModel.SelectedPlayer);
+        Assert.Empty(viewModel.Players);
+        Assert.Empty(viewModel.PlayerData.Cast<PlayerViewModel>());
+    }
+
+    // Deleting players
 
     [Fact]
     public void DeleteSelectedPlayer_UnpairedPlayer_RemovesPlayerAndClearsSelection()
     {
         TournamentState state = new(new Tournament(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
+        PlayerListViewModel viewModel = CreateViewModel(state);
         Player player = CreatePlayer("Alice", "Player", 2);
         viewModel.AddPlayer(player);
         viewModel.SelectedPlayer = viewModel.Players.Single();
@@ -58,7 +105,7 @@ public class PlayerListViewModelTests
     public void DeleteSelectedPlayer_PairedPlayer_CannotExecute()
     {
         TournamentState state = new(new Tournament(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
+        PlayerListViewModel viewModel = CreateViewModel(state);
         Player black = CreatePlayer("Alice", "Player", 2);
         Player white = CreatePlayer("Bob", "Player", 2);
         viewModel.AddPlayer(black);
@@ -73,90 +120,31 @@ public class PlayerListViewModelTests
     public void DeleteSelectedPlayer_PairingUpdatesCanExecuteNotification()
     {
         TournamentState state = new(new Tournament(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
+        PlayerListViewModel viewModel = CreateViewModel(state);
         viewModel.GeneratePlayersCommand.Execute(2);
 
-        int canExecuteChagned = 0;
-        viewModel.DeleteSelectedPlayerCommand.CanExecuteChanged += (_, _) => canExecuteChagned++;
+        int canExecuteChanged = 0;
+        viewModel.DeleteSelectedPlayerCommand.CanExecuteChanged += (_, _) => canExecuteChanged++;
 
         viewModel.SelectedPlayer = viewModel.Players.First();
         state.Tournament.Rounds[0].AddPairing(
             viewModel.Players.ElementAt(0).Player,
             viewModel.Players.ElementAt(1).Player,
-            0, true, false);
+            0,
+            true,
+            false);
 
-        Assert.True(canExecuteChagned > 0);
+        Assert.True(canExecuteChanged > 0);
         Assert.False(viewModel.DeleteSelectedPlayerCommand.CanExecute(null));
     }
 
-    [Fact]
-    public void ReloadAfterTournamentReplacement_ReloadsPlayerCollection()
-    {
-        TournamentState state = new(new Tournament(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
-        viewModel.GeneratePlayersCommand.Execute(2);
-
-        Tournament replacement = new(3);
-        Player replacementPlayer = CreatePlayer("Carol", "Player", 3);
-        replacement.Players.Add(replacementPlayer);
-        foreach (Round r in replacement.Rounds)
-            r.AddPlayer(replacementPlayer);
-
-        state.Replace(replacement);
-        viewModel.Reload();
-
-        Assert.Same(replacement, state.Tournament);
-        PlayerViewModel replacementVM = Assert.Single(viewModel.Players);
-        Assert.Same(replacementPlayer, replacementVM.Player);
-    }
-
-    [Fact]
-    public void GeneratePlayers_AddsRequestedCount()
-    {
-        TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
-
-        viewModel.GeneratePlayersCommand.Execute(3);
-
-        Assert.Equal(3, viewModel.Count);
-        Assert.Equal(3, state.Tournament.Players.Count);
-    }
-
-    [Fact]
-    public void EditPlayerGroup_UpdatesSelectedPlayerAndRefreshesRound()
-    {
-        int refreshCount = 0;
-        TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state, () => refreshCount++);
-        Player player = CreatePlayer("Alice", "Player", 2);
-        viewModel.AddPlayer(player);
-        viewModel.SelectedPlayer = viewModel.Players.Single();
-
-        viewModel.EditPlayerGroupCommand.Execute(null);
-
-        Assert.NotEqual(Group.Default, player.Group);
-        Assert.Equal(1, refreshCount);
-    }
-
-    [Fact]
-    public void RefreshCollection_UpdatesCurrentRoundAndPlayerData()
-    {
-        TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
-        Player player = CreatePlayer("Alice", "Player", 2);
-        viewModel.AddPlayer(player);
-
-        state.Tournament.CurrentRound = 2;
-        viewModel.RefreshCollection();
-
-        Assert.Equal(2, viewModel.Players.Single().CurrentRound);
-    }
+    // Selection and replacement
 
     [Fact]
     public void SelectedPlayer_RaisesPropertyChanged()
     {
-        TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
+        TournamentState state = new(new Tournament(2));
+        PlayerListViewModel viewModel = CreateViewModel(state);
         viewModel.AddPlayer(CreatePlayer("Alice", "Player", 2));
 
         List<string?> propertyNames = [];
@@ -169,43 +157,76 @@ public class PlayerListViewModelTests
     }
 
     [Fact]
-    public void AddPlayer_InvalidRoundNumbers_Ignored()
+    public void ReloadAfterTournamentReplacement_ReloadsPlayerCollection()
     {
-        TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
-        Player player = CreatePlayer("Alice", "Player", 2);
-        player.RoundsPlaying.Add(-1);
-        player.RoundsPlaying.Add(2);
+        TournamentState state = new(new Tournament(2));
+        PlayerListViewModel viewModel = CreateViewModel(state);
+        viewModel.GeneratePlayersCommand.Execute(2);
 
+        Tournament replacement = new(3);
+        Player replacementPlayer = CreatePlayer("Carol", "Player", 3);
+        replacement.Players.Add(replacementPlayer);
+
+        foreach (Round round in replacement.Rounds)
+            round.AddPlayer(replacementPlayer);
+
+        state.Replace(replacement);
+        viewModel.Reload();
+
+        Assert.Same(replacement, state.Tournament);
+        PlayerViewModel replacementViewModel = Assert.Single(viewModel.Players);
+        Assert.Same(replacementPlayer, replacementViewModel.Player);
+    }
+
+    // Round and group updates
+
+    [Fact]
+    public void RefreshCollection_UpdatesCurrentRoundAndPlayerData()
+    {
+        TournamentState state = new(new Tournament(2));
+        PlayerListViewModel viewModel = CreateViewModel(state);
+        Player player = CreatePlayer("Alice", "Player", 2);
         viewModel.AddPlayer(player);
 
-        Assert.Contains(player, state.Tournament.Players);
-        Assert.Contains(player, state.Tournament.Rounds[0].Players);
-        Assert.Contains(player, state.Tournament.Rounds[1].Players);
+        state.Tournament.CurrentRound = 2;
+        viewModel.RefreshCollection();
+
+        Assert.Equal(2, viewModel.Players.Single().CurrentRound);
     }
 
     [Fact]
-    public void Clear_ClearsSelectionAndPlayerData()
+    public void EditPlayerGroup_UpdatesSelectedPlayerAndRefreshesRound()
     {
-        TournamentState state = new(new(2));
-        PlayerListViewModel viewModel = CraeteViewModel(state);
-        viewModel.AddPlayer(CreatePlayer("Alice", "Player", 2));
+        int refreshCount = 0;
+        TournamentState state = new(new Tournament(2));
+        PlayerListViewModel viewModel = CreateViewModel(state, () => refreshCount++);
+        Player player = CreatePlayer("Alice", "Player", 2);
+        viewModel.AddPlayer(player);
         viewModel.SelectedPlayer = viewModel.Players.Single();
 
-        viewModel.Clear();
+        viewModel.EditPlayerGroupCommand.Execute(null);
 
-        Assert.Null(viewModel.SelectedPlayer);
-        Assert.Empty(viewModel.Players);
-        Assert.Empty(viewModel.PlayerData.Cast<PlayerViewModel>());
+        Assert.NotEqual(Group.Default, player.Group);
+        Assert.Equal(1, refreshCount);
     }
-    private static PlayerListViewModel CraeteViewModel(TournamentState state, Action? action = null) => new(state, new TestDialogService(),
-        new TestNotificationService(), new TestEgdSelectionDialogService(), new TestEgdService(), action ?? (() => { }));
+
+    // Helpers
+
+    private static PlayerListViewModel CreateViewModel(TournamentState state, Action? action = null)
+        => new(
+            state,
+            new TestDialogService(),
+            new TestNotificationService(),
+            new TestEgdSelectionDialogService(),
+            new TestEgdService(),
+            action ?? (() => { }));
+
     private static Player CreatePlayer(string name, string lastName, sbyte rounds)
         => new(new EGD_Data
         {
             Name = name,
             Last_Name = lastName,
             Grade = "1d",
-            Gor = "2100"
+            Gor = "2100",
         }, rounds);
 }
