@@ -122,11 +122,11 @@ public sealed partial class PairingListViewModel : ObservableObject
     public bool HasSelectedPairing => SelectedPairing is not null;
 
     /// <summary>
-    /// Gets <see cref="Visibility.Visible"/> when a pairing is selected and white is not the BYE player;
+    /// Gets <see cref="Visibility.Visible"/> when a pairing is selected and neither player is the BYE player;
     /// otherwise <see cref="Visibility.Collapsed"/>.
     /// </summary>
-    public Visibility SelectedPairingIsBye => SelectedPairing is not null && SelectedPairing
-        .Pairing.White.Group != Group.Bye ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility SelectedPairingIsBye => SelectedPairing is { IsByePairing: false }
+    ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
     /// Gets the pairing view models of the current round, unsorted.
@@ -179,7 +179,7 @@ public sealed partial class PairingListViewModel : ObservableObject
         List<Player> players = [.. Utils.GetOrderedPlayerList(tournament.CriteriaSettings,
             [.. _unpairedPlayers.Select(pvm => pvm.Player)], tournament.CountCurrentRound)];
 
-        // Add BYE player if ODD number of Players
+        // Add the BYE player if the number of players is odd
         if (players.Count % 2 == 1) players.Add(tournament.ByePlayer);
 
         try
@@ -194,8 +194,8 @@ public sealed partial class PairingListViewModel : ObservableObject
             if (pairings.Count == 0) return;
 
             Round currentRound = tournament.Rounds[tournament.CurrentRound];
-            foreach ((PlayerWrapper P1, PlayerWrapper P2) in pairings)
-                _ = currentRound.AddPairing(P1.Player, P2.Player, 9, true, true);
+            foreach ((PlayerWrapper p1, PlayerWrapper p2) in pairings)
+                _ = currentRound.AddPairing(p1.Player, p2.Player, 9, true, true);
 
             tournament.ResetBoardNumbers();
             _refreshCurrentRound();
@@ -215,20 +215,6 @@ public sealed partial class PairingListViewModel : ObservableObject
         MakePairings([.. _unpairedPlayers.Select(pvm => pvm.Player)]);
     }
 
-    /// <summary>
-    /// Removes all pairings of the current round.
-    /// </summary>
-    [RelayCommand]
-    private void DropPairings()
-    {
-        Tournament tournament = _tournamentState.Tournament;
-        Round round = tournament.Rounds[tournament.CurrentRound];
-        foreach (Pairing p in round.Pairings.ToList())
-            round.RemovePairing(p);
-
-        _refreshCurrentRound();
-    }
-
 
     /// <summary>Pairs only the unpaired players selected in the list.</summary>
     /// <param name="obj">
@@ -238,9 +224,7 @@ public sealed partial class PairingListViewModel : ObservableObject
     private void MakePairingSelection(object? obj)
     {
         if (obj is IList list)
-        {
             MakePairings([.. list.OfType<PlayerViewModel>().Select(pvm => pvm.Player)]);
-        }
     }
 
     /// <summary>
@@ -264,13 +248,12 @@ public sealed partial class PairingListViewModel : ObservableObject
             tournament.HandicapMaxNine,
             tournament.TopGroupPairingMethod,
             tournament.PairingMethod,
-            tournament.AdditionMethod
-        );
+            tournament.AdditionMethod);
 
         List<Player> players = [.. Utils.GetOrderedPlayerList(tournament.CriteriaSettings,
             playersToPair, tournament.CountCurrentRound)];
 
-        // Add BYE player if ODD number of Players
+        // Add the BYE player if the number of players is odd
         if (players.Count % 2 == 1) players.Add(tournament.ByePlayer);
 
         try
@@ -312,12 +295,15 @@ public sealed partial class PairingListViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Swaps black and white in the selected pairing.
+    /// Swaps black and white in the selected pairing. BYE pairings are not changed.
     /// </summary>
     [RelayCommand]
     private void SwapColors()
     {
-        SelectedPairing?.SwapColorsCommand.Execute(null);
+        if (SelectedPairing is not { } pairing || !pairing.SwapColorsCommand.CanExecute(null))
+            return;
+
+        pairing.SwapColorsCommand.Execute(null);
         _refreshCurrentRound();
     }
 
@@ -334,16 +320,18 @@ public sealed partial class PairingListViewModel : ObservableObject
         _refreshCurrentRound();
     }
 
-    /// <summary>Determines whether the result of <paramref name="pairing"/> can be changed.</summary>
-    /// <param name="pairing">The pairing to check.</param>
-    /// <returns>
-    /// <see langword="true"/> if <paramref name="pairing"/> is not <see langword="null"/> and neither player is the BYE player.
-    /// </returns>
-    private static bool CanEditPairingResult(PairingViewModel? pairing)
+    /// <summary>
+    /// Removes all pairings of the current round.
+    /// </summary>
+    [RelayCommand]
+    private void DropPairings()
     {
-        return pairing is not null
-            && pairing.Pairing.Black.Group != Group.Bye
-            && pairing.Pairing.White.Group != Group.Bye;
+        Tournament tournament = _tournamentState.Tournament;
+        Round round = tournament.Rounds[tournament.CurrentRound];
+        foreach (Pairing p in round.Pairings.ToList())
+            round.RemovePairing(p);
+
+        _refreshCurrentRound();
     }
 
     /// <summary>
@@ -372,6 +360,14 @@ public sealed partial class PairingListViewModel : ObservableObject
         tournament.ResetBoardNumbers();
         _refreshCurrentRound();
     }
+
+    /// <summary>Determines whether the result of <paramref name="pairing"/> can be changed.</summary>
+    /// <param name="pairing">The pairing to check.</param>
+    /// <returns>
+    /// <see langword="true"/> if <paramref name="pairing"/> is not <see langword="null"/> and neither player is the BYE player.
+    /// </returns>
+    private static bool CanEditPairingResult(PairingViewModel? pairing) =>
+        pairing is { IsByePairing: false };
 
     /// <summary>
     /// Handles <see cref="PairingViewModel.DeletePairingRequested"/> by deleting the pairing that raised it.

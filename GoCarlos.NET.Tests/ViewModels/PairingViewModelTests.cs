@@ -22,6 +22,8 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class PairingViewModelTests
 {
+    // Constructor and selected result
+
     [Theory]
     [InlineData(Result.NONE, "?-?")]
     [InlineData(Result.BLACK_WON, "1-0")]
@@ -51,7 +53,7 @@ public class PairingViewModelTests
         Pairing pairing = CreatePairing();
         PairingViewModel viewModel = new(pairing)
         {
-            SelectedResult = selectedResult
+            SelectedResult = selectedResult,
         };
 
         Assert.Equal(expectedResult, pairing.Result);
@@ -74,7 +76,7 @@ public class PairingViewModelTests
         Pairing pairing = CreatePairing();
         PairingViewModel viewModel = new(pairing)
         {
-            SelectedResult = refereeResult
+            SelectedResult = refereeResult,
         };
 
         Assert.True(pairing.ResultByReferee);
@@ -83,6 +85,51 @@ public class PairingViewModelTests
 
         Assert.False(pairing.ResultByReferee);
     }
+
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("1-0(!)")]
+    [InlineData(null)]
+    public void SelectedResult_UnknownValue_IsIgnored(string? value)
+    {
+        Pairing pairing = CreatePairing(result: Result.WHITE_WON);
+        pairing.ResultByReferee = true;
+        PairingViewModel viewModel = new(pairing);
+
+        viewModel.SelectedResult = value!;
+
+        Assert.Equal(Result.WHITE_WON, pairing.Result);
+        Assert.True(pairing.ResultByReferee);
+        Assert.Equal("0-1", viewModel.SelectedResult);
+    }
+
+    [Fact]
+    public void SelectedResult_SameResult_KeepsRefereeDecision()
+    {
+        Pairing pairing = CreatePairing(result: Result.BLACK_WON);
+        PairingViewModel viewModel = new(pairing)
+        {
+            RefereeDecision = true,
+        };
+
+        viewModel.SelectedResult = "1-0";
+
+        Assert.True(pairing.ResultByReferee);
+        Assert.Equal("1-0(!)", viewModel.Results);
+    }
+
+    [Fact]
+    public void SelectedResult_ReflectsResultChangedOutsideViewModel()
+    {
+        Pairing pairing = CreatePairing(result: Result.NONE);
+        PairingViewModel viewModel = new(pairing);
+
+        pairing.Result = Result.DRAW;
+
+        Assert.Equal("½-½", viewModel.SelectedResult);
+    }
+
+    // Setting results
 
     [Theory]
     [InlineData(Result.BLACK_WON, "1-0", false)]
@@ -108,6 +155,32 @@ public class PairingViewModelTests
     }
 
     [Theory]
+    [InlineData(Result.BLACK_WON, "1-0", false, "1-0")]
+    [InlineData(Result.WHITE_WON, "0-1", false, "0-1")]
+    [InlineData(Result.BOTH_WON, "1-1", true, "1-1(!)")]
+    [InlineData(Result.BOTH_LOST, "0-0", true, "0-0(!)")]
+    [InlineData(Result.DRAW, "½-½", false, "½-½")]
+    [InlineData(Result.NONE, "?-?", false, "?-?")]
+    public void SetResult_UpdatesDisplayStateConsistently(
+        Result result,
+        string expectedSelection,
+        bool expectedRefereeDecision,
+        string expectedResults)
+    {
+        Pairing pairing = CreatePairing();
+        PairingViewModel viewModel = new(pairing);
+
+        viewModel.SetResult(result);
+
+        Assert.Equal(expectedSelection, viewModel.SelectedResult);
+        Assert.Equal(expectedRefereeDecision, viewModel.RefereeDecision);
+        Assert.Equal(expectedRefereeDecision, pairing.ResultByReferee);
+        Assert.Equal(expectedResults, viewModel.Results);
+    }
+
+    // Result display and referee decisions
+
+    [Theory]
     [InlineData(Result.NONE, false, "?-?")]
     [InlineData(Result.BLACK_WON, false, "1-0")]
     [InlineData(Result.BLACK_WON, true, "1-0(!)")]
@@ -124,11 +197,30 @@ public class PairingViewModelTests
     {
         Pairing pairing = CreatePairing(result: result);
         pairing.ResultByReferee = refereeDecision;
-
         PairingViewModel viewModel = new(pairing);
 
         Assert.Equal(expected, viewModel.Results);
     }
+
+    [Fact]
+    public void RefereeDecision_UpdatesPairingAndResultDisplay()
+    {
+        Pairing pairing = CreatePairing(result: Result.BLACK_WON);
+        PairingViewModel viewModel = new(pairing)
+        {
+            RefereeDecision = true,
+        };
+
+        Assert.True(pairing.ResultByReferee);
+        Assert.Equal("1-0(!)", viewModel.Results);
+
+        viewModel.RefereeDecision = false;
+
+        Assert.False(pairing.ResultByReferee);
+        Assert.Equal("1-0", viewModel.Results);
+    }
+
+    // Pairing labels and handicap
 
     [Fact]
     public void PlayerLabels_BoardAndHandicapReflectPairing()
@@ -165,12 +257,14 @@ public class PairingViewModelTests
         Pairing pairing = CreatePairing(handicap: 2);
         PairingViewModel viewModel = new(pairing)
         {
-            Handicap = value
+            Handicap = value,
         };
 
         Assert.Equal(expected, pairing.Handicap);
         Assert.Equal(expected.ToString(), viewModel.Handicap);
     }
+
+    // Colour swapping
 
     [Theory]
     [InlineData(Result.BLACK_WON, Result.WHITE_WON, "0-1")]
@@ -191,23 +285,52 @@ public class PairingViewModelTests
         Assert.True(pairing.ResultByReferee);
     }
 
-    [Fact]
-    public void RefereeDecision_UpdatesPairingAndResultDisplay()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SwapColors_ByePairing_IsBlockedAndLeavesPairingUnchanged(bool byeIsWhite)
     {
-        Pairing pairing = CreatePairing(result: Result.BLACK_WON);
-        PairingViewModel viewModel = new(pairing)
-        {
-            RefereeDecision = true
-        };
+        Player player = CreatePlayer("Alice", "Black", "1d");
+        Player bye = new() { Group = Group.Bye };
+        Pairing pairing = byeIsWhite
+            ? CreatePairing(player, bye, Result.BLACK_WON)
+            : CreatePairing(bye, player, Result.WHITE_WON);
+        Player originalBlack = pairing.Black;
+        Player originalWhite = pairing.White;
+        Result originalResult = pairing.Result;
+        PairingViewModel viewModel = new(pairing);
 
-        Assert.True(pairing.ResultByReferee);
-        Assert.Equal("1-0(!)", viewModel.Results);
+        Assert.True(viewModel.IsByePairing);
+        Assert.False(viewModel.SwapColorsCommand.CanExecute(null));
 
-        viewModel.RefereeDecision = false;
+        viewModel.SwapColorsCommand.Execute(null);
 
-        Assert.False(pairing.ResultByReferee);
-        Assert.Equal("1-0", viewModel.Results);
+        Assert.Same(originalBlack, pairing.Black);
+        Assert.Same(originalWhite, pairing.White);
+        Assert.Equal(originalResult, pairing.Result);
+        Assert.Empty(player.ColorBalancer);
+        Assert.Empty(bye.ColorBalancer);
     }
+
+    [Fact]
+    public void SwapColors_NormalPairing_CanExecuteAndUpdatesColorBalance()
+    {
+        Player black = CreatePlayer("Alice", "Black", "1d");
+        Player white = CreatePlayer("Bob", "White", "2k");
+        PairingViewModel viewModel = new(CreatePairing(black, white));
+
+        Assert.False(viewModel.IsByePairing);
+        Assert.True(viewModel.SwapColorsCommand.CanExecute(null));
+
+        viewModel.SwapColorsCommand.Execute(null);
+
+        Assert.Same(white, viewModel.Pairing.Black);
+        Assert.Same(black, viewModel.Pairing.White);
+        Assert.Equal(-1, white.ColorBalancer[0]);
+        Assert.Equal(1, black.ColorBalancer[0]);
+    }
+
+    // Equality
 
     [Fact]
     public void Equality_UsesUnderlyingPairing()
@@ -227,6 +350,22 @@ public class PairingViewModelTests
         Assert.False(first.Equals(new object()));
     }
 
+    // Property notifications
+
+    [Fact]
+    public void SelectedResult_RaisesEachNotificationOnce()
+    {
+        PairingViewModel viewModel = new(CreatePairing());
+        List<string?> changedProperties = [];
+        viewModel.PropertyChanged += (_, args) => changedProperties.Add(args.PropertyName);
+
+        viewModel.SelectedResult = "1-1";
+
+        Assert.Equal(
+            [nameof(PairingViewModel.SelectedResult), nameof(PairingViewModel.RefereeDecision), nameof(PairingViewModel.Results)],
+            changedProperties);
+    }
+
     [Fact]
     public void SetResult_RaisesAffectedPropertyNotifications()
     {
@@ -241,29 +380,7 @@ public class PairingViewModelTests
         Assert.Contains(nameof(PairingViewModel.Results), changedProperties);
     }
 
-    [Theory]
-    [InlineData(Result.BLACK_WON, "1-0", false, "1-0")]
-    [InlineData(Result.WHITE_WON, "0-1", false, "0-1")]
-    [InlineData(Result.BOTH_WON, "1-1", true, "1-1(!)")]
-    [InlineData(Result.BOTH_LOST, "0-0", true, "0-0(!)")]
-    [InlineData(Result.DRAW, "½-½", false, "½-½")]
-    [InlineData(Result.NONE, "?-?", false, "?-?")]
-    public void SetResult_UpdatesDisplayStateConsistently(
-        Result result,
-        string expectedSelection,
-        bool expectedRefereeDecision,
-        string expectedResults)
-    {
-        Pairing pairing = CreatePairing();
-        PairingViewModel viewModel = new(pairing);
-
-        viewModel.SetResult(result);
-
-        Assert.Equal(expectedSelection, viewModel.SelectedResult);
-        Assert.Equal(expectedRefereeDecision, viewModel.RefereeDecision);
-        Assert.Equal(expectedRefereeDecision, pairing.ResultByReferee);
-        Assert.Equal(expectedResults, viewModel.Results);
-    }
+    // Helpers
 
     private static Pairing CreatePairing(
         Player? black = null,
