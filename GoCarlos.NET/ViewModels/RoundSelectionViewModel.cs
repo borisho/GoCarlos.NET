@@ -18,12 +18,20 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace GoCarlos.NET.ViewModels;
 
+/// <summary>
+/// Represents one selectable tournament round in the add/edit player window.
+/// </summary>
+/// <param name="roundNumber">The zero-based round index.</param>
+/// <param name="selected">Whether the round is initially selected.</param>
 public sealed partial class RoundSelectionViewModel(sbyte roundNumber, bool selected) : ObservableObject
 {
+    /// <summary>Gets the zero-based round index.</summary>
     public sbyte RoundNumber { get; } = roundNumber;
 
+    /// <summary>Gets the localized one-based round label shown to the user.</summary>
     public string Label => $"{RoundNumber + 1}. Kolo";
 
+    /// <summary>Gets or sets whether the player participates in this round.</summary>
     [ObservableProperty]
     public partial bool IsSelected { get; set; } = selected;
 }

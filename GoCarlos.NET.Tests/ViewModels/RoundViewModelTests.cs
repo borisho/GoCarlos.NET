@@ -23,6 +23,8 @@ namespace GoCarlos.NET.Tests.ViewModels;
 
 public class RoundViewModelTests
 {
+    // Navigation
+
     [Fact]
     public void GoToAndRefreshRound_InvalidRound_IsIgnored()
     {
@@ -57,47 +59,6 @@ public class RoundViewModelTests
     }
 
     [Fact]
-    public void RoundMenuItems_GenerateOneItemPerRound()
-    {
-        TournamentState state = new(new Tournament(5));
-        RoundViewModel viewModel = new(state, (_, _) => { });
-
-        Assert.Equal(Enumerable.Range(1, 5), viewModel.RoundMenuItems.Select(item => item.Number));
-
-        viewModel.RoundMenuItems[3].Command.Execute(viewModel.RoundMenuItems[3].Index);
-
-        Assert.Equal((sbyte)3, viewModel.CurrentRoundNumber);
-    }
-
-    [Fact]
-    public void RefreshCurrentRound_ClampsToAvailableRound()
-    {
-        TournamentState state = new(new Tournament(5));
-        RoundViewModel viewModel = new(state, (_, _) => { });
-        viewModel.GoToAndRefreshRound(4);
-
-        state.Tournament.NumberOfRounds = 2;
-        viewModel.RefreshCurrentRound();
-
-        Assert.Equal((sbyte)1, viewModel.CurrentRoundNumber);
-        Assert.Equal(2, viewModel.RoundMenuItems.Count);
-    }
-
-    [Fact]
-    public void TournamentReplacement_RebuildsRoundMenu()
-    {
-        TournamentState state = new(new Tournament(5));
-        RoundViewModel viewModel = new(state, (_, _) => { });
-        IReadOnlyList<RoundMenuItem> original = viewModel.RoundMenuItems;
-
-        state.Replace(new Tournament(2));
-
-        Assert.NotSame(original, viewModel.RoundMenuItems);
-        Assert.Equal(2, viewModel.RoundMenuItems.Count);
-        Assert.Equal((sbyte)0, viewModel.CurrentRoundNumber);
-    }
-
-    [Fact]
     public void GoToAndRefreshRound_RoundBeyondConfiguredCount_IsIgnored()
     {
         TournamentState state = new(new Tournament(5));
@@ -115,11 +76,27 @@ public class RoundViewModelTests
         TournamentState state = new(new Tournament(5));
         RoundViewModel viewModel = new(state, (_, _) => { })
         {
-            CurrentRoundNumber = 2
+            CurrentRoundNumber = 2,
         };
+
         viewModel.CurrentRoundNumber = 5;
 
         Assert.Equal((sbyte)2, viewModel.CurrentRoundNumber);
+    }
+
+    // Round menu
+
+    [Fact]
+    public void RoundMenuItems_GenerateOneItemPerRound()
+    {
+        TournamentState state = new(new Tournament(5));
+        RoundViewModel viewModel = new(state, (_, _) => { });
+
+        Assert.Equal(Enumerable.Range(1, 5), viewModel.RoundMenuItems.Select(item => item.Number));
+
+        viewModel.RoundMenuItems[3].Command.Execute(viewModel.RoundMenuItems[3].Index);
+
+        Assert.Equal((sbyte)3, viewModel.CurrentRoundNumber);
     }
 
     [Fact]
@@ -144,6 +121,36 @@ public class RoundViewModelTests
     }
 
     [Fact]
+    public void TournamentReplacement_RebuildsRoundMenu()
+    {
+        TournamentState state = new(new Tournament(5));
+        RoundViewModel viewModel = new(state, (_, _) => { });
+        IReadOnlyList<RoundMenuItem> original = viewModel.RoundMenuItems;
+
+        state.Replace(new Tournament(2));
+
+        Assert.NotSame(original, viewModel.RoundMenuItems);
+        Assert.Equal(2, viewModel.RoundMenuItems.Count);
+        Assert.Equal((sbyte)0, viewModel.CurrentRoundNumber);
+    }
+
+    // Refresh and counting
+
+    [Fact]
+    public void RefreshCurrentRound_ClampsToAvailableRound()
+    {
+        TournamentState state = new(new Tournament(5));
+        RoundViewModel viewModel = new(state, (_, _) => { });
+        viewModel.GoToAndRefreshRound(4);
+
+        state.Tournament.NumberOfRounds = 2;
+        viewModel.RefreshCurrentRound();
+
+        Assert.Equal((sbyte)1, viewModel.CurrentRoundNumber);
+        Assert.Equal(2, viewModel.RoundMenuItems.Count);
+    }
+
+    [Fact]
     public void IsCurrentRoundCounting_Toggle_NotifiesOnceWithoutRoundRefresh()
     {
         TournamentState state = new(new Tournament(5));
@@ -159,8 +166,12 @@ public class RoundViewModelTests
         Assert.True(state.Tournament.CountCurrentRound);
         Assert.Equal(0, refreshCount);
         TournamentChangeType change = Assert.Single(stateChanges);
-        Assert.Equal(TournamentChangeType.CriteriaChanged | TournamentChangeType.RoundChanged, change);
-        Assert.Equal([nameof(RoundViewModel.IsCurrentRoundCounting)], propertyChanges);
+        Assert.Equal(
+            TournamentChangeType.CriteriaChanged | TournamentChangeType.RoundChanged,
+            change);
+        Assert.Equal(
+            [nameof(RoundViewModel.IsCurrentRoundCounting)],
+            propertyChanges);
 
         viewModel.IsCurrentRoundCounting = true;
 

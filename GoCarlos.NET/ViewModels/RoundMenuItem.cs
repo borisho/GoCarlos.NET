@@ -18,7 +18,17 @@ using System.Windows.Input;
 
 namespace GoCarlos.NET.ViewModels;
 
+/// <summary>
+/// Represents one selectable round in a menu.
+/// </summary>
+/// <param name="Index">The zero-based round index.</param>
+/// <param name="Command">
+/// The command to execute when the round is selected.
+/// </param>
 public sealed record RoundMenuItem(sbyte Index, ICommand Command)
 {
+    /// <summary>
+    /// Gets the one-based round number shown to the user.
+    /// </summary>
     public int Number => Index + 1;
 }
