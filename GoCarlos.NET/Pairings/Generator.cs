@@ -21,7 +21,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Windows;
 using static GoCarlos.NET.Pairings.PairingDebugUtils;
 
 namespace GoCarlos.NET.Pairings;
@@ -43,7 +42,31 @@ public static class Generator
 
     private static Func<string, string, bool>? _confirmCollision;
 
-    public static PairingGenerationResult Pair(PairParameters pp, List<Player> orderedPlayers,
+
+    /// <summary>
+    /// Generates pairings for the supplied players using the specified pairing parameters.
+    /// </summary>
+    /// <param name="pp">The round and pairing options to use.</param>
+    /// <param name="orderedPlayers">The players to pair, in pairing-priority order.</param>
+    /// <param name="byePlayer">
+    /// An optional bye player to add when <paramref name="orderedPlayers"/> has an odd count.
+    /// The player is added only if not already present.
+    /// </param>
+    /// <param name="confirmCollision">
+    /// An optional callback invoked when the only two players have already played each other.
+    /// It receives the confirmation message and title, and should return <see langword="true"/>
+    /// to allow the rematch; otherwise generation is cancelled.
+    /// </param>
+    /// <returns>
+    /// The generation status and any pairings. The status indicates success, that no valid
+    /// pairing could be made, that generation was cancelled, or that the bye player was
+    /// already assigned in the round.
+    /// </returns>
+    /// <remarks>This method uses shared static state and is not thread-safe.</remarks>
+    public static PairingGenerationResult Pair(
+        PairParameters pp,
+        List<Player> orderedPlayers,
+        Player? byePlayer = null,
         Func<string, string, bool>? confirmCollision = null)
     {
         _confirmCollision = confirmCollision;
@@ -52,6 +75,21 @@ public static class Generator
         {
             Debug.WriteLine("\nEmpty list no pairing is made");
             return PairingGenerationResult.NoValidPairing();
+        }
+
+        // Add the BYE player if the number of players is odd
+        if (byePlayer is not null
+            && orderedPlayers.Count % 2 == 1
+            && !orderedPlayers.Contains(byePlayer))
+        {
+            // BYE can be paired only once per round
+            if (byePlayer.Opponents.ContainsKey(pp.Round.RoundIndex))
+            {
+                Debug.WriteLine("\nBYE player is already paired in this round, no pairing is made");
+                return PairingGenerationResult.ByeAlreadyAssigned();
+            }
+
+            orderedPlayers = [.. orderedPlayers, byePlayer];
         }
 
         // Set PairParameters to static fields

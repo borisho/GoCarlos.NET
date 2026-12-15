@@ -97,6 +97,29 @@ public class PairingListViewModelTests
     }
 
     [Fact]
+    public void MakePairingSelection_OddSelectionWithByeAlreadyAssigned_ShowsErrorAndPairsNothing()
+    {
+        TournamentState state = new(new(2));
+        List<string> errors = [];
+        PairingListViewModel viewModel = CreateViewModel(state, errors.Add);
+
+        Round round = state.Tournament.Rounds[0];
+        Player byeOwner = CreatePlayer("Zoe", "Bye");
+        Player[] players = [CreatePlayer("Alice", "A"), CreatePlayer("Bob", "B"), CreatePlayer("Carl", "C")];
+        round.AddPlayer(byeOwner);
+        foreach (Player player in players) round.AddPlayer(player);
+        Assert.NotNull(round.AddPairing(byeOwner, state.Tournament.ByePlayer, 0, true, false));
+        viewModel.RefreshCollection(round);
+
+        viewModel.MakePairingSelectionCommand.Execute(
+            viewModel.UnpairedPlayers.Cast<PlayerViewModel>().ToList());
+
+        Assert.Single(round.Pairings);
+        Assert.Equal(3, round.UnpairedPlayers.Count);
+        Assert.Contains("Niektorý hráč už pauzuje v tomto kole!", Assert.Single(errors));
+    }
+
+    [Fact]
     public void DropPairings_RemovesPairingsAndRestoresUnpairedPlayers()
     {
         TournamentState state = new(new Tournament(2));
@@ -224,14 +247,14 @@ public class PairingListViewModelTests
 
     // Helpers
 
-    private static PairingListViewModel CreateViewModel(TournamentState state)
+    private static PairingListViewModel CreateViewModel(TournamentState state, Action<string>? showPairingError = null)
     {
         PairingListViewModel? viewModel = null;
         TestDialogService service = new();
 
         viewModel = new(state, new PairingService(new TestNotificationService()), service,
             () => viewModel!.RefreshCollection(state.Tournament.Rounds[state.Tournament.CurrentRound]),
-            _ => { });
+            showPairingError ?? (_ => { }));
 
         return viewModel;
     }

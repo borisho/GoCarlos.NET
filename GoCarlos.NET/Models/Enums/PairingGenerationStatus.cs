@@ -20,5 +20,6 @@ public enum PairingGenerationStatus
 {
     Success,
     NoValidPairing,
-    Cancelled
+    Cancelled,
+    ByeAlreadyAssigned
 }
