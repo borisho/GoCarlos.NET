@@ -53,9 +53,9 @@ public static class Generator
     /// The player is added only if not already present.
     /// </param>
     /// <param name="confirmCollision">
-    /// An optional callback invoked when the only two players have already played each other.
-    /// It receives the confirmation message and title, and should return <see langword="true"/>
-    /// to allow the rematch; otherwise generation is cancelled.
+    /// An optional callback used when no pairing can be made without rematches. It receives a
+    /// confirmation message and title; return <see langword="true"/> to retry with rematches
+    /// allowed, or <see langword="false"/> to cancel generation.
     /// </param>
     /// <returns>
     /// The generation status and any pairings. The status indicates success, that no valid
