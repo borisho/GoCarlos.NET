@@ -57,6 +57,11 @@ public sealed partial class PairingListViewModel : ObservableObject
     /// </summary>
     private readonly Action<string> _showPairingError;
 
+    /// <summary>
+    /// Show a pairing warning to the user.
+    /// </summary>
+    private readonly Action<string>? _showPairingWarning;
+
     private readonly ObservableCollection<PairingViewModel> _pairings = [];
     private readonly ObservableCollection<PlayerViewModel> _unpairedPlayers = [];
 
@@ -68,13 +73,15 @@ public sealed partial class PairingListViewModel : ObservableObject
     /// <param name="dialogService">Opens the pairing window.</param>
     /// <param name="refreshCurrentRound">Called after the current round was changed.</param>
     /// <param name="showPairingError">Shows a pairing error to the user.</param>
-    /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
+    /// <param name="showPairingWarning">Optional. Shows a pairing warning to the user.</param>
+    /// <exception cref="ArgumentNullException">Any required argument is <see langword="null"/>.</exception>
     public PairingListViewModel(
         ITournamentState tournamentState,
         IPairingService pairingService,
         IDialogService dialogService,
         Action refreshCurrentRound,
-        Action<string> showPairingError)
+        Action<string> showPairingError,
+        Action<string>? showPairingWarning = null)
     {
         ArgumentNullException.ThrowIfNull(tournamentState);
         ArgumentNullException.ThrowIfNull(pairingService);
@@ -87,6 +94,7 @@ public sealed partial class PairingListViewModel : ObservableObject
         _dialogService = dialogService;
         _refreshCurrentRound = refreshCurrentRound;
         _showPairingError = showPairingError;
+        _showPairingWarning = showPairingWarning;
 
         PairingData = CollectionViewSource.GetDefaultView(_pairings);
         PairingData.SortDescriptions.Add(new SortDescription(nameof(PairingViewModel.Board), ListSortDirection.Ascending));
@@ -279,6 +287,11 @@ public sealed partial class PairingListViewModel : ObservableObject
 
             tournament.ResetBoardNumbers();
             _refreshCurrentRound();
+
+            if (result.Rematches.Count > 0)
+                _showPairingWarning?.Invoke($"Hráči ktorý už spolu hrali:\n" + string.Join("\n",
+                    result.Rematches.Select(r => $"{r.P1.Player.FullName} - {r.P2.Player.FullName}"
+                    + $" (už hrali v kole {string.Join(", ", r.PreviousRounds.Select(i => i + 1))})")));
         }
         catch (Exception ex)
         {

@@ -97,6 +97,59 @@ public class PairingListViewModelTests
     }
 
     [Fact]
+    public void MakePairings_RematchConfirmed_PairsAndShowsRematchWarning()
+    {
+        Tournament tournament = new(2);
+        TournamentState state = new(tournament);
+        List<string> warnings = [];
+        PairingListViewModel viewModel = CreateViewModel(state, showPairingWarning: warnings.Add);
+
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        tournament.Rounds[0].AddPlayer(black);
+        tournament.Rounds[0].AddPlayer(white);
+        Assert.NotNull(tournament.Rounds[0].AddPairing(black, white, 0, true, false));
+        tournament.Rounds[1].AddPlayer(black);
+        tournament.Rounds[1].AddPlayer(white);
+        tournament.CurrentRound = 1;
+        viewModel.RefreshCollection(tournament.Rounds[1]);
+
+        viewModel.MakePairingsCommand.Execute(null);
+
+        Assert.Single(tournament.Rounds[1].Pairings);
+        string warning = Assert.Single(warnings);
+        Assert.StartsWith("Opakované zápasy v kole 2:", warning);
+        Assert.Contains("Black Alice", warning);
+        Assert.Contains("White Bob", warning);
+        Assert.Contains("(už hrali v kole 1)", warning);
+    }
+
+    [Fact]
+    public void MakePairings_NoRematches_ShowsNoWarning()
+    {
+        Tournament tournament = new(2);
+        TournamentState state = new(tournament);
+        List<string> warnings = [];
+        PairingListViewModel viewModel = CreateViewModel(state, showPairingWarning: warnings.Add);
+
+        Player[] players = [CreatePlayer("A", "A"), CreatePlayer("B", "B"), CreatePlayer("C", "C"), CreatePlayer("D", "D")];
+        foreach (Player player in players)
+        {
+            tournament.Rounds[0].AddPlayer(player);
+            tournament.Rounds[1].AddPlayer(player);
+        }
+        Assert.NotNull(tournament.Rounds[0].AddPairing(players[0], players[1], 0, true, false));
+        Assert.NotNull(tournament.Rounds[0].AddPairing(players[2], players[3], 0, true, false));
+        tournament.CurrentRound = 1;
+        viewModel.RefreshCollection(tournament.Rounds[1]);
+
+        viewModel.MakePairingsCommand.Execute(null);
+
+        Assert.Equal(2, tournament.Rounds[1].Pairings.Count);
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
     public void MakePairingSelection_OddSelectionWithByeAlreadyAssigned_ShowsErrorAndPairsNothing()
     {
         TournamentState state = new(new(2));
@@ -247,14 +300,18 @@ public class PairingListViewModelTests
 
     // Helpers
 
-    private static PairingListViewModel CreateViewModel(TournamentState state, Action<string>? showPairingError = null)
+    private static PairingListViewModel CreateViewModel(
+        TournamentState state,
+        Action<string>? showPairingError = null,
+        Action<string>? showPairingWarning = null)
     {
         PairingListViewModel? viewModel = null;
         TestDialogService service = new();
 
         viewModel = new(state, new PairingService(new TestNotificationService()), service,
             () => viewModel!.RefreshCollection(state.Tournament.Rounds[state.Tournament.CurrentRound]),
-            showPairingError ?? (_ => { }));
+            showPairingError ?? (_ => { }),
+            showPairingWarning);
 
         return viewModel;
     }

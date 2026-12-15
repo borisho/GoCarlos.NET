@@ -28,7 +28,7 @@ namespace GoCarlos.NET.Pairings;
 ///<remarks>Not thread safe</remarks>
 public static class Generator
 {
-    private static readonly HashSet<string> _failedOddGroups = [];
+    private static readonly HashSet<string> FailedOddGroups = [];
     private static Round? _round;
 
     private static bool _avoidSameCityPairing;
@@ -41,7 +41,7 @@ public static class Generator
     private static PairingMethod _additionMethod;
 
     private static Func<string, string, bool>? _confirmCollision;
-
+    private static bool _allowRematches;
 
     /// <summary>
     /// Generates pairings for the supplied players using the specified pairing parameters.
@@ -107,30 +107,47 @@ public static class Generator
         Debug.WriteLine("\nPairingMethod: " + _pairingMethod);
         Debug.WriteLine("\nAdditionMethod: " + _additionMethod);
 
+        // Attempt to pair with no rematches
+        _allowRematches = false;
+        PairingGenerationResult result = RunPairing(orderedPlayers);
+        if (result.Status != PairingGenerationStatus.NoValidPairing || _confirmCollision is null)
+            return result;
+
+        // Ask the user wether repeated games are acceptable
+        string message = orderedPlayers.Count == 2
+            ? $"Hráči {orderedPlayers[0].FullName} a {orderedPlayers[1].FullName} už proti sebe hrali!\nNapriek tomu ich spárovať?"
+            : "Párovanie bez opakovania zápasov nie je možné.\nNapriek tomu vylosovať párovanie?";
+        if (!_confirmCollision(message, "Kolízia pri párovaní!"))
+            return PairingGenerationResult.Cancelled();
+
+        // Attemp to pair with allowed rematches
+        _allowRematches = true;
+        try
+        {
+            Debug.WriteLine("\nPairing with rematches allowed");
+            return RunPairing(orderedPlayers);
+        }
+        finally
+        {
+            _allowRematches = false;
+        }
+    }
+
+    private static PairingGenerationResult RunPairing(List<Player> orderedPlayers)
+    {
         List<PlayerWrapper> players = [.. orderedPlayers.Select(p => new PlayerWrapper(p) {
-            PairingBalancer = p.CalculatePairingBalancer(_round.RoundIndex)
+            PairingBalancer = p.CalculatePairingBalancer(_round!.RoundIndex)
         })];
         Debug.WriteLine("\nOrdered players: ");
         PrintPlayers(players);
 
-        _failedOddGroups.Clear();
+        FailedOddGroups.Clear();
         return MakePairing(players);
     }
 
     private static PairingGenerationResult MakePairing(List<PlayerWrapper> players)
     {
-        List<(PlayerWrapper P1, PlayerWrapper P2)> pairings = [];
-
-        // When pairing only 2 players, even if they played together ask to pair them again
-        if (players.Count == 2 && players[0].ForbiddenPairing.Contains(players[1].Player))
-        {
-            if (_confirmCollision?.Invoke(
-                $"Hráči {players[0].Player.FullName} a {players[1].Player.FullName} už proti sebe hrali!\nNapriek tomu spárovať?",
-                "Kolízia pri párovaní!") == true
-                && PairPlayers(pairings, players[0], players[1]))
-                return PairingGenerationResult.Succeeded(pairings);
-            return PairingGenerationResult.Cancelled();
-        }
+        List<Match> pairings = [];
 
         // Pairing algorithm
         while (true)
@@ -156,6 +173,7 @@ public static class Generator
             if (TryPairExactMatch(pairings, wrapper, opponents)) continue;
             if (TryPairCloseMatch(pairings, wrapper, opponents)) continue;
             if (TryPairNextAvailable(pairings, wrapper, opponents)) continue;
+            if (_allowRematches && TryPairRematch(pairings, wrapper, notPaired)) continue;
             if (TryRemoveLastPairing(pairings, wrapper)) continue;
 
             return PairingGenerationResult.NoValidPairing();
@@ -163,11 +181,11 @@ public static class Generator
 
         return pairings.Count == 0
             ? PairingGenerationResult.NoValidPairing()
-            : PairingGenerationResult.Succeeded(pairings);
+            : PairingGenerationResult.Succeeded(pairings, _round!.RoundIndex);
     }
 
     private static bool TryOptimizeOddGroup(
-        List<(PlayerWrapper P1, PlayerWrapper P2)> pairings,
+        List<Match> pairings,
         List<PlayerWrapper> pool)
     {
         List<PlayerWrapper>? group = TryGetGroupOrDefault(pool, 0);
@@ -175,7 +193,7 @@ public static class Generator
         if (group is null || group.Count == 1 || group.Count % 2 == 0) return false;
 
         string key = string.Join(",", group.Select(w => w.Player.Guid).Order());
-        if (_failedOddGroups.Contains(key)) return false;
+        if (FailedOddGroups.Contains(key)) return false;
 
         List<PlayerWrapper>? nextGroup = TryGetGroupOrDefault(pool, 1);
 
@@ -225,12 +243,12 @@ public static class Generator
             }
         }
 
-        _failedOddGroups.Add(key);
+        FailedOddGroups.Add(key);
         return false;
     }
 
     private static bool TryPairExactMatch(
-        List<(PlayerWrapper P1, PlayerWrapper P2)> pairings,
+        List<Match> pairings,
         PlayerWrapper wrapper,
         List<PlayerWrapper> opponents)
     {
@@ -247,7 +265,7 @@ public static class Generator
     }
 
     private static bool TryPairCloseMatch(
-        List<(PlayerWrapper P1, PlayerWrapper P2)> pairings,
+        List<Match> pairings,
         PlayerWrapper wrapper,
         List<PlayerWrapper> opponents)
     {
@@ -269,7 +287,7 @@ public static class Generator
     }
 
     private static bool TryPairNextAvailable(
-        List<(PlayerWrapper P1, PlayerWrapper P2)> pairings,
+        List<Match> pairings,
         PlayerWrapper wrapper,
         List<PlayerWrapper> opponents)
     {
@@ -293,18 +311,44 @@ public static class Generator
         return PairPlayers(pairings, wrapper, opponent);
     }
 
+    private static bool TryPairRematch(
+        List<Match> pairings,
+        PlayerWrapper wrapper,
+        List<PlayerWrapper> notPaired)
+    {
+        List<PlayerWrapper> pool = [.. notPaired
+            .Where(w => !w.Equals(wrapper))
+            .Where(w => !wrapper.TemporaryForbiddenPairing.Contains(w.Player))];
+
+        if (pool.Count == 0) return false;
+
+        pool = TryGetMinMetric(pool, w => wrapper.Player.Opponents.Values.Count(p => p.Equals(w.Player)));
+        pool = TryGetMinMetric(pool, w => (int)(Math.Abs(wrapper.Player.Score - w.Player.Score) * 2));
+        pool = TryGetMinMetric(pool, w => Utils.CalculateHandicap(
+            wrapper.Player,
+            w.Player,
+            _handicapReduction,
+            _handicapBasedMm,
+            _handicapMaxNine));
+
+        PlayerWrapper opponent = OpponentSelection(_additionMethod, pool);
+
+        Debug.WriteLine("\nRematch used: ");
+        return PairPlayers(pairings, wrapper, opponent);
+    }
+
     private static bool TryRemoveLastPairing(
-        List<(PlayerWrapper P1, PlayerWrapper P2)> pairings,
+        List<Match> pairings,
         PlayerWrapper wrapper)
     {
         if (pairings.Count == 0) return false;
 
         // Not possible to make pairing, remove last made
-        (PlayerWrapper P1, PlayerWrapper P2) = pairings[^1];
-        UnpairPlayers(pairings, P1, P2);
+        Match m = pairings[^1];
+        UnpairPlayers(pairings, m.P1, m.P2);
         wrapper.TemporaryForbiddenPairing.Clear();
-        P1.TemporaryForbiddenPairing.Add(P2.Player);
-        P2.TemporaryForbiddenPairing.Add(P1.Player);
+        m.P1.TemporaryForbiddenPairing.Add(m.P2.Player);
+        m.P2.TemporaryForbiddenPairing.Add(m.P1.Player);
 
         return true;
     }
@@ -326,11 +370,11 @@ public static class Generator
         };
 
     private static bool PairPlayers(
-        List<(PlayerWrapper P1, PlayerWrapper P2)> pairings,
+        List<Match> pairings,
         PlayerWrapper w1,
         PlayerWrapper w2)
     {
-        pairings.Add((w1, w2));
+        pairings.Add(new(w1, w2));
         w1.IsPaired = true;
         w2.IsPaired = true;
 
@@ -342,11 +386,11 @@ public static class Generator
     }
 
     private static void UnpairPlayers(
-        List<(PlayerWrapper P1, PlayerWrapper P2)> pairings,
+        List<Match> pairings,
         PlayerWrapper w1,
         PlayerWrapper w2)
     {
-        pairings.Remove((w1, w2));
+        pairings.Remove(new(w1, w2));
         w1.IsPaired = false;
         w2.IsPaired = false;
 

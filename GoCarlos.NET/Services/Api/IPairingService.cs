@@ -47,7 +47,9 @@ public interface IPairingService
     /// (including an empty player list), <see cref="Models.Enums.PairingGenerationStatus.ByeAlreadyAssigned"/>
     /// when the number of players is odd and the BYE player is already paired in the round,
     /// or <see cref="Models.Enums.PairingGenerationStatus.Cancelled"/> 
-    /// when the user declines to pair players who already played each other.
+    /// when no pairing without rematches exists and the user declines to allow rematches.
+    /// <see cref="PairingGenerationResult.Rematches"/> lists the rematches used
+    /// when the user allows to pair players who already played each other.
     /// </returns>
     PairingGenerationResult Generate(PairParameters parameters, List<Player> players, Player? byePlayer = null);
 

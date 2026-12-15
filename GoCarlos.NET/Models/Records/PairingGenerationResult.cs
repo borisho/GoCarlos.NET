@@ -15,8 +15,8 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models.Enums;
-using GoCarlos.NET.Pairings;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace GoCarlos.NET.Models.Records;
 
@@ -24,17 +24,20 @@ public sealed record PairingGenerationResult
 {
     private PairingGenerationResult(
         PairingGenerationStatus status,
-        IReadOnlyList<(PlayerWrapper P1, PlayerWrapper P2)> pairings)
+        IReadOnlyList<Match> pairings,
+        IReadOnlyList<Rematch>? rematches = null)
     {
         Status = status;
         Pairings = pairings;
+        Rematches = rematches ?? [];
     }
 
     public PairingGenerationStatus Status { get; }
-    public IReadOnlyList<(PlayerWrapper P1, PlayerWrapper P2)> Pairings { get; }
+    public IReadOnlyList<Match> Pairings { get; }
+    public IReadOnlyList<Rematch> Rematches { get; }
 
-    public static PairingGenerationResult Succeeded(List<(PlayerWrapper P1, PlayerWrapper P2)> pairings) =>
-        new(PairingGenerationStatus.Success, pairings);
+    public static PairingGenerationResult Succeeded(List<Match> pairings, sbyte roundIndex) =>
+        new(PairingGenerationStatus.Success, pairings, FindRematches(pairings, roundIndex));
 
     public static PairingGenerationResult NoValidPairing() =>
         new(PairingGenerationStatus.NoValidPairing, []);
@@ -44,4 +47,18 @@ public sealed record PairingGenerationResult
 
     public static PairingGenerationResult ByeAlreadyAssigned() =>
         new(PairingGenerationStatus.ByeAlreadyAssigned, []);
+
+    private static List<Rematch> FindRematches(List<Match> pairings, sbyte roundIndex)
+    {
+        List<Rematch> rematches = [];
+        foreach (Match m in pairings)
+        {
+            List<sbyte> rounds = [.. m.P1.Player.Opponents
+                .Where(o => o.Key != roundIndex && o.Value.Equals(m.P2.Player))
+                .Select(o => o.Key)
+                .Order()];
+            if (rounds.Count > 0) rematches.Add(new Rematch(m.P1, m.P2, rounds));
+        }
+        return rematches;
+    }
 }
