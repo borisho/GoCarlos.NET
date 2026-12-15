@@ -118,7 +118,7 @@ public class PairingListViewModelTests
 
         Assert.Single(tournament.Rounds[1].Pairings);
         string warning = Assert.Single(warnings);
-        Assert.StartsWith("Opakované zápasy v kole 2:", warning);
+        Assert.StartsWith("Hráči ktorý už spolu hrali:", warning);
         Assert.Contains("Black Alice", warning);
         Assert.Contains("White Bob", warning);
         Assert.Contains("(už hrali v kole 1)", warning);
