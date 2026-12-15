@@ -253,15 +253,18 @@ public sealed partial class PairingListViewModel : ObservableObject
         List<Player> players = [.. Utils.GetOrderedPlayerList(tournament.CriteriaSettings,
             playersToPair, tournament.CountCurrentRound)];
 
-        // Add the BYE player if the number of players is odd
-        if (players.Count % 2 == 1) players.Add(tournament.ByePlayer);
-
         try
         {
-            PairingGenerationResult result = _pairingService.Generate(parameters, players);
+            PairingGenerationResult result = _pairingService.Generate(parameters, players, tournament.ByePlayer);
             if (result.Status == PairingGenerationStatus.NoValidPairing)
             {
                 _showPairingError("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!");
+                return;
+            }
+
+            if (result.Status == PairingGenerationStatus.ByeAlreadyAssigned)
+            {
+                _showPairingError("Niektorý hráč už pauzuje v tomto kole! Vyberte párny počet hráčov.");
                 return;
             }
 

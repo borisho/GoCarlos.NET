@@ -35,16 +35,21 @@ public interface IPairingService
     /// </summary>
     /// <param name="parameters">The round to pair and the tournament's pairing and handicap settings.</param>
     /// <param name="players">
-    /// The players to pair, ordered by the tournament criteria. The list must have an even number of players,
-    /// so the caller adds the BYE player when needed.
+    /// The players to pair, ordered by the tournament criteria.
+    /// </param>
+    /// <param name="byePlayer">
+    /// The BYE player. When provided and the number of <paramref name="players"/> is odd,
+    /// it is added to the end of the list before pairing.
     /// </param>
     /// <returns>
     /// A result with <see cref="Models.Enums.PairingGenerationStatus.Success"/> and the pairings,
     /// <see cref="Models.Enums.PairingGenerationStatus.NoValidPairing"/> when no valid pairing exists
-    /// (including an empty player list), or <see cref="Models.Enums.PairingGenerationStatus.Cancelled"/>
+    /// (including an empty player list), <see cref="Models.Enums.PairingGenerationStatus.ByeAlreadyAssigned"/>
+    /// when the number of players is odd and the BYE player is already paired in the round,
+    /// or <see cref="Models.Enums.PairingGenerationStatus.Cancelled"/> 
     /// when the user declines to pair players who already played each other.
     /// </returns>
-    PairingGenerationResult Generate(PairParameters parameters, List<Player> players);
+    PairingGenerationResult Generate(PairParameters parameters, List<Player> players, Player? byePlayer = null);
 
     /// <summary>
     /// Pairs the players using the original GoCarlos (MSR) algorithm.

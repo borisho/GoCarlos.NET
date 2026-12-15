@@ -16,9 +16,9 @@
 
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
-using System.Diagnostics;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
+using System.Diagnostics;
 
 namespace GoCarlos.NET.Tests.Pairings;
 
@@ -64,6 +64,41 @@ public class GeneratorTests
         }
 
         Assert.Throws<UnreachableException>(() => Generator.Pair(CreateParameters(round), [.. players]));
+    }
+
+    [Fact]
+    public void Pair_OddPlayersWithByePlayer_PairsOnePlayerWithBye()
+    {
+        Round round = new(0);
+        Player[] players = [new(), new(), new()];
+        foreach (Player player in players)
+            round.AddPlayer(player);
+        Player bye = new() { Group = Group.Bye };
+        List<Player> input = [.. players];
+
+        PairingGenerationResult result = Generator.Pair(CreateParameters(round), input, bye);
+
+        Assert.Equal(PairingGenerationStatus.Success, result.Status);
+        Assert.Equal(2, result.Pairings.Count);
+        Assert.Single(result.Pairings, p => p.P2.Player == bye);
+        Assert.Equal(3, input.Count);
+    }
+
+    [Fact]
+    public void Pair_OddPlayersWithByeAlreadyAssigned_ReturnsByeAlreadyAssigned()
+    {
+        Round round = new(0);
+        Player byeOwner = new();
+        Player[] players = [new(), new(), new()];
+        Player bye = new() { Group = Group.Bye };
+        round.AddPlayer(byeOwner);
+        foreach (Player player in players) round.AddPlayer(player);
+        Assert.NotNull(round.AddPairing(byeOwner, bye, 0, true, false));
+
+        PairingGenerationResult result = Generator.Pair(CreateParameters(round), [.. players], bye);
+
+        Assert.Equal(PairingGenerationStatus.ByeAlreadyAssigned, result.Status);
+        Assert.Empty(result.Pairings);
     }
 
     private static PairParameters CreateParameters(Round round) => new(
