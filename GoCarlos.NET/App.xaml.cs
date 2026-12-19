@@ -113,7 +113,7 @@ public partial class App : Application
 
         await _host.StartAsync();
 
-        MainWindow = new MainWindow
+        MainWindow = new MainWindow(_host.Services.GetRequiredService<INotificationService>())
         {
             DataContext = _host.Services.GetRequiredService<MainViewModel>()
         };
