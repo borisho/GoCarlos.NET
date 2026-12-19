@@ -21,6 +21,4 @@ public sealed record ParsedSettings(
     int HandicapReduction,
     decimal SuperGroupGap,
     decimal TopGroupBar,
-    decimal BottomGroupBar)
-{
-}
+    decimal BottomGroupBar);

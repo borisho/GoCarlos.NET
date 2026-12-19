@@ -30,61 +30,69 @@ namespace GoCarlos.NET.Services.Impl;
 /// <see cref="SaveFileDialog"/> and writes it with <see cref="TournamentExportWriter"/>.
 /// </summary>
 /// <remarks>
-/// Messages are shown through a new <see cref="WpfNotificationService"/>, so call these methods on the UI thread.
+/// Messages are shown through <see cref="INotificationService"/>, so call these methods on the UI thread.
 /// </remarks>
 public sealed class TournamentExportService : ITournamentExportService
 {
+    private readonly INotificationService _notificationService;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TournamentExportService"/> class.
+    /// </summary>
+    /// <param name="notificationService">Shows empty-export and file-write messages.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="notificationService"/> is <see langword="null"/>.</exception>
+    public TournamentExportService(INotificationService notificationService)
+    {
+        ArgumentNullException.ThrowIfNull(notificationService);
+        _notificationService = notificationService;
+    }
+
     /// <inheritdoc/>
     /// <remarks>
     /// The players are copied before the file dialog opens. An empty list shows the message "Prázdny wallist!".
     /// </remarks>
     public bool ExportWallist(Tournament tournament, IEnumerable<PlayerViewModel> players)
-    {
-        PlayerViewModel[] snapshot = players as PlayerViewModel[] ?? [.. players];
-        if (snapshot.Length == 0)
-        {
-            ShowEmpty("Prázdny wallist!");
-            return false;
-        }
-
-        return ExportToFile(writer => TournamentExportWriter.WriteWallist(writer, tournament, snapshot));
-    }
+        => ExportSnapshot(players, "Prázdny wallist!", (writer, snapshot)
+            => TournamentExportWriter.WriteWallist(writer, tournament, snapshot));
 
     /// <inheritdoc/>
     /// <remarks>
     /// The pairings are copied before the file dialog opens. An empty list shows the message "Prázdne párovanie!".
     /// </remarks>
     public bool ExportPairings(Tournament tournament, IEnumerable<PairingViewModel> pairings)
-    {
-        PairingViewModel[] snapshot = pairings as PairingViewModel[] ?? [.. pairings];
-        if (snapshot.Length == 0)
-        {
-            ShowEmpty("Prázdne párovanie!");
-            return false;
-        }
-
-        return ExportToFile(writer => TournamentExportWriter.WritePairings(writer, tournament, snapshot));
-    }
+        => ExportSnapshot(pairings, "Prázdne párovanie!", (writer, snapshot)
+            => TournamentExportWriter.WritePairings(writer, tournament, snapshot));
 
     /// <inheritdoc/>
     /// <remarks>
     /// The players are copied before the file dialog opens. An empty list shows the message "Prázdny wallist!".
     /// </remarks>
     public bool ExportEgd(Tournament tournament, IEnumerable<PlayerViewModel> players)
-    {
-        PlayerViewModel[] snapshot = players as PlayerViewModel[] ?? [.. players];
-        if (snapshot.Length == 0)
-        {
-            ShowEmpty("Prázdny wallist!");
-            return false;
-        }
-
-        return ExportToFile(writer => TournamentExportWriter.WriteEgd(writer, tournament, snapshot));
-    }
+        => ExportSnapshot(players, "Prázdny wallist!", (writer, snapshot)
+            => TournamentExportWriter.WriteEgd(writer, tournament, snapshot));
 
     /// <summary>Tells the user that there is nothing to export.</summary>
     /// <param name="message">The message to show.</param>
-    private static void ShowEmpty(string message) => new WpfNotificationService().ShowMessage(message, "Výpis");
+    private void ShowEmpty(string message)
+        => _notificationService.ShowMessage(message, "Výpis");
+
+    /// <summary>
+    /// Copies items before opening the file dialog and exports the snapshot.
+    /// </summary>
+    private bool ExportSnapshot<T>(
+        IEnumerable<T> items,
+        string emptyMessage,
+        Action<StreamWriter, T[]> write)
+    {
+        T[] snapshot = items as T[] ?? [.. items];
+        if (snapshot.Length == 0)
+        {
+            ShowEmpty(emptyMessage);
+            return false;
+        }
+
+        return ExportToFile(writer => write(writer, snapshot));
+    }
 
     /// <summary>
     /// Asks the user for a <c>.txt</c> file and writes the export to it.
@@ -94,7 +102,7 @@ public sealed class TournamentExportService : ITournamentExportService
     /// <see langword="true"/> if the file was written; <see langword="false"/> if the user cancelled
     /// or the file could not be written.
     /// </returns>
-    private static bool ExportToFile(Action<StreamWriter> write)
+    private bool ExportToFile(Action<StreamWriter> write)
     {
         SaveFileDialog dialog = new()
         {
@@ -103,9 +111,15 @@ public sealed class TournamentExportService : ITournamentExportService
             Filter = "Text documents (.txt)|*.txt"
         };
 
-        if (dialog.ShowDialog() != true) return false;
-        return TryWriteExport(dialog.OpenFile, write, message
-            => new WpfNotificationService().ShowError(message, "Výpis"));
+        if (dialog.ShowDialog() != true)
+        {
+            return false;
+        }
+
+        return TryWriteExport(
+            dialog.OpenFile,
+            write,
+            message => _notificationService.ShowError(message, "Výpis"));
     }
 
     /// <summary>

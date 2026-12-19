@@ -43,17 +43,35 @@ public partial class App : Application
         _ = StartHostSafelyAsync();
     }
 
+    protected override void OnExit(ExitEventArgs e)
+    {
+        DispatcherUnhandledException -= OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException -= OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
+
+        StopAndDisposeHost();
+        base.OnExit(e);
+    }
+
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Trace.TraceError("Unhandled UI exception: {0}", e.Exception);
         e.Handled = true;
 
-        if (_showingUnhandledError) return;
+        if (_showingUnhandledError)
+        {
+            return;
+        }
+
         _showingUnhandledError = true;
         try
         {
-            MessageBox.Show("Nastala nečakaná chyba. Odporúčam uložiť turnaj do nového súboru a reštartovať program.\n\n"
-                + e.Exception.Message, "Chyba", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(
+                "Nastala nečakaná chyba. Odporúčam uložiť turnaj do nového súboru a reštartovať program.\n\n"
+                    + e.Exception.Message,
+                "Chyba",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
         finally
         {
@@ -69,7 +87,6 @@ public partial class App : Application
         Trace.TraceError("Unobserved task exception: {0}", e.Exception);
         e.SetObserved();
     }
-
 
     private async Task StartHostSafelyAsync()
     {
@@ -118,16 +135,6 @@ public partial class App : Application
         };
 
         MainWindow.Show();
-    }
-
-    protected override void OnExit(ExitEventArgs e)
-    {
-        DispatcherUnhandledException -= OnDispatcherUnhandledException;
-        AppDomain.CurrentDomain.UnhandledException -= OnDomainUnhandledException;
-        TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
-
-        StopAndDisposeHost();
-        base.OnExit(e);
     }
 
     private void StopAndDisposeHost()

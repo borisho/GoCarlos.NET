@@ -50,7 +50,10 @@ public class PairingService : IPairingService
     /// Uses <see cref="Generator"/>. When only two players are left and they already played each other,
     /// the user is asked through <see cref="INotificationService.Confirm"/> whether to pair them anyway.
     /// </remarks>
-    public PairingGenerationResult Generate(PairParameters parameters, List<Player> players, Player? byePlayer = null)
+    public PairingGenerationResult Generate(
+        PairParameters parameters,
+        List<Player> players,
+        Player? byePlayer = null)
         => Generator.Pair(parameters, players, byePlayer, _confirmCollision);
 
     /// <inheritdoc/>

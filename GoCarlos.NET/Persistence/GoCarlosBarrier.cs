@@ -32,7 +32,6 @@ internal sealed class GoCarlosBarrier : IDisposable
     private readonly PersistenceCoordinator _owner;
     private int _disposed;
 
-
     /// <summary>
     /// Creates a barrier associated with a persistence coordinator.
     /// </summary>
@@ -61,7 +60,11 @@ internal sealed class GoCarlosBarrier : IDisposable
     /// </remarks>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         _owner.ReleaseBarrier();
     }
 }

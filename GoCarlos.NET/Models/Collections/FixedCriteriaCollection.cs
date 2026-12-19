@@ -25,20 +25,20 @@ public sealed class FixedCriteriaCollection(IEnumerable<Criteria> criteria) : Ob
 {
     public const int RequiredCount = 5;
 
-    protected override void InsertItem(int index, Criteria item) =>
-        throw new NotSupportedException("Criteria slots cannot be added.");
-
-    protected override void RemoveItem(int index) =>
-        throw new NotSupportedException("Criteria slots cannot be removed.");
-
-    protected override void ClearItems() =>
-        throw new NotSupportedException("Criteria slots cannot be cleared.");
-
     protected override void SetItem(int index, Criteria item)
     {
         ArgumentNullException.ThrowIfNull(item);
         base.SetItem(index, item);
     }
+
+    protected override void InsertItem(int index, Criteria item)
+        => throw new NotSupportedException("Criteria slots cannot be added.");
+
+    protected override void RemoveItem(int index)
+        => throw new NotSupportedException("Criteria slots cannot be removed.");
+
+    protected override void ClearItems()
+        => throw new NotSupportedException("Criteria slots cannot be cleared.");
 
     private static Criteria[] Validate(IEnumerable<Criteria> criteria)
     {

@@ -34,7 +34,6 @@ internal sealed class GoCarlosOperation : IDisposable
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _disposed;
 
-
     /// <summary>
     /// Creates an operation owned by the specified persistence coordinator.
     /// </summary>
@@ -64,7 +63,9 @@ internal sealed class GoCarlosOperation : IDisposable
         {
             _cancellation.Cancel();
         }
-        catch (ObjectDisposedException) { } // Operation ended in meantime
+        catch (ObjectDisposedException)
+        {
+        }
     }
 
     /// <summary>
@@ -72,7 +73,11 @@ internal sealed class GoCarlosOperation : IDisposable
     /// </summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         _owner.EndOperation(this);
         _completion.TrySetResult();
         _cancellation.Dispose();

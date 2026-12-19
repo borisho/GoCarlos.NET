@@ -21,6 +21,4 @@ namespace GoCarlos.NET.Models.Records;
 public sealed record SettingsBuildResult(
     TournamentSettings? Settings,
     IReadOnlyList<string> Errors,
-    string? Warning)
-{
-}
+    string? Warning);

@@ -37,18 +37,11 @@ public partial class CriteriaSettings : ObservableObject
         { CriteriaType.SOS, new Criteria(CriteriaType.SOS, "SOS", "Súčet skóre súperov") },
         { CriteriaType.SDS, new Criteria(CriteriaType.SDS, "SODOS", "Súčet skóre porazených súperov") },
         { CriteriaType.SSS, new Criteria(CriteriaType.SSS, "SOSOS", "Súčet SOS súperov") },
-        { CriteriaType.VZP, new Criteria(CriteriaType.VZP, "Vzájomná partia", "Víťaz vzájomnej partie berie lepšiu priečku") }
+        {
+            CriteriaType.VZP,
+            new Criteria(CriteriaType.VZP, "Vzájomná partia", "Víťaz vzájomnej partie berie lepšiu priečku")
+        }
     };
-
-    [JsonConstructor]
-    public CriteriaSettings()
-    {
-    }
-
-    public CriteriaSettings(IEnumerable<Criteria> criterias)
-    {
-        Criterias = new FixedCriteriaCollection(criterias);
-    }
 
     [ObservableProperty]
     [JsonProperty]
@@ -61,6 +54,16 @@ public partial class CriteriaSettings : ObservableObject
         AllCriteriaDict[CriteriaType.VZP],
         AllCriteriaDict[CriteriaType.NUL]
     ]);
+
+    [JsonConstructor]
+    public CriteriaSettings()
+    {
+    }
+
+    public CriteriaSettings(IEnumerable<Criteria> criterias)
+    {
+        Criterias = new FixedCriteriaCollection(criterias);
+    }
 
     public static Dictionary<CriteriaType, Criteria> AllCriteriaDict => allCriterias;
 

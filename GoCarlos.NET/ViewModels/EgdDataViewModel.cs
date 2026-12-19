@@ -30,6 +30,23 @@ namespace GoCarlos.NET.ViewModels;
 /// </remarks>
 public partial class EgdDataViewModel : ObservableObject
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="EgdDataViewModel"/> class with empty values.
+    /// </summary>
+    public EgdDataViewModel()
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="EgdDataViewModel"/> class with values copied from <paramref name="data"/>.
+    /// </summary>
+    /// <param name="data">The EGD record to copy.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.</exception>
+    public EgdDataViewModel(EGD_Data data)
+    {
+        ApplyForm(data);
+    }
+
     [ObservableProperty]
     public partial string Retcode { get; set; } = string.Empty;
 
@@ -59,7 +76,6 @@ public partial class EgdDataViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string EGF_Placement { get; set; } = string.Empty;
-
 
     /// <summary>Gets or sets the player's EGD rating (GoR).</summary>
     /// <remarks>
@@ -92,22 +108,6 @@ public partial class EgdDataViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Real_Name { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EgdDataViewModel"/> class with empty values.
-    /// </summary>
-    public EgdDataViewModel() { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EgdDataViewModel"/> class with values copied from <paramref name="data"/>.
-    /// </summary>
-    /// <param name="data">The EGD record to copy.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.</exception>
-    public EgdDataViewModel(EGD_Data data)
-    {
-        ApplyForm(data);
-    }
-
 
     /// <summary>
     /// Gets the grade that matches <see cref="Gor"/>, for example <c>3k</c>.
@@ -155,7 +155,6 @@ public partial class EgdDataViewModel : ObservableObject
         Real_Last_Name = data.Real_Last_Name;
         Real_Name = data.Real_Name;
     }
-
 
     /// <summary>
     /// Creates a new <see cref="EGD_Data"/> record with the current values.

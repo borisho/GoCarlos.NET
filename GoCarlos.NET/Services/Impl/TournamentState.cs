@@ -57,6 +57,7 @@ public sealed class TournamentState : ITournamentState
     public TournamentState(Tournament tournament)
     {
         ArgumentNullException.ThrowIfNull(tournament);
+
         _tournament = tournament;
     }
 
@@ -77,8 +78,16 @@ public sealed class TournamentState : ITournamentState
 
         lock (_lock)
         {
-            if (expected is not null && !ReferenceEquals(_tournament, expected)) return false;
-            if (ReferenceEquals(_tournament, replacement)) return false;
+            if (expected is not null && !ReferenceEquals(_tournament, expected))
+            {
+                return false;
+            }
+
+            if (ReferenceEquals(_tournament, replacement))
+            {
+                return false;
+            }
+
             _tournament = replacement;
             return true;
         }
@@ -94,7 +103,11 @@ public sealed class TournamentState : ITournamentState
     /// <inheritdoc/>
     public void NotifyChanged(TournamentChangeType changes)
     {
-        if (changes == TournamentChangeType.None) return;
+        if (changes == TournamentChangeType.None)
+        {
+            return;
+        }
+
         Raise(changes, expected: null);
     }
 
@@ -122,7 +135,11 @@ public sealed class TournamentState : ITournamentState
                 handler = TournamentStateChanged;
             }
 
-            if (expected is not null && !ReferenceEquals(current, expected)) return;
+            if (expected is not null && !ReferenceEquals(current, expected))
+            {
+                return;
+            }
+
             handler?.Invoke(this, new TournamentStateChangedEventArgs(current, changes));
         }
     }

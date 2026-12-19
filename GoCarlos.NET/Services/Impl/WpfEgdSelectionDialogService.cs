@@ -22,7 +22,7 @@ using System;
 namespace GoCarlos.NET.Services.Impl;
 
 /// <summary>
-/// Provides a WPF implementation of <see cref="IEgdSelectionDialogService"/>.
+/// WPF implementation of <see cref="IEgdSelectionDialogService"/>.
 /// </summary>
 public sealed class WpfEgdSelectionDialogService : IEgdSelectionDialogService
 {
@@ -38,7 +38,8 @@ public sealed class WpfEgdSelectionDialogService : IEgdSelectionDialogService
         EgdSelectionViewModel viewModel = new(players);
         EgdSelectionWindow window = new(viewModel);
 
-        bool? result = window.ShowDialog();
-        return result == true ? viewModel.SelectedItem : null;
+        return window.ShowDialog() == true
+            ? viewModel.SelectedItem
+            : null;
     }
 }

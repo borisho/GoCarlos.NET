@@ -34,14 +34,6 @@ namespace GoCarlos.NET.ViewModels;
 public partial class EgdSelectionViewModel : ObservableObject
 {
     /// <summary>
-    /// Gets or sets the player selected in the list, or <see langword="null"/> if none is selected.
-    /// </summary>
-    /// <remarks>Changing it updates whether <see cref="SelectPlayerCommand"/> can run.</remarks>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SelectPlayerCommand))]
-    public partial EGD_Data? SelectedItem { get; set; }
-
-    /// <summary>
     /// Initializes a new instance of the <see cref="EgdSelectionViewModel"/> class.
     /// </summary>
     /// <param name="data">The players found by the EGD search. The array is copied.</param>
@@ -61,6 +53,14 @@ public partial class EgdSelectionViewModel : ObservableObject
     /// Gets the players to choose from, sorted by last name and then by first name.
     /// </summary>
     public ICollectionView Players { get; }
+
+    /// <summary>
+    /// Gets or sets the player selected in the list, or <see langword="null"/> if none is selected.
+    /// </summary>
+    /// <remarks>Changing it updates whether <see cref="SelectPlayerCommand"/> can run.</remarks>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SelectPlayerCommand))]
+    public partial EGD_Data? SelectedItem { get; set; }
 
     /// <summary>
     /// Occurs when the user has confirmed the selected player and the window should close.

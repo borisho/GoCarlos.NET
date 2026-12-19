@@ -18,4 +18,6 @@ using GoCarlos.NET.Models.Enums;
 
 namespace GoCarlos.NET.Models.Records;
 
-public sealed record TournamentStateChangedEventArgs(Tournament Tournament, TournamentChangeType Changes);
+public sealed record TournamentStateChangedEventArgs(
+    Tournament Tournament,
+    TournamentChangeType Changes);

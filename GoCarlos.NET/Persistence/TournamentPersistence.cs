@@ -46,6 +46,38 @@ public static class TournamentPersistence
     }
 
     /// <summary>
+    /// Serializes a tournament to a JSON string using the application's shared JSON settings.
+    /// </summary>
+    /// <param name="tournament">The tournament to serialize.</param>
+    /// <returns>The compact JSON representation of the tournament.</returns>
+    public static string Serialize(Tournament tournament)
+        => JsonConvert.SerializeObject(tournament, Utils.JsonSerializerSettings);
+
+    /// <summary>
+    /// Serializes a tournament directly to UTF-8 bytes without a byte-order mark.
+    /// </summary>
+    /// <param name="tournament">The tournament to serialize.</param>
+    /// <returns>The serialized JSON bytes.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="tournament"/> is <see langword="null"/>.</exception>
+    public static ReadOnlyMemory<byte> SerializeToUtf8(Tournament tournament)
+    {
+        ArgumentNullException.ThrowIfNull(tournament);
+
+        MemoryStream buffer = new();
+        using (StreamWriter writer = new(
+            buffer,
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            bufferSize: 16 * 1024,
+            leaveOpen: true))
+        using (JsonTextWriter jsonWriter = new(writer) { CloseOutput = false })
+        {
+            JsonSerializer.Create(Utils.JsonSerializerSettings).Serialize(jsonWriter, tournament);
+        }
+
+        return buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
+    }
+
+    /// <summary>
     /// Deserializes a tournament from a JSON string.
     /// </summary>
     /// <param name="json">The JSON text containing the tournament.</param>
@@ -55,6 +87,7 @@ public static class TournamentPersistence
     {
         ArgumentNullException.ThrowIfNull(json);
         using StringReader reader = new(json);
+
         return Deserialize(reader);
     }
 
@@ -80,36 +113,18 @@ public static class TournamentPersistence
         ValidateStructure(tournament);
         IndexPlayerPairings(tournament);
         ValidateReferences(tournament);
+
         return tournament;
     }
 
     /// <summary>
-    /// Serializes a tournament to a JSON string using the application's shared JSON settings.
+    /// Validates a tournament before serialization or after deserialization.
     /// </summary>
-    /// <param name="tournament">The tournament to serialize.</param>
-    /// <returns>The compact JSON representation of the tournament.</returns>
-    public static string Serialize(Tournament tournament) =>
-        JsonConvert.SerializeObject(tournament, Utils.JsonSerializerSettings);
-
-    /// <summary>
-    /// Serializes a tournament directly to UTF-8 bytes without a byte-order mark.
-    /// </summary>
-    /// <param name="tournament">The tournament to serialize.</param>
-    /// <returns>The serialized JSON bytes.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="tournament"/> is <see langword="null"/>.</exception>
-    public static ReadOnlyMemory<byte> SerializeToUtf8(Tournament tournament)
+    /// <param name="tournament">The tournament to validate.</param>
+    private static void Validate(Tournament tournament)
     {
-        ArgumentNullException.ThrowIfNull(tournament);
-
-        MemoryStream buffer = new();
-        using (StreamWriter writer = new(buffer, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-            bufferSize: 16 * 1024, leaveOpen: true))
-        using (JsonTextWriter jsonWriter = new(writer) { CloseOutput = false })
-        {
-            JsonSerializer.Create(Utils.JsonSerializerSettings).Serialize(jsonWriter, tournament);
-        }
-
-        return buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
+        ValidateStructure(tournament);
+        ValidateReferences(tournament);
     }
 
     /// <summary>
@@ -132,16 +147,6 @@ public static class TournamentPersistence
     }
 
     /// <summary>
-    /// Validates a tournament before serialization or after deserialization.
-    /// </summary>
-    /// <param name="tournament">The tournament to validate.</param>
-    private static void Validate(Tournament tournament)
-    {
-        ValidateStructure(tournament);
-        ValidateReferences(tournament);
-    }
-
-    /// <summary>
     /// Validates tournament and round collections for missing, null, or out-of-range values.
     /// </summary>
     /// <param name="tournament">The tournament whose structure will be checked.</param>
@@ -150,8 +155,8 @@ public static class TournamentPersistence
     {
         if (tournament.NumberOfRounds is < 1 or > 10)
         {
-            throw new JsonSerializationException("The tournament file " +
-                "contains an invalid number of rounds.");
+            throw new JsonSerializationException(
+                "The tournament file contains an invalid number of rounds.");
         }
 
         try

@@ -24,14 +24,11 @@ namespace GoCarlos.NET.Models.Converters;
 public class RoundIndexToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        if (!TryGetInt(value, out int roundCount) || !TryGetInt(parameter, out int roundIndex))
-        {
-            return Visibility.Collapsed;
-        }
-
-        return roundIndex < roundCount ? Visibility.Visible : Visibility.Collapsed;
-    }
+        => TryGetInt(value, out int roundCount)
+            && TryGetInt(parameter, out int roundIndex)
+            && roundIndex < roundCount
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         => throw new NotSupportedException();

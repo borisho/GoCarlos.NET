@@ -19,7 +19,6 @@ using Microsoft.Win32;
 
 namespace GoCarlos.NET.Services.Impl;
 
-
 /// <summary>
 /// WPF implementation of <see cref="IFileDialogService"/> that uses the standard
 /// <see cref="OpenFileDialog"/> and <see cref="SaveFileDialog"/> to choose JSON tournament files.
@@ -35,16 +34,12 @@ public sealed class WpfFileDialogService : IFileDialogService
     /// <inheritdoc/>
     /// <remarks>Shows an <see cref="OpenFileDialog"/> limited to <c>*.json</c> files.</remarks>
     public string? PickTournamentFileToOpen()
-    {
-        OpenFileDialog dialog = new()
+        => PickFile(new OpenFileDialog
         {
             Title = "Načítať turnaj z",
             DefaultExt = ".json",
             Filter = JsonFilter
-        };
-
-        return dialog.ShowDialog() == true ? dialog.FileName : null;
-    }
+        });
 
     /// <inheritdoc/>
     /// <remarks>
@@ -52,14 +47,15 @@ public sealed class WpfFileDialogService : IFileDialogService
     /// If the user leaves out the extension, <c>.json</c> is added.
     /// </remarks>
     public string? PickTournamentFileToSave()
-    {
-        SaveFileDialog dialog = new()
+        => PickFile(new SaveFileDialog
         {
             Title = "Uložiť turnaj do",
             DefaultExt = ".json",
             Filter = JsonFilter
-        };
+        });
 
-        return dialog.ShowDialog() == true ? dialog.FileName : null;
-    }
+    private static string? PickFile(FileDialog dialog)
+        => dialog.ShowDialog() == true
+            ? dialog.FileName
+            : null;
 }

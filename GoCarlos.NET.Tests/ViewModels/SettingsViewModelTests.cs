@@ -351,7 +351,7 @@ public class SettingsViewModelTests
         IPairingService pairingService = new PairingService(notificationService);
 
         return new MainViewModel(
-            new TournamentExportService(),
+            new TournamentExportService(notificationService),
             new PersistenceViewModel(
                 fileService,
                 new FakeFileDialogService(),

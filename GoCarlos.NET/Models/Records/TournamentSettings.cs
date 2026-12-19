@@ -39,10 +39,7 @@ public sealed record TournamentSettings(
     Criteria C5)
 {
     public static TournamentSettings FromTournament(Tournament tournament)
-    {
-        Criteria[] criterias = [.. tournament.CriteriaSettings.Criterias];
-
-        return new TournamentSettings(
+        => new(
             tournament.Name,
             tournament.NumberOfRounds,
             tournament.HandicapReduction,
@@ -56,10 +53,9 @@ public sealed record TournamentSettings(
             tournament.TopGroupPairingMethod,
             tournament.PairingMethod,
             tournament.AdditionMethod,
-            criterias[0],
-            criterias[1],
-            criterias[2],
-            criterias[3],
-            criterias[4]);
-    }
+            tournament.CriteriaSettings.Criterias[0],
+            tournament.CriteriaSettings.Criterias[1],
+            tournament.CriteriaSettings.Criterias[2],
+            tournament.CriteriaSettings.Criterias[3],
+            tournament.CriteriaSettings.Criterias[4]);
 }

@@ -23,11 +23,15 @@ namespace GoCarlos.NET.Models.Converters;
 
 public sealed class CriteriaConverter : JsonConverter
 {
-    public override bool CanConvert(Type objectType) => objectType == typeof(Criteria);
+    public override bool CanConvert(Type objectType)
+        => objectType == typeof(Criteria);
 
     public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
     {
-        if (reader.TokenType == JsonToken.Null) return null;
+        if (reader.TokenType == JsonToken.Null)
+        {
+            return null;
+        }
 
         JObject json = JObject.Load(reader);
         JToken typeToken = json["Type"]
