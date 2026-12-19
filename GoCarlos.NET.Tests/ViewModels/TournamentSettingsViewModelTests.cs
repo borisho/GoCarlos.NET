@@ -134,9 +134,16 @@ public class TournamentSettingsViewModelTests
 
         viewModel.GoToSettingsCommand.Execute(null);
 
-        SettingsViewModel dialogViewModel = Assert.IsType<SettingsViewModel>(
+        SettingsViewModel firstDialogViewModel = Assert.IsType<SettingsViewModel>(
             dialogService.LastSettingsViewModel);
-        Assert.NotNull(dialogViewModel.TryApplySettings);
-        Assert.Equal("Turnaj", dialogViewModel.Name);
+        firstDialogViewModel.Name = "Changed in first dialog";
+
+        viewModel.GoToSettingsCommand.Execute(null);
+
+        SettingsViewModel secondDialogViewModel = Assert.IsType<SettingsViewModel>(
+            dialogService.LastSettingsViewModel);
+        Assert.NotSame(firstDialogViewModel, secondDialogViewModel);
+        Assert.NotNull(secondDialogViewModel.TryApplySettings);
+        Assert.Equal("Turnaj", secondDialogViewModel.Name);
     }
 }

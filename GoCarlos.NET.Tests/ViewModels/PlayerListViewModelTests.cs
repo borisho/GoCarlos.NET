@@ -69,6 +69,20 @@ public class PlayerListViewModelTests
     }
 
     [Fact]
+    public void AddPlayerWindowCommand_CreatesFreshDialogViewModelEachTime()
+    {
+        TournamentState state = new(new Tournament(2));
+        TestDialogService dialogService = new();
+        PlayerListViewModel viewModel = CreateViewModel(state, dialogService: dialogService);
+
+        viewModel.AddPlayerWindowCommand.Execute(false);
+        viewModel.AddPlayerWindowCommand.Execute(false);
+
+        Assert.Equal(2, dialogService.PlayerWindowViewModels.Count);
+        Assert.NotSame(dialogService.PlayerWindowViewModels[0], dialogService.PlayerWindowViewModels[1]);
+    }
+
+    [Fact]
     public void Clear_ClearsSelectionAndPlayerData()
     {
         TournamentState state = new(new Tournament(2));
@@ -212,10 +226,13 @@ public class PlayerListViewModelTests
 
     // Helpers
 
-    private static PlayerListViewModel CreateViewModel(TournamentState state, Action? action = null)
+    private static PlayerListViewModel CreateViewModel(
+        TournamentState state,
+        Action? action = null,
+        TestDialogService? dialogService = null)
         => new(
             state,
-            new TestDialogService(),
+            dialogService ?? new TestDialogService(),
             new TestNotificationService(),
             new TestEgdSelectionDialogService(),
             new TestEgdService(),
