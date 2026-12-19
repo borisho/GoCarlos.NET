@@ -21,7 +21,7 @@ using System;
 namespace GoCarlos.NET.Services.Impl;
 
 /// <summary>
-/// WPF implementations of <see cref="IDialogService"/> that opens the application windows.
+/// WPF implementation of <see cref="IDialogService"/> that opens application windows.
 /// </summary>
 public sealed class WpfDialogService : IDialogService
 {
@@ -33,9 +33,19 @@ public sealed class WpfDialogService : IDialogService
     {
         ArgumentNullException.ThrowIfNull(viewModel);
 
-        PlayerWindow window = new(viewModel) { Title = title };
-        if (modal) window.ShowDialog();
-        else window.Show();
+        PlayerWindow window = new(viewModel)
+        {
+            Title = title
+        };
+
+        if (modal)
+        {
+            window.ShowDialog();
+        }
+        else
+        {
+            window.Show();
+        }
     }
 
     /// <inheritdoc/>
@@ -46,7 +56,11 @@ public sealed class WpfDialogService : IDialogService
     {
         ArgumentNullException.ThrowIfNull(viewModel);
 
-        PairingWindow window = new() { DataContext = viewModel };
+        PairingWindow window = new()
+        {
+            DataContext = viewModel
+        };
+
         window.ShowDialog();
     }
 

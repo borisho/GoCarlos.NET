@@ -538,7 +538,7 @@ public class MainViewModelTests
         TournamentState state = new(new Tournament(5));
         IPairingService pairingService = new PairingService(notificationService);
         return new MainViewModel(
-            new TournamentExportService(),
+            new TournamentExportService(notificationService),
             new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService),
             state,
             pairingService,
@@ -550,8 +550,12 @@ public class MainViewModelTests
 
     private static MainViewModel CreateTestMainViewModel(
         ITournamentFileService fileService,
-        ITournamentState state) => CreateTestMainViewModel(
-            new TournamentExportService(), fileService, state);
+        ITournamentState state)
+    {
+        TestNotificationService notificationService = new();
+        return CreateTestMainViewModel(
+            new TournamentExportService(notificationService), fileService, state);
+    }
 
     private static MainViewModel CreateTestMainViewModel(
         ITournamentExportService exportService,
@@ -583,7 +587,7 @@ public class MainViewModelTests
             new TournamentState(new Tournament(5)), notificationService);
 
         ArgumentException ex = Assert.Throws<ArgumentException>(() => new MainViewModel(
-            new TournamentExportService(),
+            new TournamentExportService(notificationService),
             otherPersistence,
             state,
             new PairingService(notificationService),

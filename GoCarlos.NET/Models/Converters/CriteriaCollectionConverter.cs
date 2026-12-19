@@ -25,7 +25,8 @@ namespace GoCarlos.NET.Models.Converters;
 
 public sealed class CriteriaCollectionConverter : JsonConverter
 {
-    public override bool CanConvert(Type objectType) => objectType == typeof(ObservableCollection<Criteria>);
+    public override bool CanConvert(Type objectType)
+        => objectType == typeof(ObservableCollection<Criteria>);
 
     public override object ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
     {
@@ -37,7 +38,8 @@ public sealed class CriteriaCollectionConverter : JsonConverter
         JArray array = JArray.Load(reader);
         if (array.Count != FixedCriteriaCollection.RequiredCount)
         {
-            throw new JsonSerializationException($"Exactly {FixedCriteriaCollection.RequiredCount} criteria are required.");
+            throw new JsonSerializationException(
+                $"Exactly {FixedCriteriaCollection.RequiredCount} criteria are required.");
         }
 
         List<Criteria> criteria = [];
@@ -53,16 +55,20 @@ public sealed class CriteriaCollectionConverter : JsonConverter
 
     public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
     {
-        if (value is not ObservableCollection<Criteria> criteria || criteria.Count != FixedCriteriaCollection.RequiredCount)
+        if (value is not ObservableCollection<Criteria> criteria
+            || criteria.Count != FixedCriteriaCollection.RequiredCount)
         {
-            throw new JsonSerializationException($"Exactly {FixedCriteriaCollection.RequiredCount} criteria are required.");
+            throw new JsonSerializationException(
+                $"Exactly {FixedCriteriaCollection.RequiredCount} criteria are required.");
         }
 
         writer.WriteStartArray();
+
         foreach (Criteria item in criteria)
         {
             serializer.Serialize(writer, item);
         }
+
         writer.WriteEndArray();
     }
 }

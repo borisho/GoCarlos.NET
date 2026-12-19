@@ -25,8 +25,10 @@ public sealed class Player() : IEquatable<Player?>
 {
     public Player(EGD_Data data, sbyte numberOfRounds) : this(data)
     {
-        for (sbyte i = 0; i < numberOfRounds; i++)
-            RoundsPlaying.Add(i);
+        for (sbyte roundNumber = 0; roundNumber < numberOfRounds; roundNumber++)
+        {
+            RoundsPlaying.Add(roundNumber);
+        }
     }
 
     public Player(EGD_Data data, HashSet<sbyte> roundsPlaying) : this(data)
@@ -38,24 +40,17 @@ public sealed class Player() : IEquatable<Player?>
     {
         Data = data;
         Grade = Data.Grade;
-
-        Rating = int.TryParse(data.Gor, out int parsedRating) ? parsedRating : Utils.GetRating(Grade);
+        Rating = int.TryParse(data.Gor, out int parsedRating)
+            ? parsedRating
+            : Utils.GetRating(Grade);
         StartScore = Utils.GetValue(Grade);
-
         Score = StartScore;
     }
 
-    [JsonProperty] public Guid Guid { get; private set; } = Guid.NewGuid();
-    [JsonProperty] public HashSet<sbyte> RoundsPlaying { get; } = [];
-    [JsonIgnore] public Dictionary<sbyte, Player> Opponents { get; } = [];
-    [JsonIgnore] public Dictionary<sbyte, Pairing> Pairings { get; } = [];
-    [JsonProperty(IsReference = false)] public Dictionary<sbyte, sbyte> ColorBalancer { get; } = [];
-    [JsonProperty(IsReference = false)] public Dictionary<sbyte, sbyte> PairingBalancer { get; } = [];
-
     public EGD_Data Data { get; set; } = new();
-    [JsonIgnore] public string FullName { get => $"{Data.Last_Name} {Data.Name}"; }
 
     public Group Group { get; set; } = Group.Default;
+
     public string Grade
     {
         get;
@@ -65,6 +60,7 @@ public sealed class Player() : IEquatable<Player?>
             Data.Grade = value;
             Data.Grade_n = Utils.GetValue(value).ToString();
             StartScore = Utils.GetValue(value);
+
             if (Data.Gor == "")
             {
                 Data.Gor = Utils.GetRating(value).ToString();
@@ -72,55 +68,102 @@ public sealed class Player() : IEquatable<Player?>
             }
         }
     } = "30k";
+
     public int Rating { get; set; } = -900;
+
+    [JsonProperty]
+    public Guid Guid { get; private set; } = Guid.NewGuid();
+
+    [JsonIgnore]
+    public string FullName => $"{Data.Last_Name} {Data.Name}";
+
+    [JsonProperty]
+    public HashSet<sbyte> RoundsPlaying { get; } = [];
+
+    [JsonIgnore]
+    public Dictionary<sbyte, Player> Opponents { get; } = [];
+
+    [JsonIgnore]
+    public Dictionary<sbyte, Pairing> Pairings { get; } = [];
+
+    [JsonProperty(IsReference = false)]
+    public Dictionary<sbyte, sbyte> ColorBalancer { get; } = [];
+
+    [JsonProperty(IsReference = false)]
+    public Dictionary<sbyte, sbyte> PairingBalancer { get; } = [];
 
     public int ByeBalancer { get; set; } = 0;
 
-    [JsonIgnore] public bool SharedPlace { get; set; } = false;
-    [JsonIgnore] public int Place { get; set; } = 0;
-
     public int StartScore { get; set; } = 0;
-    [JsonIgnore] public decimal Points { get; set; } = 0M;
-    [JsonIgnore] public decimal Score { get; set; } = 0M;
-    [JsonIgnore] public decimal ScoreX { get; set; } = 0M;
-    [JsonIgnore] public decimal SOS { get; set; } = 0M;
-    [JsonIgnore] public decimal SOSOS { get; set; } = 0M;
-    [JsonIgnore] public decimal SODOS { get; set; } = 0M;
 
-    private sbyte PlayedWhite(sbyte roundNumber) => ColorBalancer.TryGetValue(roundNumber, out sbyte w) ? w : (sbyte)0;
+    [JsonIgnore]
+    public bool SharedPlace { get; set; } = false;
+
+    [JsonIgnore]
+    public int Place { get; set; } = 0;
+
+    [JsonIgnore]
+    public decimal Points { get; set; } = 0M;
+
+    [JsonIgnore]
+    public decimal Score { get; set; } = 0M;
+
+    [JsonIgnore]
+    public decimal ScoreX { get; set; } = 0M;
+
+    [JsonIgnore]
+    public decimal SOS { get; set; } = 0M;
+
+    [JsonIgnore]
+    public decimal SOSOS { get; set; } = 0M;
+
+    [JsonIgnore]
+    public decimal SODOS { get; set; } = 0M;
 
     public sbyte CalculateTotalPlayedWhite(sbyte roundNumber)
     {
-        sbyte cb = 0;
-        for (sbyte i = 0; i <= roundNumber; i++)
+        sbyte totalPlayedWhite = 0;
+
+        for (sbyte currentRound = 0; currentRound <= roundNumber; currentRound++)
         {
-            if (PlayedWhite(i) == 1)
+            if (PlayedWhite(currentRound) == 1)
             {
-                cb++;
+                totalPlayedWhite++;
             }
         }
-        return cb;
-    }
 
-    private sbyte GetPairingBalancer(sbyte roundNumber) => PairingBalancer.GetValueOrDefault(roundNumber);
+        return totalPlayedWhite;
+    }
 
     public sbyte CalculatePairingBalancer(sbyte roundNumber)
     {
-        sbyte pb = 0;
-        for (sbyte i = 0; i <= roundNumber; i++)
+        sbyte totalPairingBalancer = 0;
+
+        for (sbyte currentRound = 0; currentRound <= roundNumber; currentRound++)
         {
-            pb += GetPairingBalancer(i);
+            totalPairingBalancer += GetPairingBalancer(currentRound);
         }
-        return pb;
+
+        return totalPairingBalancer;
     }
 
     public override bool Equals(object? obj) => Equals(obj as Player);
+
     public bool Equals(Player? other) => other is not null && Guid.Equals(other.Guid);
+
     public override int GetHashCode() => Guid.GetHashCode();
-    public static bool operator ==(Player? left, Player? right) => EqualityComparer<Player>.Default.Equals(left, right);
+
+    public static bool operator ==(Player? left, Player? right)
+        => EqualityComparer<Player>.Default.Equals(left, right);
+
     public static bool operator !=(Player? left, Player? right) => !(left == right);
+
     public override string? ToString()
-    {
-        return string.Format("Player {0}: {1} {2} {3}, Rating: {4}", Guid, Data.Name, Data.Last_Name, Grade, Rating);
-    }
+        => $"Player {Guid}: {Data.Name} {Data.Last_Name} {Grade}, Rating: {Rating}";
+
+    private sbyte PlayedWhite(sbyte roundNumber)
+        => ColorBalancer.TryGetValue(roundNumber, out sbyte playedWhite) ? playedWhite : (sbyte)0;
+
+    private sbyte GetPairingBalancer(sbyte roundNumber)
+        => PairingBalancer.GetValueOrDefault(roundNumber);
 }

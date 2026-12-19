@@ -18,6 +18,4 @@ namespace GoCarlos.NET.Models.Records;
 
 public sealed record NormalizedRounds(
     sbyte NumberOfRounds,
-    string? Warning)
-{
-}
+    string? Warning);

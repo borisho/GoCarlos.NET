@@ -47,7 +47,10 @@ internal sealed class PersistenceCoordinator
     {
         get
         {
-            lock (_lock) return _closeApproved;
+            lock (_lock)
+            {
+                return _closeApproved;
+            }
         }
     }
 
@@ -59,7 +62,10 @@ internal sealed class PersistenceCoordinator
     {
         get
         {
-            lock (_lock) return _closeInProcess;
+            lock (_lock)
+            {
+                return _closeInProcess;
+            }
         }
     }
 
@@ -70,7 +76,10 @@ internal sealed class PersistenceCoordinator
     {
         get
         {
-            lock (_lock) return _activeOperation is not null;
+            lock (_lock)
+            {
+                return _activeOperation is not null;
+            }
         }
     }
 
@@ -111,7 +120,11 @@ internal sealed class PersistenceCoordinator
     public void CancelActiveOperation()
     {
         GoCarlosOperation? operation;
-        lock (_lock) operation = _activeOperation;
+        lock (_lock)
+        {
+            operation = _activeOperation;
+        }
+
         operation?.Cancel();
     }
 
@@ -135,54 +148,6 @@ internal sealed class PersistenceCoordinator
     }
 
     /// <summary>
-    /// Replaces the tournament in the supplied state unless closing was already approved.
-    /// </summary>
-    /// <param name="state">The tournament state to replace.</param>
-    /// <param name="replacement">The tournament that becomes the current state.</param>
-    /// <returns><see langword="true"/> if the tournament was replaced; otherwise <see langword="false"/>.</returns>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="state"/> or <paramref name="replacement"/> is <see langword="null"/>.
-    /// </exception>
-    public bool TryReplace(ITournamentState state, Tournament replacement)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(replacement);
-
-        bool swapped;
-        lock (_lock) swapped = !_closeApproved && state.TrySwap(replacement);
-        if (swapped) state.NotifyReplaced(replacement);
-        return swapped;
-    }
-
-    /// <summary>
-    /// Applies a loaded tournament only if it matches the original state and no barrier is held.
-    /// </summary>
-    /// <param name="state">The tournament state that will receive the loaded tournament.</param>
-    /// <param name="loaded">The tournament loaded from persistence.</param>
-    /// <param name="original">The tournament state snapshot that must still be current.</param>
-    /// <returns><see langword="true"/> if the loaded tournament was applied; otherwise <see langword="false"/>.</returns>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="state" />, <paramref name="loaded" />, or <paramref name="original" /> is
-    /// <see langword="null"/>.
-    /// </exception>
-    /// <remarks>
-    /// The expected-state check prevents late load completion from replacing a tournament changed
-    /// during the load. The barrier check prevents application while protected UI work is active.
-    /// </remarks>
-    public bool TryApplyLoaded(ITournamentState state, Tournament loaded, Tournament original)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(loaded);
-        ArgumentNullException.ThrowIfNull(original);
-
-        bool swapped;
-        lock (_lock) swapped = !_closeApproved && _barrierCount == 0
-                && state.TrySwap(loaded, expected: original);
-        if (swapped) state.NotifyReplaced(loaded);
-        return swapped;
-    }
-
-    /// <summary>
     /// Requests application close, waiting for persistence and one confirmation callback to finish.
     /// </summary>
     /// <param name="confirm">
@@ -203,8 +168,16 @@ internal sealed class PersistenceCoordinator
 
         lock (_lock)
         {
-            if (_closeApproved) return true;
-            if (_closeInProcess) return false;
+            if (_closeApproved)
+            {
+                return true;
+            }
+
+            if (_closeInProcess)
+            {
+                return false;
+            }
+
             _closeInProcess = true;
         }
 
@@ -245,6 +218,71 @@ internal sealed class PersistenceCoordinator
     }
 
     /// <summary>
+    /// Replaces the tournament in the supplied state unless closing was already approved.
+    /// </summary>
+    /// <param name="state">The tournament state to replace.</param>
+    /// <param name="replacement">The tournament that becomes the current state.</param>
+    /// <returns><see langword="true"/> if the tournament was replaced; otherwise <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="state"/> or <paramref name="replacement"/> is <see langword="null"/>.
+    /// </exception>
+    public bool TryReplace(ITournamentState state, Tournament replacement)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(replacement);
+
+        bool swapped;
+        lock (_lock)
+        {
+            swapped = !_closeApproved && state.TrySwap(replacement);
+        }
+
+        if (swapped)
+        {
+            state.NotifyReplaced(replacement);
+        }
+
+        return swapped;
+    }
+
+    /// <summary>
+    /// Applies a loaded tournament only if it matches the original state and no barrier is held.
+    /// </summary>
+    /// <param name="state">The tournament state that will receive the loaded tournament.</param>
+    /// <param name="loaded">The tournament loaded from persistence.</param>
+    /// <param name="original">The tournament state snapshot that must still be current.</param>
+    /// <returns><see langword="true"/> if the loaded tournament was applied; otherwise <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="state" />, <paramref name="loaded" />, or <paramref name="original" /> is
+    /// <see langword="null"/>.
+    /// </exception>
+    /// <remarks>
+    /// The expected-state check prevents late load completion from replacing a tournament changed
+    /// during the load. The barrier check prevents application while protected UI work is active.
+    /// </remarks>
+    public bool TryApplyLoaded(ITournamentState state, Tournament loaded, Tournament original)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(loaded);
+        ArgumentNullException.ThrowIfNull(original);
+
+        bool swapped;
+        lock (_lock)
+        {
+            swapped = !_closeApproved
+                && _barrierCount == 0
+                && state.TrySwap(loaded, expected: original);
+        }
+
+        if (swapped)
+        {
+            state.NotifyReplaced(loaded);
+        }
+
+        return swapped;
+    }
+
+    /// <summary>
     /// Removes an operation from the coordinator if it is still the active operation.
     /// </summary>
     /// <param name="operation">The operation that has ended.</param>
@@ -253,10 +291,11 @@ internal sealed class PersistenceCoordinator
         lock (_lock)
         {
             if (ReferenceEquals(_activeOperation, operation))
+            {
                 _activeOperation = null;
+            }
         }
     }
-
 
     /// <summary>
     /// Releases one barrier held by a caller.
@@ -266,7 +305,9 @@ internal sealed class PersistenceCoordinator
         lock (_lock)
         {
             if (_barrierCount > 0)
+            {
                 _barrierCount--;
+            }
         }
     }
 }

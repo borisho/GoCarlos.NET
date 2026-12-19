@@ -33,6 +33,12 @@ namespace GoCarlos.NET.Services.Impl;
 /// </remarks>
 public sealed class EgdService : IEgdService
 {
+    private const string PlayerByPinUrl =
+        "https://www.europeangodatabase.eu/EGD/GetPlayerDataByPIN.php?pin=";
+
+    private const string PlayerByDataUrl =
+        "https://www.europeangodatabase.eu/EGD/GetPlayerDataByData.php?";
+
     private readonly HttpClient _client;
 
     /// <summary>
@@ -54,8 +60,9 @@ public sealed class EgdService : IEgdService
     /// </remarks>
     public async Task<EGD_Data?> SearchByPinAsync(string pin, CancellationToken token)
     {
-        string json = await GetJsonAsync("https://www.europeangodatabase.eu/EGD/GetPlayerDataByPIN.php?pin="
-            + Uri.EscapeDataString(pin), token);
+        string url = PlayerByPinUrl + Uri.EscapeDataString(pin);
+        string json = await GetJsonAsync(url, token);
+
         return JsonConvert.DeserializeObject<EGD_Data>(json);
     }
 
@@ -65,8 +72,11 @@ public sealed class EgdService : IEgdService
     /// </remarks>
     public async Task<EGD_DataList?> SearchByDataAsync(string lastName, string firstName, CancellationToken token)
     {
-        string json = await GetJsonAsync("https://www.europeangodatabase.eu/EGD/GetPlayerDataByData.php?lastname="
-            + Uri.EscapeDataString(lastName) + "&name=" + Uri.EscapeDataString(firstName), token);
+        string url = PlayerByDataUrl
+            + "lastname=" + Uri.EscapeDataString(lastName)
+            + "&name=" + Uri.EscapeDataString(firstName);
+        string json = await GetJsonAsync(url, token);
+
         return JsonConvert.DeserializeObject<EGD_DataList>(json);
     }
 
@@ -80,8 +90,14 @@ public sealed class EgdService : IEgdService
     /// <exception cref="TaskCanceledException">The request is cancelled by <paramref name="token"/>.</exception>
     private async Task<string> GetJsonAsync(string url, CancellationToken token)
     {
-        using HttpResponseMessage response = await _client.GetAsync(url, token).ConfigureAwait(false);
+        using HttpResponseMessage response = await _client
+            .GetAsync(url, token)
+            .ConfigureAwait(false);
+
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+
+        return await response.Content
+            .ReadAsStringAsync(token)
+            .ConfigureAwait(false);
     }
 }

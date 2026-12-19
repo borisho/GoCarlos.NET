@@ -41,7 +41,10 @@ public class EGD_Data
     private string? real_Last_Name;
     private string? real_Name;
 
-    public EGD_Data() { }
+    public EGD_Data()
+    {
+    }
+
     public EGD_Data(
         string retcode,
         string pin_Player,
@@ -112,91 +115,109 @@ public class EGD_Data
         get => retcode ?? "";
         set => retcode = value;
     }
+
     public string Pin_Player
     {
         get => pin_Player ?? "";
         set => pin_Player = value;
     }
+
     public string AGAID
     {
         get => aGAID ?? "";
         set => aGAID = value;
     }
+
     public string Last_Name
     {
         get => last_Name ?? "";
         set => last_Name = value;
     }
+
     public string Name
     {
         get => name ?? "";
         set => name = value;
     }
+
     public string Country_Code
     {
         get => country_Code ?? "";
         set => country_Code = value;
     }
+
     public string Club
     {
         get => club ?? "";
         set => club = value;
     }
+
     public string Grade
     {
         get => grade ?? "";
         set => grade = value;
     }
+
     public string Grade_n
     {
         get => grade_n ?? "";
         set => grade_n = value;
     }
+
     public string EGF_Placement
     {
         get => eGF_Placement ?? "";
         set => eGF_Placement = value;
     }
+
     public string Gor
     {
         get => gor ?? "";
         set => gor = value;
     }
+
     public string DGor
     {
         get => dGor ?? "";
         set => dGor = value;
     }
+
     public string Proposed_Grade
     {
         get => proposed_Grade ?? "";
         set => proposed_Grade = value;
     }
+
     public string Tot_Tournaments
     {
         get => tot_Tournaments ?? "";
         set => tot_Tournaments = value;
     }
+
     public string Last_Appearance
     {
         get => last_Appearance ?? "";
         set => last_Appearance = value;
     }
+
     public string Elab_Date
     {
         get => elab_Date ?? "";
         set => elab_Date = value;
     }
+
     public string Hidden_History
     {
         get => hidden_History ?? "";
         set => hidden_History = value;
     }
+
     public string Real_Last_Name
     {
         get => real_Last_Name ?? "";
         set => real_Last_Name = value;
     }
+
     public string Real_Name
     {
         get => real_Name ?? "";

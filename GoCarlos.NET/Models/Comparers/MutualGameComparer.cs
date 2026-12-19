@@ -24,12 +24,18 @@ public class MutualGameComparer : IComparer<Player>
 {
     public int Compare(Player? x, Player? y)
     {
-        if (x is null || y is null || ReferenceEquals(x, y)) return 0;
+        if (x is null || y is null || ReferenceEquals(x, y))
+        {
+            return 0;
+        }
 
-        var pairing = x.Pairings.Values.FirstOrDefault(p => 
-            p.Black.Equals(y) || p.White.Equals(y));
+        Pairing? pairing = x.Pairings.Values.FirstOrDefault(candidate =>
+            candidate.Black.Equals(y) || candidate.White.Equals(y));
 
-        if (pairing is null) return 0;
+        if (pairing is null)
+        {
+            return 0;
+        }
 
         bool isBlack = pairing.Black.Equals(y);
 

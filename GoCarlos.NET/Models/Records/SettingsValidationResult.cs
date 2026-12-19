@@ -20,6 +20,4 @@ namespace GoCarlos.NET.Models.Records;
 
 public sealed record SettingsValidationResult(
     ParsedSettings? Parsed,
-    IReadOnlyList<string> Errors)
-{
-}
+    IReadOnlyList<string> Errors);

@@ -36,15 +36,100 @@ namespace GoCarlos.NET.ViewModels;
 /// </remarks>
 public partial class MainViewModel : ObservableObject
 {
+    private readonly ITournamentExportService _tournamentExportService;
+    private readonly ITournamentState _tournamentState;
+    private readonly IDialogService _dialogService;
+
     private readonly TournamentSettingsViewModel _settingsViewModel;
     private readonly PersistenceViewModel _persistenceViewModel;
     private readonly PlayerListViewModel _playerListViewModel;
     private readonly PairingListViewModel _pairingListViewModel;
     private readonly RoundViewModel _roundViewModel;
 
-    private readonly ITournamentExportService _tournamentExportService;
-    private readonly ITournamentState _tournamentState;
-    private readonly IDialogService _dialogService;
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MainViewModel"/> class and its child view models.
+    /// </summary>
+    /// <param name="tournamentExportService">Exports the wallist, pairings and EGD results.</param>
+    /// <param name="persistenceViewModel">The persistence view model. It must use the same <paramref name="tournamentState"/>.</param>
+    /// <param name="tournamentState">The shared state that holds the open tournament.</param>
+    /// <param name="pairingService">Generates pairings.</param>
+    /// <param name="dialogService">Opens the player, pairing and settings windows.</param>
+    /// <param name="notificationService">Shows message boxes.</param>
+    /// <param name="selectionDialogService">Lets the user pick one player from several EGD results.</param>
+    /// <param name="egdService">Searches the EGD player database.</param>
+    /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="persistenceViewModel"/> uses a different <see cref="ITournamentState"/> than <paramref name="tournamentState"/>.
+    /// </exception>
+    public MainViewModel(
+        ITournamentExportService tournamentExportService,
+        PersistenceViewModel persistenceViewModel,
+        ITournamentState tournamentState,
+        IPairingService pairingService,
+        IDialogService dialogService,
+        INotificationService notificationService,
+        IEgdSelectionDialogService selectionDialogService,
+        IEgdService egdService)
+    {
+        ArgumentNullException.ThrowIfNull(tournamentExportService);
+        ArgumentNullException.ThrowIfNull(persistenceViewModel);
+        ArgumentNullException.ThrowIfNull(tournamentState);
+        ArgumentNullException.ThrowIfNull(pairingService);
+        ArgumentNullException.ThrowIfNull(dialogService);
+        ArgumentNullException.ThrowIfNull(notificationService);
+        ArgumentNullException.ThrowIfNull(selectionDialogService);
+        ArgumentNullException.ThrowIfNull(egdService);
+
+        if (!ReferenceEquals(persistenceViewModel.TournamentState, tournamentState))
+        {
+            throw new ArgumentException(
+                "The persistence view model must use the same tournament state.",
+                nameof(persistenceViewModel));
+        }
+
+        _tournamentExportService = tournamentExportService;
+        _persistenceViewModel = persistenceViewModel;
+        _tournamentState = tournamentState;
+        _dialogService = dialogService;
+
+        _playerListViewModel = new PlayerListViewModel(
+            _tournamentState,
+            _dialogService,
+            notificationService,
+            selectionDialogService,
+            egdService,
+            () => _tournamentState.NotifyChanged(
+                TournamentChangeType.PlayersChanged
+                | TournamentChangeType.CriteriaChanged
+                | TournamentChangeType.PairingsChanged));
+
+        _pairingListViewModel = new PairingListViewModel(
+            _tournamentState,
+            pairingService,
+            _dialogService,
+            () => _tournamentState.NotifyChanged(
+                TournamentChangeType.CriteriaChanged
+                | TournamentChangeType.PairingsChanged),
+            message => notificationService.ShowError(message, "Chyba párovania!"),
+            message => notificationService.ShowWarning(message, "Opakované zápasy"));
+
+        _roundViewModel = new RoundViewModel(_tournamentState, RefreshRound);
+        _roundViewModel.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Title));
+
+        _settingsViewModel = new TournamentSettingsViewModel(
+            _tournamentState,
+            notificationService,
+            _dialogService,
+            () =>
+            {
+                _roundViewModel.RefreshTournamentPresentation();
+                _tournamentState.NotifyChanged(
+                    TournamentChangeType.CriteriaChanged
+                    | TournamentChangeType.RoundChanged);
+            });
+
+        _tournamentState.TournamentStateChanged += OnTournamentStateChanged;
+    }
 
     /// <summary>
     /// Gets the view model for the tournament settings shown in the main window.
@@ -84,92 +169,13 @@ public partial class MainViewModel : ObservableObject
     /// <summary>
     /// Gets the window title with the application version and the current round number.
     /// </summary>
-    public string Title { get => "GoCarlos " + Utils.VERSION + " - Kolo " + (Tournament.CurrentRound + 1); }
+    public string Title => $"GoCarlos {Utils.VERSION} - Kolo {Tournament.CurrentRound + 1}";
 
     /// <summary>
     /// Occurs when the user chooses to exit. The window handles it by starting its normal close,
     /// which asks for confirmation and waits for running saves or loads.
     /// </summary>
     public event EventHandler? CloseRequested;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="MainViewModel"/> class and its child view models.
-    /// </summary>
-    /// <param name="tournamentExportService">Exports the wallist, pairings and EGD results.</param>
-    /// <param name="persistenceViewModel">The persistence view model. It must use the same <paramref name="tournamentState"/>.</param>
-    /// <param name="tournamentState">The shared state that holds the open tournament.</param>
-    /// <param name="pairingService">Generates pairings.</param>
-    /// <param name="dialogService">Opens the player, pairing and settings windows.</param>
-    /// <param name="notificationService">Shows message boxes.</param>
-    /// <param name="selectionDialogService">Lets the user pick one player from several EGD results.</param>
-    /// <param name="egdService">Searches the EGD player database.</param>
-    /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">
-    /// <paramref name="persistenceViewModel"/> uses a different <see cref="ITournamentState"/> than <paramref name="tournamentState"/>.
-    /// </exception>
-    public MainViewModel(
-        ITournamentExportService tournamentExportService,
-        PersistenceViewModel persistenceViewModel,
-        ITournamentState tournamentState,
-        IPairingService pairingService,
-        IDialogService dialogService,
-        INotificationService notificationService,
-        IEgdSelectionDialogService selectionDialogService,
-        IEgdService egdService)
-    {
-        ArgumentNullException.ThrowIfNull(tournamentExportService);
-        ArgumentNullException.ThrowIfNull(persistenceViewModel);
-        ArgumentNullException.ThrowIfNull(tournamentState);
-        ArgumentNullException.ThrowIfNull(pairingService);
-        ArgumentNullException.ThrowIfNull(dialogService);
-        ArgumentNullException.ThrowIfNull(notificationService);
-        ArgumentNullException.ThrowIfNull(selectionDialogService);
-        ArgumentNullException.ThrowIfNull(egdService);
-
-        if (!ReferenceEquals(persistenceViewModel.TournamentState, tournamentState))
-            throw new ArgumentException("The persistence view model must use the same tournament state.",
-                nameof(persistenceViewModel));
-
-        _tournamentExportService = tournamentExportService;
-        _persistenceViewModel = persistenceViewModel;
-        _tournamentState = tournamentState;
-        _dialogService = dialogService;
-
-        _playerListViewModel = new PlayerListViewModel(
-            _tournamentState,
-            _dialogService,
-            notificationService,
-            selectionDialogService,
-            egdService,
-            () => _tournamentState.NotifyChanged(TournamentChangeType.PlayersChanged
-            | TournamentChangeType.CriteriaChanged
-            | TournamentChangeType.PairingsChanged));
-
-        _pairingListViewModel = new PairingListViewModel(
-            _tournamentState,
-            pairingService,
-            _dialogService,
-            () => _tournamentState.NotifyChanged(TournamentChangeType.CriteriaChanged
-            | TournamentChangeType.PairingsChanged),
-            message => notificationService.ShowError(message, "Chyba párovania!"),
-            message => notificationService.ShowWarning(message, "Opakované zápasy"));
-
-        _roundViewModel = new RoundViewModel(_tournamentState, RefreshRound);
-        _roundViewModel.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Title));
-
-        _settingsViewModel = new TournamentSettingsViewModel(
-            _tournamentState,
-            notificationService,
-            _dialogService,
-            () =>
-            {
-                _roundViewModel.RefreshTournamentPresentation();
-                _tournamentState.NotifyChanged(TournamentChangeType.CriteriaChanged
-                | TournamentChangeType.RoundChanged);
-            });
-
-        _tournamentState.TournamentStateChanged += OnTournamentStateChanged;
-    }
 
     /// <summary>
     /// Exports the current wallist, in the order shown in the player list.
@@ -191,6 +197,12 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ExportEgd() => _tournamentExportService.ExportEgd(Tournament,
         _playerListViewModel.PlayerData.Cast<PlayerViewModel>());
+
+    /// <summary>
+    /// Asks the window to close by raising <see cref="CloseRequested"/>.
+    /// </summary>
+    [RelayCommand]
+    private void Exit() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
     /// Refreshes the view after the user switched rounds.
@@ -240,24 +252,36 @@ public partial class MainViewModel : ObservableObject
             _settingsViewModel.RefreshTournamentPresentation();
         }
 
-        bool criteriaAffected = (changes
-                & (TournamentChangeType.CriteriaChanged
-                | TournamentChangeType.PairingsChanged
-                | TournamentChangeType.RoundChanged)) != 0;
+        bool criteriaAffected = (changes & (
+            TournamentChangeType.CriteriaChanged
+            | TournamentChangeType.PairingsChanged
+            | TournamentChangeType.RoundChanged)) != 0;
 
-        if (criteriaAffected) CalculateCriteria();
+        if (criteriaAffected)
+        {
+            CalculateCriteria();
+        }
 
         if (tournamentReplaced || criteriaAffected)
+        {
             _pairingListViewModel.RefreshCollection(Tournament.Rounds[Tournament.CurrentRound]);
+        }
 
-        if (tournamentReplaced || (changes
-                & (TournamentChangeType.PlayersChanged
-                | TournamentChangeType.CriteriaChanged
-                | TournamentChangeType.PairingsChanged
-                | TournamentChangeType.RoundChanged)) != 0)
+        bool playerListAffected = tournamentReplaced || (changes & (
+            TournamentChangeType.PlayersChanged
+            | TournamentChangeType.CriteriaChanged
+            | TournamentChangeType.PairingsChanged
+            | TournamentChangeType.RoundChanged)) != 0;
+
+        if (playerListAffected)
+        {
             _playerListViewModel.RefreshCollection();
+        }
 
-        if (!tournamentReplaced) RestoreSelection(selectedPairing, selectedPlayer);
+        if (!tournamentReplaced)
+        {
+            RestoreSelection(selectedPairing, selectedPlayer);
+        }
 
         CallPropertyChangedEvent();
     }
@@ -294,7 +318,6 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-
     /// <summary>
     /// Handles <see cref="ITournamentState.TournamentStateChanged"/>.
     /// </summary>
@@ -311,6 +334,7 @@ public partial class MainViewModel : ObservableObject
             _ = dispatcher.InvokeAsync(() => ApplyTournamentStateChanged(e));
             return;
         }
+
         ApplyTournamentStateChanged(e);
     }
 
@@ -339,10 +363,4 @@ public partial class MainViewModel : ObservableObject
         _roundViewModel.DecreaseRoundCommand.NotifyCanExecuteChanged();
         _playerListViewModel.DeleteSelectedPlayerCommand.NotifyCanExecuteChanged();
     }
-
-    /// <summary>
-    /// Asks the window to close by raising <see cref="CloseRequested"/>.
-    /// </summary>
-    [RelayCommand]
-    private void Exit() => CloseRequested?.Invoke(this, EventArgs.Empty);
 }

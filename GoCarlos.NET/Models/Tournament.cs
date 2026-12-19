@@ -31,13 +31,13 @@ public class Tournament()
     private List<Round> _rounds = [];
     private sbyte _numberOfRounds = 5;
 
-    [JsonProperty]
-    public Player ByePlayer { get; private set; } = new() { Group = Group.Bye };
-
     public Tournament(sbyte numberOfRounds) : this()
     {
         NumberOfRounds = numberOfRounds;
     }
+
+    [JsonProperty]
+    public Player ByePlayer { get; private set; } = new() { Group = Group.Bye };
 
     public string Name { get; set; } = "Turnaj";
 
@@ -133,7 +133,10 @@ public class Tournament()
 
         Name = settings.Name;
         NumberOfRounds = settings.NumberOfRounds;
-        if (CurrentRound >= NumberOfRounds) CurrentRound = (sbyte)(NumberOfRounds - 1);
+        if (CurrentRound >= NumberOfRounds)
+        {
+            CurrentRound = (sbyte)(NumberOfRounds - 1);
+        }
         HandicapReduction = settings.HandicapReduction;
         HandicapMaxNine = settings.HandicapMaxNine;
         AutomaticTopGroupBar = settings.AutomaticTopGroupBar;
@@ -145,53 +148,6 @@ public class Tournament()
         TopGroupPairingMethod = settings.TopGroupPairingMethod;
         PairingMethod = settings.PairingMethod;
         AdditionMethod = settings.AdditionMethod;
-    }
-
-    public void UpdatePlayerPlayingRounds(Player player)
-    {
-        for (sbyte i = 0; i < _rounds.Count; i++)
-        {
-            if (player.RoundsPlaying.Contains(i))
-            {
-                _rounds[i].AddPlayer(player);
-            }
-            else
-            {
-                _rounds[i].RemovePlayer(player);
-            }
-        }
-    }
-
-    public void UpdatePairingHandicaps()
-    {
-        foreach (Round round in _rounds)
-        {
-            foreach (Pairing pairing in round.Pairings)
-            {
-                if (pairing.Result.Equals(Result.NONE))
-                {
-                    pairing.Handicap = Utils.CalculateHandicap(pairing.Black, pairing.White,
-                        HandicapReduction, HandicapBasedMm, HandicapMaxNine);
-                }
-            }
-        }
-    }
-
-    public void ValidateRoundCollection()
-    {
-        if (_rounds.Count != NumberOfRounds)
-            throw new InvalidOperationException(
-                "The tournament round count does not match actual round count.");
-
-        for (int i = 0; i < _rounds.Count; i++)
-        {
-            Round r = _rounds[i] ?? throw new InvalidOperationException(
-                "The tournament cannot contain a null round.");
-
-            if (r.RoundIndex != i)
-                throw new InvalidOperationException(
-                    $"Round at position {i} has RoundNumber {r.RoundIndex}");
-        }
     }
 
     public void AddOrRemoveRounds()
@@ -215,12 +171,12 @@ public class Tournament()
             while (_rounds.Count < NumberOfRounds)
             {
                 sbyte roundIndex = (sbyte)_rounds.Count;
-                Round r = new(roundIndex);
-                _rounds.Add(r);
+                Round round = new(roundIndex);
+                _rounds.Add(round);
 
                 foreach (Player player in Players)
                 {
-                    r.AddPlayer(player);
+                    round.AddPlayer(player);
                 }
             }
         }
@@ -228,16 +184,76 @@ public class Tournament()
         ValidateRoundCollection();
     }
 
+    public void ValidateRoundCollection()
+    {
+        if (_rounds.Count != NumberOfRounds)
+        {
+            throw new InvalidOperationException(
+                "The tournament round count does not match actual round count.");
+        }
+
+        for (int i = 0; i < _rounds.Count; i++)
+        {
+            Round round = _rounds[i] ?? throw new InvalidOperationException(
+                "The tournament cannot contain a null round.");
+
+            if (round.RoundIndex != i)
+            {
+                throw new InvalidOperationException(
+                    $"Round at position {i} has RoundNumber {round.RoundIndex}");
+            }
+        }
+    }
+
+    public void UpdatePlayerPlayingRounds(Player player)
+    {
+        for (sbyte i = 0; i < _rounds.Count; i++)
+        {
+            if (player.RoundsPlaying.Contains(i))
+            {
+                _rounds[i].AddPlayer(player);
+            }
+            else
+            {
+                _rounds[i].RemovePlayer(player);
+            }
+        }
+    }
+
     public bool RemovePlayer(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
 
-        if (!Players.Remove(player)) return false;
+        if (!Players.Remove(player))
+        {
+            return false;
+        }
 
-        foreach (Round r in _rounds)
-            r.RemovePlayer(player);
+        foreach (Round round in _rounds)
+        {
+            round.RemovePlayer(player);
+        }
 
         return true;
+    }
+
+    public void UpdatePairingHandicaps()
+    {
+        foreach (Round round in _rounds)
+        {
+            foreach (Pairing pairing in round.Pairings)
+            {
+                if (pairing.Result.Equals(Result.NONE))
+                {
+                    pairing.Handicap = Utils.CalculateHandicap(
+                        pairing.Black,
+                        pairing.White,
+                        HandicapReduction,
+                        HandicapBasedMm,
+                        HandicapMaxNine);
+                }
+            }
+        }
     }
 
     public void CalculateCriteria(sbyte roundNumber)
@@ -317,12 +333,34 @@ public class Tournament()
         GetPlayerPlace();
     }
 
+    public void ResetBoardNumbers()
+    {
+        int boardNumber = 1;
+        List<Pairing> orderedPairings = [.. _rounds[CurrentRound].Pairings.OrderBy(p => p.White.Group == Group.Bye)
+            .ThenBy(p => Math.Min(p.Black.Place, p.White.Place))
+            .ThenByDescending(p => Math.Max(p.Black.Rating, p.White.Rating))];
+
+        foreach (Pairing pairing in orderedPairings)
+        {
+            pairing.BoardNumber = boardNumber;
+            boardNumber++;
+        }
+    }
+
     private decimal StartScore(Player player)
     {
         decimal getScore(int score)
         {
-            if (score > TopGroupBar) return TopGroupBar;
-            else if (score < BottomGroupBar) return BottomGroupBar;
+            if (score > TopGroupBar)
+            {
+                return TopGroupBar;
+            }
+
+            if (score < BottomGroupBar)
+            {
+                return BottomGroupBar;
+            }
+
             return score;
         }
 
@@ -335,13 +373,11 @@ public class Tournament()
         };
     }
 
-    private int CalculateTopBar()
-    {
-        return Players.Where(p => p.Group == Group.Default)
-                    .Select(p => p.StartScore)
-                    .DefaultIfEmpty(0)
-                    .Max();
-    }
+    private int CalculateTopBar() => Players
+        .Where(player => player.Group == Group.Default)
+        .Select(player => player.StartScore)
+        .DefaultIfEmpty(0)
+        .Max();
 
     private static decimal GetPoints(Player player, sbyte roundNumber)
     {
@@ -376,20 +412,6 @@ public class Tournament()
         }
 
         return points;
-    }
-
-    public void ResetBoardNumbers()
-    {
-        int boardNumber = 1;
-        List<Pairing> orderedPairings = [.. _rounds[CurrentRound].Pairings.OrderBy(p => p.White.Group == Group.Bye)
-            .ThenBy(p => Math.Min(p.Black.Place, p.White.Place))
-            .ThenByDescending(p => Math.Max(p.Black.Rating, p.White.Rating))];
-
-        foreach (Pairing pairing in orderedPairings)
-        {
-            pairing.BoardNumber = boardNumber;
-            boardNumber++;
-        }
     }
 
     private void GetPlayerPlace()

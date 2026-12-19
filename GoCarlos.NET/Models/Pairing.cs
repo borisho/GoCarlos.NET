@@ -30,16 +30,13 @@ public sealed class Pairing() : IEquatable<Pairing?>
     private readonly sbyte roundNumber;
 
     private DateTime timeStamp = DateTime.Now;
-
+    private int boardNumber;
+    private int handicap;
+    private Result result = Result.NONE;
+    private bool resultByReferee;
+    private string comment = "";
     private Player black = new();
     private Player white = new();
-
-    private int boardNumber = 0;
-    private int handicap = 0;
-
-    private Result result = Result.NONE;
-    private bool resultByReferee = false;
-    private string comment = "";
 
     public Pairing(sbyte roundNumber) : this()
     {
@@ -49,7 +46,6 @@ public sealed class Pairing() : IEquatable<Pairing?>
     public Pairing(Player black, Player bye, sbyte roundNumber) : this(roundNumber)
     {
         result = Result.BLACK_WON;
-
         this.black = black;
         white = bye;
         comment = "free";
@@ -63,47 +59,83 @@ public sealed class Pairing() : IEquatable<Pairing?>
         this.comment = comment;
     }
 
-    public Guid Guid { get => uuid; }
-    public DateTime TimeStamp { get => timeStamp; set => timeStamp = value; }
-    public int BoardNumber { get => boardNumber; set => boardNumber = value; }
-    public Player Black { get => black; set => black = value; }
-    public Player White { get => white; set => white = value; }
-    public int Handicap { get => handicap; set => handicap = value; }
-    public Result Result { get => result; set => result = value; }
-    public bool ResultByReferee { get => resultByReferee; set => resultByReferee = value; }
-    public string Comment { get => comment; set => comment = value; }
-    public sbyte RoundNumber { get => roundNumber; }
+    public Guid Guid => uuid;
+
+    public DateTime TimeStamp
+    {
+        get => timeStamp;
+        set => timeStamp = value;
+    }
+
+    public int BoardNumber
+    {
+        get => boardNumber;
+        set => boardNumber = value;
+    }
+
+    public Player Black
+    {
+        get => black;
+        set => black = value;
+    }
+
+    public Player White
+    {
+        get => white;
+        set => white = value;
+    }
+
+    public int Handicap
+    {
+        get => handicap;
+        set => handicap = value;
+    }
+
+    public Result Result
+    {
+        get => result;
+        set => result = value;
+    }
+
+    public bool ResultByReferee
+    {
+        get => resultByReferee;
+        set => resultByReferee = value;
+    }
+
+    public string Comment
+    {
+        get => comment;
+        set => comment = value;
+    }
+
+    public sbyte RoundNumber => roundNumber;
 
     public decimal GetPairingResult(Player player)
     {
-        if ((Result.Equals(Result.BOTH_WON) && (Black.Equals(player) || White.Equals(player))) ||
-            (Black.Equals(player) && Result.Equals(Result.BLACK_WON)) ||
-            (White.Equals(player) && Result.Equals(Result.WHITE_WON)))
+        if ((Result.Equals(Result.BOTH_WON) && (Black.Equals(player) || White.Equals(player)))
+            || (Black.Equals(player) && Result.Equals(Result.BLACK_WON))
+            || (White.Equals(player) && Result.Equals(Result.WHITE_WON)))
         {
             return 1M;
         }
-        else if (Result.Equals(Result.DRAW))
-        {
-            return 0.5M;
-        }
-        else
-        {
-            return 0M;
-        }
+
+        return Result.Equals(Result.DRAW) ? 0.5M : 0M;
     }
 
-    public bool IsPlayerPaired(Player player)
-    {
-        return player == black || player == white;
-    }
+    public bool IsPlayerPaired(Player player) => player == black || player == white;
 
     public override bool Equals(object? obj) => Equals(obj as Pairing);
+
     public bool Equals(Pairing? other) => other is not null && Guid.Equals(other.Guid);
+
     public override int GetHashCode() => Guid.GetHashCode();
-    public static bool operator ==(Pairing? left, Pairing? right) => EqualityComparer<Pairing>.Default.Equals(left, right);
+
+    public static bool operator ==(Pairing? left, Pairing? right)
+        => EqualityComparer<Pairing>.Default.Equals(left, right);
+
     public static bool operator !=(Pairing? left, Pairing? right) => !(left == right);
+
     public override string? ToString()
-    {
-        return string.Format("Pairing {0}: {1} {2} vs {3} {4}", uuid, black.Data.Name, black.Data.Last_Name, white.Data.Name, white.Data.Last_Name);
-    }
+        => $"Pairing {uuid}: {black.Data.Name} {black.Data.Last_Name} vs {white.Data.Name} {white.Data.Last_Name}";
 }

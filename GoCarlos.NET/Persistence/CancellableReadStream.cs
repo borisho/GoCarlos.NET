@@ -55,7 +55,6 @@ internal sealed class CancellableReadStream(Stream stream, CancellationToken can
         set => throw new NotSupportedException();
     }
 
-
     /// <summary>
     /// Reads bytes synchronously, while executing the actual read through the underlying
     /// stream's cancellable asynchronous API.
@@ -65,11 +64,11 @@ internal sealed class CancellableReadStream(Stream stream, CancellationToken can
     /// <param name="count">The maximum number of bytes to read.</param>
     /// <returns>The number of bytes read, or zero when the end of the stream is reached.</returns>
     /// <exception cref="OperationCanceledException">Cancellation is requested while the read is pending.</exception>
-    public override int Read(byte[] buffer, int offset, int count) => stream
-        .ReadAsync(buffer.AsMemory(offset, count), cancellation)
-        .AsTask()
-        .GetAwaiter()
-        .GetResult();
+    public override int Read(byte[] buffer, int offset, int count)
+        => stream.ReadAsync(buffer.AsMemory(offset, count), cancellation)
+            .AsTask()
+            .GetAwaiter()
+            .GetResult();
 
     /// <summary>
     /// Reads bytes synchronously into a caller-provided span.
@@ -93,13 +92,19 @@ internal sealed class CancellableReadStream(Stream stream, CancellationToken can
 
     /// <inheritdoc/>
     /// <remarks>The supplied token is forwarded directly to the wrapped stream.</remarks>
-    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token) =>
-        stream.ReadAsync(buffer, offset, count, token);
+    public override Task<int> ReadAsync(
+        byte[] buffer,
+        int offset,
+        int count,
+        CancellationToken token)
+        => stream.ReadAsync(buffer, offset, count, token);
 
     /// <inheritdoc/>
     /// <remarks>The supplied token is forwarded directly to the wrapped stream.</remarks>
-    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default) =>
-        stream.ReadAsync(buffer, token);
+    public override ValueTask<int> ReadAsync(
+        Memory<byte> buffer,
+        CancellationToken token = default)
+        => stream.ReadAsync(buffer, token);
 
     /// <inheritdoc/> This adapter does not buffer writes and has no pending buffered data to flush.
     public override void Flush() { }

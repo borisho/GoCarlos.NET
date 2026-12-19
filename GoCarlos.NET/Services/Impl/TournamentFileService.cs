@@ -37,17 +37,6 @@ namespace GoCarlos.NET.Services.Impl;
 public sealed class TournamentFileService : ITournamentFileService
 {
     /// <summary>
-    /// The time limit used when no timeout is passed to the constructor.
-    /// </summary>
-    internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// The age after which a leftover temporary file from an earlier save is deleted.
-    /// Younger files are kept because another save may still be using them.
-    /// </summary>
-    internal static readonly TimeSpan StaleTempFileTimeout = TimeSpan.FromMinutes(5);
-
-    /// <summary>
     /// The extension of temporary files written during a save.
     /// </summary>
     private const string TempFileSuffix = ".tmp";
@@ -68,6 +57,17 @@ public sealed class TournamentFileService : ITournamentFileService
     internal const int ProgressCompleted = 100;
 
     /// <summary>
+    /// The time limit used when no timeout is passed to the constructor.
+    /// </summary>
+    internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// The age after which a leftover temporary file from an earlier save is deleted.
+    /// Younger files are kept because another save may still be using them.
+    /// </summary>
+    internal static readonly TimeSpan StaleTempFileTimeout = TimeSpan.FromMinutes(5);
+
+    /// <summary>
     /// Writes the serialized bytes to a file. Replaceable so tests can simulate slow or failing writes.
     /// </summary>
     private readonly Func<string, ReadOnlyMemory<byte>, CancellationToken, Task> _writeAsync;
@@ -76,7 +76,6 @@ public sealed class TournamentFileService : ITournamentFileService
     /// The time limit for one load or save.
     /// </summary>
     private readonly TimeSpan _timeout;
-
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TournamentFileService"/> class.
@@ -98,12 +97,16 @@ public sealed class TournamentFileService : ITournamentFileService
     {
         TimeSpan effectiveTimeout = timeout ?? DefaultTimeout;
         if (effectiveTimeout <= TimeSpan.Zero && effectiveTimeout != Timeout.InfiniteTimeSpan)
-            throw new ArgumentOutOfRangeException(nameof(timeout), timeout, "Timeout must be positive or infinite.");
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(timeout),
+                timeout,
+                "Timeout must be positive or infinite.");
+        }
 
         _writeAsync = writeAsync ?? ((path, bytes, token) => File.WriteAllBytesAsync(path, bytes, token));
         _timeout = effectiveTimeout;
     }
-
 
     /// <inheritdoc/>
     /// <remarks>
@@ -119,6 +122,7 @@ public sealed class TournamentFileService : ITournamentFileService
         cancellationToken.ThrowIfCancellationRequested();
 
         progress?.Report(ProgressStarted);
+
         return await RunWithTimeoutAsync(internalToken =>
         {
             progress?.Report(ProgressAtQuarter);
@@ -133,25 +137,6 @@ public sealed class TournamentFileService : ITournamentFileService
             progress?.Report(ProgressCompleted);
             return Task.FromResult(loaded);
         }, cancellationToken);
-    }
-
-    /// <summary>
-    /// Opens the file and deserializes and validates the tournament.
-    /// </summary>
-    /// <remarks>Blocks while reading, so call it only on a background thread.</remarks>
-    /// <param name="path">The path of the tournament file.</param>
-    /// <param name="cancellation">Cancels the read between buffered reads.</param>
-    /// <returns>The validated tournament, without calculated criteria.</returns>
-    private static Tournament ReadTournament(string path, CancellationToken cancellation)
-    {
-        const int BufferSize = 16 * 1024;
-        cancellation.ThrowIfCancellationRequested();
-
-        using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        using CancellableReadStream stream = new(file, cancellation);
-        using StreamReader reader = new(stream, bufferSize: BufferSize);
-        return TournamentPersistence.Deserialize(reader);
     }
 
     /// <inheritdoc/>
@@ -187,6 +172,31 @@ public sealed class TournamentFileService : ITournamentFileService
     }
 
     /// <summary>
+    /// Opens the file and deserializes and validates the tournament.
+    /// </summary>
+    /// <remarks>Blocks while reading, so call it only on a background thread.</remarks>
+    /// <param name="path">The path of the tournament file.</param>
+    /// <param name="cancellation">Cancels the read between buffered reads.</param>
+    /// <returns>The validated tournament, without calculated criteria.</returns>
+    private static Tournament ReadTournament(string path, CancellationToken cancellation)
+    {
+        const int BufferSize = 16 * 1024;
+        cancellation.ThrowIfCancellationRequested();
+
+        using FileStream file = new(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            bufferSize: 0,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        using CancellableReadStream stream = new(file, cancellation);
+        using StreamReader reader = new(stream, bufferSize: BufferSize);
+
+        return TournamentPersistence.Deserialize(reader);
+    }
+
+    /// <summary>
     /// Runs <paramref name="operation"/> on a thread-pool thread with a token that is cancelled
     /// by <paramref name="cancellation"/> or when the timeout expires.
     /// </summary>
@@ -204,6 +214,7 @@ public sealed class TournamentFileService : ITournamentFileService
         using CancellationTokenSource timeout = new(_timeout);
         using CancellationTokenSource linked = CancellationTokenSource
             .CreateLinkedTokenSource(timeout.Token, cancellation);
+
         return await Task.Run(() => operation(linked.Token), linked.Token);
     }
 
@@ -298,13 +309,21 @@ public sealed class TournamentFileService : ITournamentFileService
         DateTime threshold = DateTime.UtcNow - StaleTempFileTimeout;
         foreach (string candidate in candidates)
         {
-            if (!IsOwnTempFileName(Path.GetFileName(candidate), tempPrefix)) continue;
+            if (!IsOwnTempFileName(Path.GetFileName(candidate), tempPrefix))
+            {
+                continue;
+            }
+
             try
             {
                 if (File.GetLastWriteTimeUtc(candidate) < threshold)
+                {
                     TryDelete(candidate);
+                }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
         }
     }
 
@@ -318,14 +337,15 @@ public sealed class TournamentFileService : ITournamentFileService
     /// <see langword="true"/> if the name matches the pattern; otherwise <see langword="false"/>.
     /// </returns>
     private static bool IsOwnTempFileName(string fileName, string tempPrefix)
-    {
-        if (fileName.Length <= tempPrefix.Length + TempFileSuffix.Length) return false;
-        if (!fileName.StartsWith(tempPrefix, StringComparison.OrdinalIgnoreCase)) return false;
-        if (!fileName.EndsWith(TempFileSuffix, StringComparison.OrdinalIgnoreCase)) return false;
-
-        ReadOnlySpan<char> middle = fileName.AsSpan(tempPrefix.Length, fileName.Length - tempPrefix.Length - TempFileSuffix.Length);
-        return Guid.TryParseExact(middle, "N", out _);
-    }
+        => fileName.Length > tempPrefix.Length + TempFileSuffix.Length
+            && fileName.StartsWith(tempPrefix, StringComparison.OrdinalIgnoreCase)
+            && fileName.EndsWith(TempFileSuffix, StringComparison.OrdinalIgnoreCase)
+            && Guid.TryParseExact(
+                fileName.AsSpan(
+                    tempPrefix.Length,
+                    fileName.Length - tempPrefix.Length - TempFileSuffix.Length),
+                "N",
+                out _);
 
     /// <summary>Deletes a file, ignoring I/O and access errors.</summary>
     /// <param name="path">The file to delete.</param>

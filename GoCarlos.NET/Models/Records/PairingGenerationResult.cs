@@ -22,6 +22,12 @@ namespace GoCarlos.NET.Models.Records;
 
 public sealed record PairingGenerationResult
 {
+    public PairingGenerationStatus Status { get; }
+
+    public IReadOnlyList<Match> Pairings { get; }
+
+    public IReadOnlyList<Rematch> Rematches { get; }
+
     private PairingGenerationResult(
         PairingGenerationStatus status,
         IReadOnlyList<Match> pairings,
@@ -32,33 +38,35 @@ public sealed record PairingGenerationResult
         Rematches = rematches ?? [];
     }
 
-    public PairingGenerationStatus Status { get; }
-    public IReadOnlyList<Match> Pairings { get; }
-    public IReadOnlyList<Rematch> Rematches { get; }
+    public static PairingGenerationResult Succeeded(List<Match> pairings, sbyte roundIndex)
+        => new(PairingGenerationStatus.Success, pairings, FindRematches(pairings, roundIndex));
 
-    public static PairingGenerationResult Succeeded(List<Match> pairings, sbyte roundIndex) =>
-        new(PairingGenerationStatus.Success, pairings, FindRematches(pairings, roundIndex));
+    public static PairingGenerationResult NoValidPairing()
+        => new(PairingGenerationStatus.NoValidPairing, []);
 
-    public static PairingGenerationResult NoValidPairing() =>
-        new(PairingGenerationStatus.NoValidPairing, []);
+    public static PairingGenerationResult Cancelled()
+        => new(PairingGenerationStatus.Cancelled, []);
 
-    public static PairingGenerationResult Cancelled() =>
-        new(PairingGenerationStatus.Cancelled, []);
-
-    public static PairingGenerationResult ByeAlreadyAssigned() =>
-        new(PairingGenerationStatus.ByeAlreadyAssigned, []);
+    public static PairingGenerationResult ByeAlreadyAssigned()
+        => new(PairingGenerationStatus.ByeAlreadyAssigned, []);
 
     private static List<Rematch> FindRematches(List<Match> pairings, sbyte roundIndex)
     {
         List<Rematch> rematches = [];
-        foreach (Match m in pairings)
+
+        foreach (Match pairing in pairings)
         {
-            List<sbyte> rounds = [.. m.P1.Player.Opponents
-                .Where(o => o.Key != roundIndex && o.Value.Equals(m.P2.Player))
-                .Select(o => o.Key)
+            List<sbyte> rounds = [.. pairing.P1.Player.Opponents
+                .Where(opponent => opponent.Key != roundIndex && opponent.Value.Equals(pairing.P2.Player))
+                .Select(opponent => opponent.Key)
                 .Order()];
-            if (rounds.Count > 0) rematches.Add(new Rematch(m.P1, m.P2, rounds));
+
+            if (rounds.Count > 0)
+            {
+                rematches.Add(new Rematch(pairing.P1, pairing.P2, rounds));
+            }
         }
+
         return rematches;
     }
 }

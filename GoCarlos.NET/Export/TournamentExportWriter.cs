@@ -39,7 +39,10 @@ public static class TournamentExportWriter
     /// The method calculates the column widths from the provided player and round values
     /// before writing the header and player rows.
     /// </remarks>
-    public static void WriteWallist(TextWriter writer, Tournament tournament, IEnumerable<PlayerViewModel> playerSource)
+    public static void WriteWallist(
+        TextWriter writer,
+        Tournament tournament,
+        IEnumerable<PlayerViewModel> playerSource)
     {
         PlayerViewModel[] players = [.. playerSource];
 
@@ -51,8 +54,8 @@ public static class TournamentExportWriter
         int sodosLength = Math.Max(5, players.Max(p => p.SODOS.ToString().Length));
         int nameLength = Math.Max(4, players.Max(p => p.FullName.Length));
         int clubLength = Math.Max(4, players.Max(p => p.Club.Length));
-        int[] roundLengths = [.. Enumerable.Range(0,10).Select(i
-            => players.Max(players => players.RoundResult(i).Length))];
+        int[] roundLengths = [.. Enumerable.Range(0, 10)
+            .Select(round => players.Max(player => player.RoundResult(round).Length))];
 
         // The heading changes depending on whether the current round has been counted.
         string ccr = tournament.CountCurrentRound ? "Po " : "Pred ";
@@ -61,7 +64,9 @@ public static class TournamentExportWriter
         writer.Write("\n");
 
         // Write the wallist column headings.
-        writer.Write("{0, -2} {1, -" + nameLength + "} {2, -" + clubLength + "} {3, -3} {4, -4} ", "Po", "Meno", "Klub", "Tr", "Rt");
+        writer.Write(
+            "{0, -2} {1, -" + nameLength + "} {2, -" + clubLength + "} {3, -3} {4, -4} ",
+            "Po", "Meno", "Klub", "Tr", "Rt");
         for (int i = 0; i <= tournament.CurrentRound; i++)
         {
             writer.Write("{0, -" + roundLengths[i] + "} ", (i + 1) + ".");
@@ -70,7 +75,15 @@ public static class TournamentExportWriter
         writer.Write("{0, -3} ", "Bi");
         writer.Write("{0, -3} ", "Pb");
         writer.Write("{0, -4} ", "Body");
-        WriteSelectedCriteria(writer, tournament, null, scoreLength, scoreXLength, sosLength, sososLength, sodosLength);
+        WriteSelectedCriteria(
+            writer,
+            tournament,
+            null,
+            scoreLength,
+            scoreXLength,
+            sosLength,
+            sososLength,
+            sodosLength);
         writer.Write("\n");
 
         // Write one ranked row per player. Shared places are printed only on the first player.
@@ -78,8 +91,13 @@ public static class TournamentExportWriter
         foreach (PlayerViewModel player in players)
         {
             string place = previousPlayer is not null && player.Player.SharedPlace ? "" : player.Place.ToString();
-            writer.Write("{0, -2} {1, -" + nameLength + "} {2, -" + clubLength + "} {3, -3} {4, -4} ",
-                place, player.FullName, player.Club, player.Grade, player.Gor);
+            writer.Write(
+                "{0, -2} {1, -" + nameLength + "} {2, -" + clubLength + "} {3, -3} {4, -4} ",
+                place,
+                player.FullName,
+                player.Club,
+                player.Grade,
+                player.Gor);
             previousPlayer = player;
 
             for (int i = 0; i <= tournament.CurrentRound; i++)
@@ -90,7 +108,15 @@ public static class TournamentExportWriter
             writer.Write("{0, -3} ", player.NrW);
             writer.Write("{0, -3} ", player.PairingBalancer);
             writer.Write("{0, -4} ", player.Points);
-            WriteSelectedCriteria(writer, tournament, player, scoreLength, scoreXLength, sosLength, sososLength, sodosLength);
+            WriteSelectedCriteria(
+                writer,
+                tournament,
+                player,
+                scoreLength,
+                scoreXLength,
+                sosLength,
+                sososLength,
+                sodosLength);
             writer.Write("\n");
         }
 
@@ -103,7 +129,10 @@ public static class TournamentExportWriter
     /// <param name="writer">The text writer that receives the pairing list.</param>
     /// <param name="tournament">The tournament whose name and current round are exported.</param>
     /// <param name="pairingSource">The ordered pairing view models to include.</param>
-    public static void WritePairings(TextWriter writer, Tournament tournament, IEnumerable<PairingViewModel> pairingSource)
+    public static void WritePairings(
+        TextWriter writer,
+        Tournament tournament,
+        IEnumerable<PairingViewModel> pairingSource)
     {
         PairingViewModel[] pairings = [.. pairingSource];
 
@@ -112,13 +141,20 @@ public static class TournamentExportWriter
         int whiteLength = Math.Max(5, pairings.Max(p => p.White.Length));
 
         writer.WriteLine("Párovanie - " + (tournament.CurrentRound + 1) + ". kolo - " + tournament.Name);
-        writer.WriteLine("\n{0, -2} {1, -" + blackLength + "} {2, -" + whiteLength + "} {3, -8} {4, -2} ", "Po", "Čierny", "Biely", "Výsledok", "He");
+        writer.WriteLine(
+            "\n{0, -2} {1, -" + blackLength + "} {2, -" + whiteLength + "} {3, -8} {4, -2} ",
+            "Po", "Čierny", "Biely", "Výsledok", "He");
 
         foreach (PairingViewModel pairing in pairings)
         {
             writer.WriteLine();
-            writer.WriteLine("{0, -2} {1, -" + blackLength + "} {2, -" + whiteLength + "} {3, -8} {4, -2} ",
-                pairing.Board, pairing.Black, pairing.White, pairing.Results, pairing.Handicap);
+            writer.WriteLine(
+                "{0, -2} {1, -" + blackLength + "} {2, -" + whiteLength + "} {3, -8} {4, -2} ",
+                pairing.Board,
+                pairing.Black,
+                pairing.White,
+                pairing.Results,
+                pairing.Handicap);
         }
 
         writer.WriteLine("\nDátum a čas výpisu: {0:F}", DateTime.Now.ToString());
@@ -133,15 +169,18 @@ public static class TournamentExportWriter
     /// <remarks>
     /// Enabled criteria determine which calculated values are written after the player details.
     /// </remarks>
-    public static void WriteEgd(TextWriter writer, Tournament tournament, IEnumerable<PlayerViewModel> playerSource)
+    public static void WriteEgd(
+        TextWriter writer,
+        Tournament tournament,
+        IEnumerable<PlayerViewModel> playerSource)
     {
         PlayerViewModel[] players = [.. playerSource];
 
         // Calculate column widths for names, grades, criteria values, and round results.
         int nameLength = Math.Max(4, players.Max(p => p.FullName.Length));
         int clubLength = Math.Max(4, players.Max(p => p.Club.Length));
-        int[] roundLengths = [.. Enumerable.Range(0,10).Select(i
-            => players.Max(players => players.RoundResult(i).Length))];
+        int[] roundLengths = [.. Enumerable.Range(0, 10)
+            .Select(round => players.Max(player => player.RoundResult(round).Length))];
         int pointsLength = players.Max(p => p.EGDPoints.Length);
         int scoreLength = players.Max(p => p.EGDScore.Length);
         int scoreXLength = players.Max(p => p.EGDScoreX.Length);
@@ -153,7 +192,13 @@ public static class TournamentExportWriter
 
         foreach (PlayerViewModel player in players)
         {
-            writer.Write("{0, -2} {1, -" + nameLength + "} {2, -3} {3, -2} {4, -" + clubLength + "} ", player.Place, player.FullName, player.Grade, player.State, player.Club);
+            writer.Write(
+                "{0, -2} {1, -" + nameLength + "} {2, -3} {3, -2} {4, -" + clubLength + "} ",
+                player.Place,
+                player.FullName,
+                player.Grade,
+                player.State,
+                player.Club);
 
             // Write only values associated with the tournament's selected criteria.
             foreach (Criteria criterion in tournament.CriteriaSettings.Criterias)
@@ -242,5 +287,7 @@ public static class TournamentExportWriter
     /// The formatted round result, or an empty string if the round index is outside 0–9.
     /// </returns>
     private static string GetRoundResult(PlayerViewModel player, int round)
-        => round is >= 0 and < 10 ? player.RoundResult(round) : string.Empty;
+        => round is >= 0 and < 10
+            ? player.RoundResult(round)
+            : string.Empty;
 }
