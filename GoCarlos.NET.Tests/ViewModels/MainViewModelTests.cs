@@ -394,6 +394,7 @@ public class MainViewModelTests
 
         Assert.Same(replacement, viewModel.Tournament);
         Assert.Same(state, viewModel.TournamentState);
+        Assert.Same(state, viewModel.Persistence.TournamentState);
     }
 
     [Fact]

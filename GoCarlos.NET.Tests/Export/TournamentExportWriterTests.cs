@@ -37,8 +37,14 @@ public class TournamentExportWriterTests
         string output = writer.ToString();
         Assert.Contains("Wallist - Pred 1. kolom - Cup", output);
         Assert.Contains("Meno", output);
+        Assert.Contains("MMX", output);
+        Assert.Contains("MM", output);
+        Assert.Contains("SOS", output);
+        Assert.Contains("SODOS", output);
         Assert.Contains("Smith Alice", output);
         Assert.Contains("Jones Bob", output);
+        Assert.True(output.IndexOf("Smith Alice", StringComparison.Ordinal)
+            < output.IndexOf("Jones Bob", StringComparison.Ordinal));
         Assert.Contains("Dátum a čas výpisu:", output);
     }
 
@@ -77,6 +83,10 @@ public class TournamentExportWriterTests
         Assert.Contains("Smith Alice", output);
         Assert.Contains("Jones Bob", output);
         Assert.Contains("US", output);
+        Assert.True(output.IndexOf("Smith Alice", StringComparison.Ordinal)
+            < output.IndexOf("Jones Bob", StringComparison.Ordinal));
+        Assert.True(output.IndexOf("US", StringComparison.Ordinal)
+            < output.IndexOf("CA", StringComparison.Ordinal));
     }
 
     private static (Tournament Tournament, Player Black, Player White) CreateTournament()

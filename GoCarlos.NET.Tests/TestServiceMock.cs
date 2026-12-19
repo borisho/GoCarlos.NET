@@ -23,8 +23,13 @@ namespace GoCarlos.NET.Tests;
 public sealed class TestDialogService : IDialogService
 {
     public SettingsViewModel? LastSettingsViewModel { get; private set; }
-    public void ShowPlayerDialog(PlayerWindowViewModel viewModel, string title, bool modal) { }
+    public List<PlayerWindowViewModel> PlayerWindowViewModels { get; } = [];
+
+    public void ShowPlayerDialog(PlayerWindowViewModel viewModel, string title, bool modal)
+        => PlayerWindowViewModels.Add(viewModel);
+
     public void ShowPairingDialog(PairingViewModel viewModel) { }
+
     public void ShowSettingsDialog(SettingsViewModel viewModel) => LastSettingsViewModel = viewModel;
 }
 
