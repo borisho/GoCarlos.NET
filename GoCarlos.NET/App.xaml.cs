@@ -109,23 +109,7 @@ public partial class App : Application
 
     private async Task StartHostAsync()
     {
-        _host = Host.CreateDefaultBuilder()
-            .ConfigureServices(services =>
-            {
-                services.AddSingleton<ITournamentExportService, TournamentExportService>();
-                services.AddSingleton<ITournamentFileService, TournamentFileService>();
-                services.AddSingleton<ITournamentState>(new TournamentState(new Tournament(5)));
-                services.AddSingleton<IFileDialogService, WpfFileDialogService>();
-                services.AddSingleton<INotificationService, WpfNotificationService>();
-                services.AddSingleton<IEgdSelectionDialogService, WpfEgdSelectionDialogService>();
-                services.AddSingleton<IEgdService, EgdService>();
-                services.AddSingleton<IPairingService>(serviceProvider =>
-                    new PairingService(serviceProvider.GetRequiredService<INotificationService>()));
-                services.AddSingleton<IDialogService, WpfDialogService>();
-                services.AddSingleton<PersistenceViewModel>();
-                services.AddSingleton<MainViewModel>();
-            })
-            .Build();
+        _host = CreateHostBuilder().Build();
 
         await _host.StartAsync();
 
@@ -135,6 +119,32 @@ public partial class App : Application
         };
 
         MainWindow.Show();
+    }
+
+    internal static IHostBuilder CreateHostBuilder()
+        => Host.CreateDefaultBuilder()
+            .UseDefaultServiceProvider((_, options) =>
+            {
+                options.ValidateOnBuild = true;
+                options.ValidateScopes = true;
+            })
+            .ConfigureServices((_, services) => AddGoCarlosServices(services));
+
+    internal static void AddGoCarlosServices(IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddSingleton<ITournamentExportService, TournamentExportService>();
+        services.AddSingleton<ITournamentFileService, TournamentFileService>();
+        services.AddSingleton<ITournamentState>(new TournamentState(new Tournament(5)));
+        services.AddSingleton<IFileDialogService, WpfFileDialogService>();
+        services.AddSingleton<INotificationService, WpfNotificationService>();
+        services.AddSingleton<IEgdSelectionDialogService, WpfEgdSelectionDialogService>();
+        services.AddSingleton<IEgdService, EgdService>();
+        services.AddSingleton<IPairingService, PairingService>();
+        services.AddSingleton<IDialogService, WpfDialogService>();
+        services.AddSingleton<PersistenceViewModel>();
+        services.AddSingleton<MainViewModel>();
     }
 
     private void StopAndDisposeHost()
