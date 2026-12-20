@@ -22,6 +22,7 @@ using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace GoCarlos.NET.Services.Impl;
 
@@ -52,24 +53,42 @@ public sealed class TournamentExportService : ITournamentExportService
     /// The players are copied before the file dialog opens. An empty list shows the message "Prázdny wallist!".
     /// </remarks>
     public bool ExportWallist(Tournament tournament, IEnumerable<PlayerViewModel> players)
-        => ExportSnapshot(players, "Prázdny wallist!", (writer, snapshot)
-            => TournamentExportWriter.WriteWallist(writer, tournament, snapshot));
+        => ExportSnapshot(
+            players,
+            "Prázdny wallist!",
+            TournamentExportProjector.ProjectPlayer,
+            (writer, snapshot) => TournamentExportWriter.WriteWallist(
+                writer,
+                TournamentExportProjector.ProjectTournament(tournament),
+                snapshot));
 
     /// <inheritdoc/>
     /// <remarks>
     /// The pairings are copied before the file dialog opens. An empty list shows the message "Prázdne párovanie!".
     /// </remarks>
     public bool ExportPairings(Tournament tournament, IEnumerable<PairingViewModel> pairings)
-        => ExportSnapshot(pairings, "Prázdne párovanie!", (writer, snapshot)
-            => TournamentExportWriter.WritePairings(writer, tournament, snapshot));
+        => ExportSnapshot(
+            pairings,
+            "Prázdne párovanie!",
+            TournamentExportProjector.ProjectPairing,
+            (writer, snapshot) => TournamentExportWriter.WritePairings(
+                writer,
+                TournamentExportProjector.ProjectTournament(tournament),
+                snapshot));
 
     /// <inheritdoc/>
     /// <remarks>
     /// The players are copied before the file dialog opens. An empty list shows the message "Prázdny wallist!".
     /// </remarks>
     public bool ExportEgd(Tournament tournament, IEnumerable<PlayerViewModel> players)
-        => ExportSnapshot(players, "Prázdny wallist!", (writer, snapshot)
-            => TournamentExportWriter.WriteEgd(writer, tournament, snapshot));
+        => ExportSnapshot(
+            players,
+            "Prázdny wallist!",
+            TournamentExportProjector.ProjectPlayer,
+            (writer, snapshot) => TournamentExportWriter.WriteEgd(
+                writer,
+                TournamentExportProjector.ProjectTournament(tournament),
+                snapshot));
 
     /// <summary>Tells the user that there is nothing to export.</summary>
     /// <param name="message">The message to show.</param>
@@ -79,19 +98,21 @@ public sealed class TournamentExportService : ITournamentExportService
     /// <summary>
     /// Copies items before opening the file dialog and exports the snapshot.
     /// </summary>
-    private bool ExportSnapshot<T>(
-        IEnumerable<T> items,
+    private bool ExportSnapshot<TSource, TExport>(
+        IEnumerable<TSource> items,
         string emptyMessage,
-        Action<StreamWriter, T[]> write)
+        Func<TSource, TExport> project,
+        Action<StreamWriter, TExport[]> write)
     {
-        T[] snapshot = items as T[] ?? [.. items];
-        if (snapshot.Length == 0)
+        TSource[] sourceSnapshot = items as TSource[] ?? [.. items];
+        if (sourceSnapshot.Length == 0)
         {
             ShowEmpty(emptyMessage);
             return false;
         }
 
-        return ExportToFile(writer => write(writer, snapshot));
+        TExport[] exportSnapshot = [.. sourceSnapshot.Select(project)];
+        return ExportToFile(writer => write(writer, exportSnapshot));
     }
 
     /// <summary>
