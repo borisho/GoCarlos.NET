@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Export;
+using GoCarlos.NET.Export.Records;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.ViewModels;
 
@@ -28,11 +29,13 @@ public class TournamentExportWriterTests
         (Tournament tournament, Player black, Player white) = CreateTournament();
         StringWriter writer = new();
 
-        TournamentExportWriter.WriteWallist(writer, tournament,
-        [
-            new PlayerViewModel(tournament, black),
-            new PlayerViewModel(tournament, white),
-        ]);
+        TournamentExportWriter.WriteWallist(
+            writer,
+            TournamentExportProjector.ProjectTournament(tournament),
+            [
+                TournamentExportProjector.ProjectPlayer(new PlayerViewModel(tournament, black)),
+                TournamentExportProjector.ProjectPlayer(new PlayerViewModel(tournament, white)),
+            ]);
 
         string output = writer.ToString();
         Assert.Contains("Wallist - Pred 1. kolom - Cup", output);
@@ -55,7 +58,10 @@ public class TournamentExportWriterTests
         Pairing pairing = new(black, white, 0, "", 0) { BoardNumber = 1 };
         StringWriter writer = new();
 
-        TournamentExportWriter.WritePairings(writer, tournament, [new PairingViewModel(pairing)]);
+        TournamentExportWriter.WritePairings(
+            writer,
+            TournamentExportProjector.ProjectTournament(tournament),
+            [TournamentExportProjector.ProjectPairing(new PairingViewModel(pairing))]);
 
         string output = writer.ToString();
         Assert.Contains("Párovanie - 1. kolo - Cup", output);
@@ -72,11 +78,13 @@ public class TournamentExportWriterTests
         (Tournament tournament, Player black, Player white) = CreateTournament();
         StringWriter writer = new();
 
-        TournamentExportWriter.WriteEgd(writer, tournament,
-        [
-            new PlayerViewModel(tournament, black),
-            new PlayerViewModel(tournament, white),
-        ]);
+        TournamentExportWriter.WriteEgd(
+            writer,
+            TournamentExportProjector.ProjectTournament(tournament),
+            [
+                TournamentExportProjector.ProjectPlayer(new PlayerViewModel(tournament, black)),
+                TournamentExportProjector.ProjectPlayer(new PlayerViewModel(tournament, white)),
+            ]);
 
         string output = writer.ToString();
         Assert.StartsWith("; EV[Cup]", output);
@@ -87,6 +95,52 @@ public class TournamentExportWriterTests
             < output.IndexOf("Jones Bob", StringComparison.Ordinal));
         Assert.True(output.IndexOf("US", StringComparison.Ordinal)
             < output.IndexOf("CA", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ProjectPlayer_PreservesDerivedValuesAndAllRoundResults()
+    {
+        (Tournament tournament, Player player, _) = CreateTournament();
+        PlayerViewModel viewModel = new(tournament, player);
+
+        PlayerExportData exportData = TournamentExportProjector.ProjectPlayer(viewModel);
+
+        Assert.Equal(viewModel.Place, exportData.Place);
+        Assert.Equal(viewModel.SharedPlace, exportData.SharedPlace);
+        Assert.Equal(viewModel.FullName, exportData.FullName);
+        Assert.Equal(viewModel.Club, exportData.Club);
+        Assert.Equal(viewModel.Grade, exportData.Grade);
+        Assert.Equal(viewModel.Gor, exportData.Gor);
+        Assert.Equal(viewModel.State, exportData.State);
+        Assert.Equal(viewModel.NrW, exportData.NrW);
+        Assert.Equal(viewModel.PairingBalancer, exportData.PairingBalancer);
+        Assert.Equal(viewModel.Points, exportData.Points);
+        Assert.Equal(viewModel.ScoreX, exportData.ScoreX);
+        Assert.Equal(viewModel.Score, exportData.Score);
+        Assert.Equal(viewModel.SOS, exportData.SOS);
+        Assert.Equal(viewModel.SOSOS, exportData.SOSOS);
+        Assert.Equal(viewModel.SODOS, exportData.SODOS);
+        Assert.Equal(viewModel.EGDPoints, exportData.EGDPoints);
+        Assert.Equal(viewModel.EGDScore, exportData.EGDScore);
+        Assert.Equal(viewModel.EGDScoreX, exportData.EGDScoreX);
+        Assert.Equal(viewModel.EGDSOS, exportData.EGDSOS);
+        Assert.Equal(viewModel.EGDSOSOS, exportData.EGDSOSOS);
+        Assert.Equal(viewModel.EGDSODOS, exportData.EGDSODOS);
+        Assert.Equal(Enumerable.Range(0, 10).Select(viewModel.RoundResult), exportData.RoundResults);
+    }
+
+    [Fact]
+    public void ProjectTournament_PreservesTournamentHeaderAndCriteriaOrder()
+    {
+        (Tournament tournament, _, _) = CreateTournament();
+
+        TournamentExportInfo exportInfo = TournamentExportProjector.ProjectTournament(tournament);
+
+        Assert.Equal(tournament.Name, exportInfo.Name);
+        Assert.Equal(tournament.CurrentRound, exportInfo.CurrentRound);
+        Assert.Equal(tournament.NumberOfRounds, exportInfo.NumberOfRounds);
+        Assert.Equal(tournament.CountCurrentRound, exportInfo.CountCurrentRound);
+        Assert.Equal(tournament.CriteriaSettings.Criterias.Select(criteria => criteria.Type), exportInfo.Criteria);
     }
 
     private static (Tournament Tournament, Player Black, Player White) CreateTournament()

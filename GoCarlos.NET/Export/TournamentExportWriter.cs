@@ -14,9 +14,8 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Models;
+using GoCarlos.NET.Export.Records;
 using GoCarlos.NET.Models.Enums;
-using GoCarlos.NET.ViewModels;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -33,18 +32,18 @@ public static class TournamentExportWriter
     /// Writes the complete wallist for the selected tournament rounds.
     /// </summary>
     /// <param name="writer">The text writer that receives the wallist.</param>
-    /// <param name="tournament">The tournament whose name and round information are exported.</param>
-    /// <param name="playerSource">The ordered player view models to include in the wallist.</param>
+    /// <param name="tournament">The tournament values to export.</param>
+    /// <param name="playerSource">The ordered player data to include in the wallist.</param>
     /// <remarks>
     /// The method calculates the column widths from the provided player and round values
     /// before writing the header and player rows.
     /// </remarks>
     public static void WriteWallist(
         TextWriter writer,
-        Tournament tournament,
-        IEnumerable<PlayerViewModel> playerSource)
+        TournamentExportInfo tournament,
+        IEnumerable<PlayerExportData> playerSource)
     {
-        PlayerViewModel[] players = [.. playerSource];
+        PlayerExportData[] players = [.. playerSource];
 
         // Calculate the minimum and maximum-required widths for all displayed values.
         int scoreLength = Math.Max(2, players.Max(p => p.Score.ToString().Length));
@@ -55,7 +54,7 @@ public static class TournamentExportWriter
         int nameLength = Math.Max(4, players.Max(p => p.FullName.Length));
         int clubLength = Math.Max(4, players.Max(p => p.Club.Length));
         int[] roundLengths = [.. Enumerable.Range(0, 10)
-            .Select(round => players.Max(player => player.RoundResult(round).Length))];
+            .Select(round => players.Max(player => GetRoundResult(player, round).Length))];
 
         // The heading changes depending on whether the current round has been counted.
         string ccr = tournament.CountCurrentRound ? "Po " : "Pred ";
@@ -77,7 +76,7 @@ public static class TournamentExportWriter
         writer.Write("{0, -4} ", "Body");
         WriteSelectedCriteria(
             writer,
-            tournament,
+            tournament.Criteria,
             null,
             scoreLength,
             scoreXLength,
@@ -87,10 +86,10 @@ public static class TournamentExportWriter
         writer.Write("\n");
 
         // Write one ranked row per player. Shared places are printed only on the first player.
-        PlayerViewModel? previousPlayer = null;
-        foreach (PlayerViewModel player in players)
+        PlayerExportData? previousPlayer = null;
+        foreach (PlayerExportData player in players)
         {
-            string place = previousPlayer is not null && player.Player.SharedPlace ? "" : player.Place.ToString();
+            string place = previousPlayer is not null && player.SharedPlace ? "" : player.Place.ToString();
             writer.Write(
                 "{0, -2} {1, -" + nameLength + "} {2, -" + clubLength + "} {3, -3} {4, -4} ",
                 place,
@@ -110,7 +109,7 @@ public static class TournamentExportWriter
             writer.Write("{0, -4} ", player.Points);
             WriteSelectedCriteria(
                 writer,
-                tournament,
+                tournament.Criteria,
                 player,
                 scoreLength,
                 scoreXLength,
@@ -127,14 +126,14 @@ public static class TournamentExportWriter
     /// Writes the pairings for the tournament's current round.
     /// </summary>
     /// <param name="writer">The text writer that receives the pairing list.</param>
-    /// <param name="tournament">The tournament whose name and current round are exported.</param>
-    /// <param name="pairingSource">The ordered pairing view models to include.</param>
+    /// <param name="tournament">The tournament values to export.</param>
+    /// <param name="pairingSource">The ordered pairing data to include.</param>
     public static void WritePairings(
         TextWriter writer,
-        Tournament tournament,
-        IEnumerable<PairingViewModel> pairingSource)
+        TournamentExportInfo tournament,
+        IEnumerable<PairingExportData> pairingSource)
     {
-        PairingViewModel[] pairings = [.. pairingSource];
+        PairingExportData[] pairings = [.. pairingSource];
 
         // Size the player columns from the longest names in the pairing list.
         int blackLength = Math.Max(6, pairings.Max(p => p.Black.Length));
@@ -145,7 +144,7 @@ public static class TournamentExportWriter
             "\n{0, -2} {1, -" + blackLength + "} {2, -" + whiteLength + "} {3, -8} {4, -2} ",
             "Po", "Čierny", "Biely", "Výsledok", "He");
 
-        foreach (PairingViewModel pairing in pairings)
+        foreach (PairingExportData pairing in pairings)
         {
             writer.WriteLine();
             writer.WriteLine(
@@ -164,23 +163,23 @@ public static class TournamentExportWriter
     /// Writes tournament player and criteria data in the EGD text format.
     /// </summary>
     /// <param name="writer">The text writer that receives the EGD export.</param>
-    /// <param name="tournament">The tournament whose settings and round count are exported.</param>
-    /// <param name="playerSource">The ordered player view models to include.</param>
+    /// <param name="tournament">The tournament values to export.</param>
+    /// <param name="playerSource">The ordered player data to include.</param>
     /// <remarks>
     /// Enabled criteria determine which calculated values are written after the player details.
     /// </remarks>
     public static void WriteEgd(
         TextWriter writer,
-        Tournament tournament,
-        IEnumerable<PlayerViewModel> playerSource)
+        TournamentExportInfo tournament,
+        IEnumerable<PlayerExportData> playerSource)
     {
-        PlayerViewModel[] players = [.. playerSource];
+        PlayerExportData[] players = [.. playerSource];
 
         // Calculate column widths for names, grades, criteria values, and round results.
         int nameLength = Math.Max(4, players.Max(p => p.FullName.Length));
         int clubLength = Math.Max(4, players.Max(p => p.Club.Length));
         int[] roundLengths = [.. Enumerable.Range(0, 10)
-            .Select(round => players.Max(player => player.RoundResult(round).Length))];
+            .Select(round => players.Max(player => GetRoundResult(player, round).Length))];
         int pointsLength = players.Max(p => p.EGDPoints.Length);
         int scoreLength = players.Max(p => p.EGDScore.Length);
         int scoreXLength = players.Max(p => p.EGDScoreX.Length);
@@ -190,7 +189,7 @@ public static class TournamentExportWriter
 
         writer.WriteLine("; EV[" + tournament.Name + "]");
 
-        foreach (PlayerViewModel player in players)
+        foreach (PlayerExportData player in players)
         {
             writer.Write(
                 "{0, -2} {1, -" + nameLength + "} {2, -3} {3, -2} {4, -" + clubLength + "} ",
@@ -201,9 +200,9 @@ public static class TournamentExportWriter
                 player.Club);
 
             // Write only values associated with the tournament's selected criteria.
-            foreach (Criteria criterion in tournament.CriteriaSettings.Criterias)
+            foreach (CriteriaType criterion in tournament.Criteria)
             {
-                switch (criterion.Type)
+                switch (criterion)
                 {
                     case CriteriaType.POV:
                         writer.Write("{0, -" + pointsLength + "} ", player.EGDPoints);
@@ -238,7 +237,7 @@ public static class TournamentExportWriter
     /// Writes the wallist column values for all selected tournament criteria.
     /// </summary>
     /// <param name="writer">The text writer that receives the criteria values.</param>
-    /// <param name="tournament">The tournament containing the criteria selection.</param>
+    /// <param name="criteria">The selected tournament criteria.</param>
     /// <param name="player">
     /// The player whose values are written. If <see langword="null"/>, criterion labels are written.
     /// </param>
@@ -249,17 +248,17 @@ public static class TournamentExportWriter
     /// <param name="sodosLength">Minimum width of the SODOS column.</param>
     private static void WriteSelectedCriteria(
         TextWriter writer,
-        Tournament tournament,
-        PlayerViewModel? player,
+        IReadOnlyList<CriteriaType> criteria,
+        PlayerExportData? player,
         int scoreLength,
         int scoreXLength,
         int sosLength,
         int sososLength,
         int sodosLength)
     {
-        foreach (Criteria criterion in tournament.CriteriaSettings.Criterias)
+        foreach (CriteriaType criterion in criteria)
         {
-            switch (criterion.Type)
+            switch (criterion)
             {
                 case CriteriaType.MMS:
                     writer.Write("{0, -" + scoreXLength + "} ", player is not null ? player.ScoreX : "MMX");
@@ -286,8 +285,8 @@ public static class TournamentExportWriter
     /// <returns>
     /// The formatted round result, or an empty string if the round index is outside 0–9.
     /// </returns>
-    private static string GetRoundResult(PlayerViewModel player, int round)
-        => round is >= 0 and < 10
-            ? player.RoundResult(round)
+    private static string GetRoundResult(PlayerExportData player, int round)
+        => round is >= 0 and < 10 && round < player.RoundResults.Count
+            ? player.RoundResults[round]
             : string.Empty;
 }
