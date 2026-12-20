@@ -348,7 +348,7 @@ public class SettingsViewModelTests
         TestDialogService dialogService = new();
         TestNotificationService notificationService = new();
         TournamentState state = new(new Tournament(5));
-        IPairingService pairingService = new PairingService(notificationService);
+        IPairingService pairingService = new PairingService();
 
         return new MainViewModel(
             new TournamentExportService(notificationService),

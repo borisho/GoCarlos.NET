@@ -56,6 +56,7 @@ public sealed partial class PairingListViewModel : ObservableObject
     /// Shows a pairing error to the user.
     /// </summary>
     private readonly Action<string> _showPairingError;
+    private readonly Func<string, string, bool> _confirmRematches;
 
     /// <summary>
     /// Show a pairing warning to the user.
@@ -73,6 +74,7 @@ public sealed partial class PairingListViewModel : ObservableObject
     /// <param name="dialogService">Opens the pairing window.</param>
     /// <param name="refreshCurrentRound">Called after the current round was changed.</param>
     /// <param name="showPairingError">Shows a pairing error to the user.</param>
+    /// <param name="confirmRematches">Asks whether rematches are allowed after a no-rematch attempt fails.</param>
     /// <param name="showPairingWarning">Optional. Shows a pairing warning to the user.</param>
     /// <exception cref="ArgumentNullException">Any required argument is <see langword="null"/>.</exception>
     public PairingListViewModel(
@@ -81,12 +83,14 @@ public sealed partial class PairingListViewModel : ObservableObject
         IDialogService dialogService,
         Action refreshCurrentRound,
         Action<string> showPairingError,
+        Func<string, string, bool> confirmRematches,
         Action<string>? showPairingWarning = null)
     {
         ArgumentNullException.ThrowIfNull(tournamentState);
         ArgumentNullException.ThrowIfNull(pairingService);
         ArgumentNullException.ThrowIfNull(dialogService);
         ArgumentNullException.ThrowIfNull(refreshCurrentRound);
+        ArgumentNullException.ThrowIfNull(confirmRematches);
         ArgumentNullException.ThrowIfNull(showPairingError);
 
         _tournamentState = tournamentState;
@@ -94,6 +98,7 @@ public sealed partial class PairingListViewModel : ObservableObject
         _dialogService = dialogService;
         _refreshCurrentRound = refreshCurrentRound;
         _showPairingError = showPairingError;
+        _confirmRematches = confirmRematches;
         _showPairingWarning = showPairingWarning;
 
         PairingData = CollectionViewSource.GetDefaultView(_pairings);
@@ -263,11 +268,26 @@ public sealed partial class PairingListViewModel : ObservableObject
 
         try
         {
-            PairingGenerationResult result = _pairingService.Generate(parameters, players, tournament.ByePlayer);
+            PairingGenerationResult result = _pairingService.Generate(
+                parameters,
+                players,
+                tournament.ByePlayer,
+                allowRematches: false);
             if (result.Status == PairingGenerationStatus.NoValidPairing)
             {
-                _showPairingError("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!");
-                return;
+                string message = GetRematchConfirmationMessage(players, tournament.ByePlayer);
+                if (!_confirmRematches(message, "Kolízia pri párovaní!")) return;
+
+                result = _pairingService.Generate(
+                    parameters,
+                    players,
+                    tournament.ByePlayer,
+                    allowRematches: true);
+                if (result.Status == PairingGenerationStatus.NoValidPairing)
+                {
+                    _showPairingError("Nepodarilo sa vytvoriť párovanie pre zadaných hráčov!");
+                    return;
+                }
             }
 
             if (result.Status == PairingGenerationStatus.ByeAlreadyAssigned)
@@ -276,7 +296,6 @@ public sealed partial class PairingListViewModel : ObservableObject
                 return;
             }
 
-            if (result.Status == PairingGenerationStatus.Cancelled) return;
             if (result.Pairings.Count == 0) return;
 
             foreach ((PlayerWrapper P1, PlayerWrapper P2) in result.Pairings)
@@ -297,6 +316,21 @@ public sealed partial class PairingListViewModel : ObservableObject
         {
             HandlePairingError(ex);
         }
+    }
+
+    private static string GetRematchConfirmationMessage(List<Player> players, Player? byePlayer)
+    {
+        List<Player> playersToPair = [.. players];
+        if (byePlayer is not null
+            && playersToPair.Count % 2 == 1
+            && !playersToPair.Contains(byePlayer))
+        {
+            playersToPair.Add(byePlayer);
+        }
+
+        return playersToPair.Count == 2
+            ? $"Hráči {playersToPair[0].FullName} a {playersToPair[1].FullName} už proti sebe hrali!\nNapriek tomu ich spárovať?"
+            : "Párovanie bez opakovania zápasov nie je možné.\nNapriek tomu vylosovať párovanie?";
     }
 
     /// <summary>
