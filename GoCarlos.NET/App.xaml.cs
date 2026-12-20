@@ -143,6 +143,7 @@ public partial class App : Application
         services.AddSingleton<IEgdService, EgdService>();
         services.AddSingleton<IUiDispatcher>(_ => new WpfUiDispatcher(Dispatcher.CurrentDispatcher));
         services.AddSingleton<IPairingService, PairingService>();
+        services.AddSingleton<ICriteriaCalculator, CriteriaCalculator>();
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<PersistenceViewModel>();
         services.AddSingleton<MainViewModel>();

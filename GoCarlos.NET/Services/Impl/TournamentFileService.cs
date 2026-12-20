@@ -33,6 +33,7 @@ namespace GoCarlos.NET.Services.Impl;
 /// or when the timeout expires (30 seconds by default).
 /// Saving writes to a temporary file next to the target and then replaces the target,
 /// so a failed save never leaves a half-written tournament file.
+/// Loading also recalculates derived player standings and tie-break values.
 /// </remarks>
 public sealed class TournamentFileService : ITournamentFileService
 {
@@ -78,6 +79,11 @@ public sealed class TournamentFileService : ITournamentFileService
     private readonly TimeSpan _timeout;
 
     /// <summary>
+    /// Recalculates derived standings after a tournament is loaded.
+    /// </summary>
+    private readonly ICriteriaCalculator _criteriaCalculator;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="TournamentFileService"/> class.
     /// </summary>
     /// <param name="writeAsync">
@@ -88,12 +94,17 @@ public sealed class TournamentFileService : ITournamentFileService
     /// The time limit for one load or save, <see cref="Timeout.InfiniteTimeSpan"/> for no limit,
     /// or <see langword="null"/> to use <see cref="DefaultTimeout"/>.
     /// </param>
+    /// <param name="criteriaCalculator">
+    /// Recalculates derived standings after a tournament is loaded, or <see langword="null"/> to use
+    /// <see cref="CriteriaCalculator"/>.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="timeout"/> is zero or negative but not infinite.
     /// </exception>
     public TournamentFileService(
         Func<string, ReadOnlyMemory<byte>, CancellationToken, Task>? writeAsync = null,
-        TimeSpan? timeout = null)
+        TimeSpan? timeout = null,
+        ICriteriaCalculator? criteriaCalculator = null)
     {
         TimeSpan effectiveTimeout = timeout ?? DefaultTimeout;
         if (effectiveTimeout <= TimeSpan.Zero && effectiveTimeout != Timeout.InfiniteTimeSpan)
@@ -106,6 +117,7 @@ public sealed class TournamentFileService : ITournamentFileService
 
         _writeAsync = writeAsync ?? ((path, bytes, token) => File.WriteAllBytesAsync(path, bytes, token));
         _timeout = effectiveTimeout;
+        _criteriaCalculator = criteriaCalculator ?? new CriteriaCalculator();
     }
 
     /// <inheritdoc/>
@@ -131,7 +143,7 @@ public sealed class TournamentFileService : ITournamentFileService
             progress?.Report(ProgressAtQuarter * 3);
             internalToken.ThrowIfCancellationRequested();
 
-            loaded.CalculateCriteria(loaded.CriteriaRound);
+            _criteriaCalculator.Calculate(loaded, loaded.CriteriaRound);
             internalToken.ThrowIfCancellationRequested();
 
             progress?.Report(ProgressCompleted);
