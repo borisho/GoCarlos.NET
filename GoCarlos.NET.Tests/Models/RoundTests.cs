@@ -594,6 +594,10 @@ public class RoundTests
         Assert.Single(round.Pairings);
         Assert.Contains(second, round.Pairings);
         Assert.Equal(2, second.BoardNumber);
+
+        round.ResetBoardNumbers();
+
+        Assert.Equal(1, second.BoardNumber);
     }
 
     [Fact]

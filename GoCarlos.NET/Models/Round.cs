@@ -76,7 +76,8 @@ public sealed class Round(sbyte roundIndex) : IEquatable<Round?>
 
         if (pairing is not null)
         {
-            RemovePairingAndRefreshBoard(pairing);
+            RemovePairing(pairing);
+            ResetBoardNumbers();
         }
 
         Players.Remove(player);
@@ -193,26 +194,6 @@ public sealed class Round(sbyte roundIndex) : IEquatable<Round?>
         Pairings.Remove(pairing);
 
         return (true, removedBoardNumber);
-    }
-
-    private bool RemovePairingAndRefreshBoard(Pairing pairing)
-    {
-        (bool removed, int removedBoardNumber) = RemovePairing(pairing);
-
-        if (!removed)
-        {
-            return false;
-        }
-
-        foreach (Pairing remainingPairing in Pairings)
-        {
-            if (remainingPairing.BoardNumber > removedBoardNumber)
-            {
-                remainingPairing.BoardNumber--;
-            }
-        }
-
-        return true;
     }
 
     private Pairing AddPairing(Player black, Player white, int handicap, string comment)
