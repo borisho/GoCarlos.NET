@@ -20,15 +20,24 @@ using GoCarlos.NET.ViewModels;
 
 namespace GoCarlos.NET.Tests;
 
+public sealed class InlineUiDispatcher : IUiDispatcher
+{
+    public bool CheckAccess() => true;
+
+    public void Post(Action action) => action();
+}
+
 public sealed class TestDialogService : IDialogService
 {
     public SettingsViewModel? LastSettingsViewModel { get; private set; }
     public List<PlayerWindowViewModel> PlayerWindowViewModels { get; } = [];
+    public List<PairingViewModel> PairingViewModels { get; } = [];
 
     public void ShowPlayerDialog(PlayerWindowViewModel viewModel, string title, bool modal)
         => PlayerWindowViewModels.Add(viewModel);
 
-    public void ShowPairingDialog(PairingViewModel viewModel) { }
+    public void ShowPairingDialog(PairingViewModel viewModel)
+        => PairingViewModels.Add(viewModel);
 
     public void ShowSettingsDialog(SettingsViewModel viewModel) => LastSettingsViewModel = viewModel;
 }

@@ -22,7 +22,6 @@ using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.ViewModels.Records;
 using System;
 using System.Linq;
-using System.Windows;
 
 namespace GoCarlos.NET.ViewModels;
 
@@ -38,6 +37,7 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly ITournamentExportService _tournamentExportService;
     private readonly ITournamentState _tournamentState;
+    private readonly IUiDispatcher _uiDispatcher;
     private readonly IDialogService _dialogService;
 
     private readonly TournamentSettingsViewModel _settingsViewModel;
@@ -52,6 +52,7 @@ public partial class MainViewModel : ObservableObject
     /// <param name="tournamentExportService">Exports the wallist, pairings and EGD results.</param>
     /// <param name="persistenceViewModel">The persistence view model. It must use the same <paramref name="tournamentState"/>.</param>
     /// <param name="tournamentState">The shared state that holds the open tournament.</param>
+    /// <param name="uiDispatcher">Dispatches presentation updates to the UI thread.</param>
     /// <param name="pairingService">Generates pairings.</param>
     /// <param name="dialogService">Opens the player, pairing and settings windows.</param>
     /// <param name="notificationService">Shows message boxes.</param>
@@ -65,6 +66,7 @@ public partial class MainViewModel : ObservableObject
         ITournamentExportService tournamentExportService,
         PersistenceViewModel persistenceViewModel,
         ITournamentState tournamentState,
+        IUiDispatcher uiDispatcher,
         IPairingService pairingService,
         IDialogService dialogService,
         INotificationService notificationService,
@@ -74,6 +76,7 @@ public partial class MainViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(tournamentExportService);
         ArgumentNullException.ThrowIfNull(persistenceViewModel);
         ArgumentNullException.ThrowIfNull(tournamentState);
+        ArgumentNullException.ThrowIfNull(uiDispatcher);
         ArgumentNullException.ThrowIfNull(pairingService);
         ArgumentNullException.ThrowIfNull(dialogService);
         ArgumentNullException.ThrowIfNull(notificationService);
@@ -90,6 +93,7 @@ public partial class MainViewModel : ObservableObject
         _tournamentExportService = tournamentExportService;
         _persistenceViewModel = persistenceViewModel;
         _tournamentState = tournamentState;
+        _uiDispatcher = uiDispatcher;
         _dialogService = dialogService;
 
         _playerListViewModel = new PlayerListViewModel(
@@ -330,9 +334,9 @@ public partial class MainViewModel : ObservableObject
     /// <param name="e">The kinds of changes.</param>
     private void OnTournamentStateChanged(object? sender, TournamentStateChangedEventArgs e)
     {
-        if (Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        if (!_uiDispatcher.CheckAccess())
         {
-            _ = dispatcher.InvokeAsync(() => ApplyTournamentStateChanged(e));
+            _uiDispatcher.Post(() => ApplyTournamentStateChanged(e));
             return;
         }
 

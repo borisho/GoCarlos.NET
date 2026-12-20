@@ -161,6 +161,9 @@ public sealed partial class PairingListViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(round);
 
         Pairing? selectedPairing = SelectedPairing?.Pairing;
+        if (selectedPairing is not null)
+            SelectedPairing = null;
+
         ClearPairingViewModels();
         _unpairedPlayers.Clear();
 

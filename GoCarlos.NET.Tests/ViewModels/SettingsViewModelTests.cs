@@ -358,6 +358,7 @@ public class SettingsViewModelTests
                 state,
                 notificationService),
             state,
+            new InlineUiDispatcher(),
             pairingService,
             dialogService,
             notificationService,
