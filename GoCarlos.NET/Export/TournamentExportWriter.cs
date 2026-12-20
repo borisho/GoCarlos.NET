@@ -64,9 +64,9 @@ public static class TournamentExportWriter
             .Select(round => players.Max(player => GetRoundResult(player, round).Length))];
 
         // The heading changes depending on whether the current round has been counted.
-        string ccr = tournament.CountCurrentRound ? "Po " : "Pred ";
+        string roundStatus = tournament.CountCurrentRound ? "Po " : "Pred ";
         string roundSuffix = tournament.CountCurrentRound ? ". kole - " : ". kolom - ";
-        writer.WriteLine("Wallist - " + ccr + (tournament.CurrentRound + 1) + roundSuffix + tournament.Name);
+        writer.WriteLine("Wallist - " + roundStatus + (tournament.CurrentRound + 1) + roundSuffix + tournament.Name);
         writer.Write("\n");
 
         // Write the wallist column headings.
@@ -130,7 +130,8 @@ public static class TournamentExportWriter
     }
 
     /// <summary>
-    /// Writes the pairings for the tournament's current round.
+    /// Writes the pairings for the tournament's current round. Pairing results are included only when
+    /// <see cref="TournamentExportInfo.CountCurrentRound"/> is <see langword="true"/>.
     /// </summary>
     /// <param name="writer">The text writer that receives the pairing list.</param>
     /// <param name="tournament">The tournament values to export.</param>
@@ -153,7 +154,10 @@ public static class TournamentExportWriter
         int blackLength = Math.Max(6, pairings.Max(p => p.Black.Length));
         int whiteLength = Math.Max(5, pairings.Max(p => p.White.Length));
 
-        writer.WriteLine("Párovanie - " + (tournament.CurrentRound + 1) + ". kolo - " + tournament.Name);
+        string roundStatus = tournament.CountCurrentRound ? "Po " : "Pred ";
+        string roundSuffix = tournament.CountCurrentRound ? ". kole - " : ". kolom - ";
+        writer.WriteLine(
+            "Párovanie - " + roundStatus + (tournament.CurrentRound + 1) + roundSuffix + tournament.Name);
         writer.WriteLine(
             "\n{0, -2} {1, -" + blackLength + "} {2, -" + whiteLength + "} {3, -8} {4, -2} ",
             "Po", "Čierny", "Biely", "Výsledok", "He");
@@ -166,7 +170,7 @@ public static class TournamentExportWriter
                 pairing.Board,
                 pairing.Black,
                 pairing.White,
-                pairing.Results,
+                tournament.CountCurrentRound ? pairing.Results : "?-?",
                 pairing.Handicap);
         }
 

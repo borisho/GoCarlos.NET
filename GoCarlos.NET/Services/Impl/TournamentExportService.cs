@@ -56,6 +56,7 @@ public sealed class TournamentExportService : ITournamentExportService
         => ExportSnapshot(
             players,
             "Prázdny wallist!",
+            "nástenku",
             TournamentExportProjector.ProjectPlayer,
             (writer, snapshot) => TournamentExportWriter.WriteWallist(
                 writer,
@@ -70,6 +71,7 @@ public sealed class TournamentExportService : ITournamentExportService
         => ExportSnapshot(
             pairings,
             "Prázdne párovanie!",
+            "párovanie",
             TournamentExportProjector.ProjectPairing,
             (writer, snapshot) => TournamentExportWriter.WritePairings(
                 writer,
@@ -84,6 +86,7 @@ public sealed class TournamentExportService : ITournamentExportService
         => ExportSnapshot(
             players,
             "Prázdny wallist!",
+            "EGD",
             TournamentExportProjector.ProjectPlayer,
             (writer, snapshot) => TournamentExportWriter.WriteEgd(
                 writer,
@@ -96,11 +99,23 @@ public sealed class TournamentExportService : ITournamentExportService
         => _notificationService.ShowMessage(message, "Výpis");
 
     /// <summary>
-    /// Copies items before opening the file dialog and exports the snapshot.
+    /// Creates a stable snapshot of the supplied items, projects it for export, and writes it to a selected file.
     /// </summary>
+    /// <typeparam name="TSource">The type of items to snapshot.</typeparam>
+    /// <typeparam name="TExport">The type used to represent an item in the export.</typeparam>
+    /// <param name="items">The items to include in the export.</param>
+    /// <param name="emptyMessage">The message shown when there are no items to export.</param>
+    /// <param name="type">The export type shown in dialog title.</param>
+    /// <param name="project">Projects a source item into the export representation.</param>
+    /// <param name="write">Writes the projected snapshot to the opened file.</param>
+    /// <returns>
+    /// <see langword="true"/> when the snapshot was exported; <see langword="false"/> when it is empty
+    /// or the file dialog was cancelled.
+    /// </returns>
     private bool ExportSnapshot<TSource, TExport>(
         IEnumerable<TSource> items,
         string emptyMessage,
+        string type,
         Func<TSource, TExport> project,
         Action<StreamWriter, TExport[]> write)
     {
@@ -112,22 +127,10 @@ public sealed class TournamentExportService : ITournamentExportService
         }
 
         TExport[] exportSnapshot = [.. sourceSnapshot.Select(project)];
-        return ExportToFile(writer => write(writer, exportSnapshot));
-    }
 
-    /// <summary>
-    /// Asks the user for a <c>.txt</c> file and writes the export to it.
-    /// </summary>
-    /// <param name="write">Writes the export content to the opened file.</param>
-    /// <returns>
-    /// <see langword="true"/> if the file was written; <see langword="false"/> if the user cancelled
-    /// or the file could not be written.
-    /// </returns>
-    private bool ExportToFile(Action<StreamWriter> write)
-    {
         SaveFileDialog dialog = new()
         {
-            Title = "Exportovať do",
+            Title = $"Exportovať {type} do",
             DefaultExt = ".txt",
             Filter = "Text documents (.txt)|*.txt"
         };
@@ -139,7 +142,7 @@ public sealed class TournamentExportService : ITournamentExportService
 
         return TryWriteExport(
             dialog.OpenFile,
-            write,
+            writer => write(writer, exportSnapshot),
             message => _notificationService.ShowError(message, "Výpis"));
     }
 
