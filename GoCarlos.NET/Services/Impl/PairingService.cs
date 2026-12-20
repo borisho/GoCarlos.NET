@@ -29,7 +29,9 @@ namespace GoCarlos.NET.Services.Impl;
 public class PairingService : IPairingService
 {
     /// <inheritdoc/>
-    /// <remarks>Uses <see cref="Generator"/> with the supplied rematch option.</remarks>
+    /// <remarks>
+    /// Uses <see cref="Generator"/> with a per-call generation context and the supplied rematch option.
+    /// </remarks>
     public PairingGenerationResult Generate(
         PairParameters parameters,
         List<Player> players,
