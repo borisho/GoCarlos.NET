@@ -121,7 +121,7 @@ public sealed class TournamentFileServiceTests : IDisposable
 
         Pairing pairing = Assert.IsType<Pairing>(original.Rounds[0].AddPairing(alice, bob, 0, true, false));
         pairing.Result = pairing.Black.Equals(alice) ? Result.BLACK_WON : Result.WHITE_WON;
-        original.CalculateCriteria(original.CriteriaRound);
+        new CriteriaCalculator().Calculate(original, original.CriteriaRound);
 
         await service.SaveTournamentAsync(original, _filePath, null, CancellationToken.None);
         Tournament loaded = await service.LoadTournamentAsync(_filePath, null, CancellationToken.None);

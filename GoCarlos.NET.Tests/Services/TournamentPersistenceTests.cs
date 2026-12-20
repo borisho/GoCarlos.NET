@@ -18,6 +18,7 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Persistence;
+using GoCarlos.NET.Services.Impl;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -240,7 +241,7 @@ public class TournamentPersistenceTests
     public void Serialize_OmitsDerivedPlayerCriteria()
     {
         Tournament tournament = CreateTournament();
-        tournament.CalculateCriteria(tournament.CriteriaRound);
+        new CriteriaCalculator().Calculate(tournament, tournament.CriteriaRound);
 
         List<JObject> players = FullPlayerObjects(JObject.Parse(TournamentPersistence.Serialize(tournament)));
 

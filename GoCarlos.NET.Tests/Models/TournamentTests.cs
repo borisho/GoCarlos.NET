@@ -18,6 +18,7 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Persistence;
+using GoCarlos.NET.Services.Impl;
 using Newtonsoft.Json;
 
 namespace GoCarlos.NET.Tests.Models;
@@ -362,7 +363,7 @@ public class TournamentTests
         player.SOSOS = 16m;
         player.SODOS = 17m;
 
-        tournament.CalculateCriteria(roundNumber);
+        new CriteriaCalculator().Calculate(tournament, roundNumber);
 
         Assert.Equal(0m, player.Points);
         Assert.Equal(30m, player.Score);
@@ -375,7 +376,7 @@ public class TournamentTests
     [Fact]
     public void CalculateCriteria_UnpairedRound_AwardsHalfPointAndUsesStartScoreForTieBreakers()
     {
-        tournament.CalculateCriteria(1);
+        new CriteriaCalculator().Calculate(tournament, 1);
 
         Assert.Equal(0m, player.Points);
         Assert.Equal(30.5m, player.Score);
@@ -401,7 +402,7 @@ public class TournamentTests
         Assert.NotNull(pairing);
         pairing!.Result = Result.DRAW;
 
-        tournament.CalculateCriteria(1);
+        new CriteriaCalculator().Calculate(tournament, 1);
 
         Assert.Equal(0.5m, player.Points);
         Assert.Equal(30.5m, player.Score);
@@ -436,7 +437,7 @@ public class TournamentTests
             Players = [participant]
         };
 
-        instance.CalculateCriteria(0);
+        new CriteriaCalculator().Calculate(instance, 0);
 
         Assert.Equal(expectedScore, participant.Score);
         Assert.Equal(expectedScore, participant.ScoreX);
@@ -450,7 +451,7 @@ public class TournamentTests
         var topGroup = new Player { Group = Group.TopGroup, StartScore = 12 };
         var instance = new Tournament(1) { Players = [first, second, topGroup] };
 
-        instance.CalculateCriteria(0);
+        new CriteriaCalculator().Calculate(instance, 0);
 
         Assert.Equal(31, instance.TopGroupBar);
         Assert.Equal(32m, topGroup.Score);
@@ -462,7 +463,7 @@ public class TournamentTests
         var participant = new Player { Group = Group.TopGroup, StartScore = 12 };
         var instance = new Tournament(1) { Players = [participant] };
 
-        instance.CalculateCriteria(0);
+        new CriteriaCalculator().Calculate(instance, 0);
 
         Assert.Equal(0, instance.TopGroupBar);
         Assert.Equal(1m, participant.Score);
@@ -492,7 +493,7 @@ public class TournamentTests
         Assert.NotNull(pairing);
         pairing.Result = result;
 
-        tournament.CalculateCriteria(1);
+        new CriteriaCalculator().Calculate(tournament, 1);
 
         Assert.Equal(expectedPlayerPoints, player.Points);
         Assert.Equal(expectedOpponentPoints, opponent.Points);
@@ -514,7 +515,7 @@ public class TournamentTests
         tournament.AutomaticTopGroupBar = false;
         tournament.TopGroupBar = 29;
         tournament.CriteriaSettings = CreateMcMahonCriteria();
-        tournament.CalculateCriteria(2);
+        new CriteriaCalculator().Calculate(tournament, 2);
 
         Assert.Equal(30m, player.Score);
         Assert.Equal(29m, player.ScoreX);
@@ -536,7 +537,7 @@ public class TournamentTests
             Players = [third, tied, first]
         };
 
-        instance.CalculateCriteria(0);
+        new CriteriaCalculator().Calculate(instance, 0);
 
         Assert.Equal(1, first.Place);
         Assert.Equal(2, tied.Place);

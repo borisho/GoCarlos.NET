@@ -39,6 +39,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ITournamentState _tournamentState;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly IDialogService _dialogService;
+    private readonly ICriteriaCalculator _criteriaCalculator;
 
     private readonly TournamentSettingsViewModel _settingsViewModel;
     private readonly PersistenceViewModel _persistenceViewModel;
@@ -71,7 +72,8 @@ public partial class MainViewModel : ObservableObject
         IDialogService dialogService,
         INotificationService notificationService,
         IEgdSelectionDialogService selectionDialogService,
-        IEgdService egdService)
+        IEgdService egdService,
+        ICriteriaCalculator criteriaCalculator)
     {
         ArgumentNullException.ThrowIfNull(tournamentExportService);
         ArgumentNullException.ThrowIfNull(persistenceViewModel);
@@ -82,6 +84,7 @@ public partial class MainViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(notificationService);
         ArgumentNullException.ThrowIfNull(selectionDialogService);
         ArgumentNullException.ThrowIfNull(egdService);
+        ArgumentNullException.ThrowIfNull(criteriaCalculator);
 
         if (!ReferenceEquals(persistenceViewModel.TournamentState, tournamentState))
         {
@@ -95,6 +98,7 @@ public partial class MainViewModel : ObservableObject
         _tournamentState = tournamentState;
         _uiDispatcher = uiDispatcher;
         _dialogService = dialogService;
+        _criteriaCalculator = criteriaCalculator;
 
         _playerListViewModel = new PlayerListViewModel(
             _tournamentState,
@@ -355,7 +359,8 @@ public partial class MainViewModel : ObservableObject
     /// <summary>
     /// Recalculates the criteria of all players up to the tournament's criteria round.
     /// </summary>
-    private void CalculateCriteria() => Tournament.CalculateCriteria(Tournament.CriteriaRound);
+    private void CalculateCriteria() =>
+        _criteriaCalculator.Calculate(Tournament, Tournament.CriteriaRound);
 
     /// <summary>
     /// Refreshes all bindings to this view model and updates whether the round and delete commands can run.

@@ -541,14 +541,15 @@ public class MainViewModelTests
         IPairingService pairingService = new PairingService();
         return new MainViewModel(
             new TournamentExportService(notificationService),
-            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService),
+            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService, new CriteriaCalculator()),
             state,
             new InlineUiDispatcher(),
             pairingService,
             dialogService,
             notificationService,
             new TestEgdSelectionDialogService(),
-            new TestEgdService());
+            new TestEgdService(),
+            new CriteriaCalculator());
     }
 
     private static MainViewModel CreateTestMainViewModel(
@@ -570,14 +571,15 @@ public class MainViewModelTests
         IPairingService pairingService = new PairingService();
         return new MainViewModel(
             exportService,
-            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService),
+            new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService, new CriteriaCalculator()),
             state,
             new InlineUiDispatcher(),
             pairingService,
             dialogService,
             notificationService,
             new TestEgdSelectionDialogService(),
-            new TestEgdService());
+            new TestEgdService(),
+            new CriteriaCalculator());
     }
 
     [Fact]
@@ -588,7 +590,7 @@ public class MainViewModelTests
         TournamentState state = new(new Tournament(5));
         PersistenceViewModel otherPersistence = new(
             new FakeTournamentFileService(), new FakeFileDialogService(),
-            new TournamentState(new Tournament(5)), notificationService);
+            new TournamentState(new Tournament(5)), notificationService, new CriteriaCalculator());
 
         ArgumentException ex = Assert.Throws<ArgumentException>(() => new MainViewModel(
             new TournamentExportService(notificationService),
@@ -599,7 +601,8 @@ public class MainViewModelTests
             dialogService,
             notificationService,
             new TestEgdSelectionDialogService(),
-            new TestEgdService()));
+            new TestEgdService(),
+            new CriteriaCalculator()));
         Assert.Equal("persistenceViewModel", ex.ParamName);
     }
 

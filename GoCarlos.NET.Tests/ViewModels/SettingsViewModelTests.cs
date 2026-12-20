@@ -356,14 +356,16 @@ public class SettingsViewModelTests
                 fileService,
                 new FakeFileDialogService(),
                 state,
-                notificationService),
+                notificationService,
+                new CriteriaCalculator()),
             state,
             new InlineUiDispatcher(),
             pairingService,
             dialogService,
             notificationService,
             new TestEgdSelectionDialogService(),
-            new TestEgdService());
+            new TestEgdService(),
+            new CriteriaCalculator());
     }
 
     private static TournamentSettings CreateInitialSettings() => new(

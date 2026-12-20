@@ -54,6 +54,9 @@ public partial class PersistenceViewModel : ObservableObject
     /// <summary>The service used to confirm destructive actions and show errors.</summary>
     private readonly INotificationService _notificationService;
 
+    /// <summary>The service that recalculates tournament standings.</summary>
+    private readonly ICriteriaCalculator _criteriaCalculator;
+
     /// <summary>Serializes persistence operations and close requests.</summary>
     private readonly PersistenceCoordinator _coordinator = new();
 
@@ -69,17 +72,20 @@ public partial class PersistenceViewModel : ObservableObject
         ITournamentFileService tournamentFileService,
         IFileDialogService fileDialogService,
         ITournamentState tournamentState,
-        INotificationService notificationService)
+        INotificationService notificationService,
+        ICriteriaCalculator criteriaCalculator)
     {
         ArgumentNullException.ThrowIfNull(tournamentFileService);
         ArgumentNullException.ThrowIfNull(fileDialogService);
         ArgumentNullException.ThrowIfNull(tournamentState);
         ArgumentNullException.ThrowIfNull(notificationService);
+        ArgumentNullException.ThrowIfNull(criteriaCalculator);
 
         _tournamentFileService = tournamentFileService;
         _fileDialogService = fileDialogService;
         _tournamentState = tournamentState;
         _notificationService = notificationService;
+        _criteriaCalculator = criteriaCalculator;
     }
 
     /// <summary>Gets or sets whether a load or save operation is currently running.</summary>
@@ -155,7 +161,7 @@ public partial class PersistenceViewModel : ObservableObject
         await barrier.ActivePersistence;
 
         Tournament tournament = new(5);
-        tournament.CalculateCriteria(tournament.CriteriaRound);
+        _criteriaCalculator.Calculate(tournament, tournament.CriteriaRound);
 
         try
         {

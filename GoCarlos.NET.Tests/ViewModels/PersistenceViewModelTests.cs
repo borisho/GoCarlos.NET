@@ -45,7 +45,7 @@ public class PersistenceViewModelTests
         };
 
         return new PersistenceViewModel(fileService, fileDialogs
-            ?? new FakeFileDialogService(), _state, notificationService);
+            ?? new FakeFileDialogService(), _state, notificationService, new CriteriaCalculator());
     }
 
     // Save and snapshot tests
@@ -764,9 +764,11 @@ public class PersistenceViewModelTests
         TournamentState state = new(new Tournament(5));
         TestNotificationService notifications = new();
 
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(null!, fileDialogs, state, notifications));
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, null!, state, notifications));
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, null!, notifications));
-        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, state, null!));
+        CriteriaCalculator calculator = new();
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(null!, fileDialogs, state, notifications, calculator));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, null!, state, notifications, calculator));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, null!, notifications, calculator));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, state, null!, calculator));
+        Assert.Throws<ArgumentNullException>(() => new PersistenceViewModel(files, fileDialogs, state, notifications, null!));
     }
 }
