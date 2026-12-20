@@ -25,8 +25,9 @@ namespace GoCarlos.NET.Services.Api;
 /// Generates pairings for a tournament round.
 /// </summary>
 /// <remarks>
-/// The pairing generators keep state in static fields, so call these methods from one thread at a time.
-/// The methods only calculate pairings. The caller adds them to the round.
+/// Pairing generation creates proposals without mutating tournament or player collections.
+/// The caller adds the returned pairings to the round. Tournament and player collections must remain
+/// unchanged until generation completes.
 /// </remarks>
 public interface IPairingService
 {

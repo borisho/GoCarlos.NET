@@ -25,7 +25,9 @@ using static GoCarlos.NET.Pairings.PairingDebugUtils;
 namespace GoCarlos.NET.Pairings;
 
 /// <summary>Pairing algorithm according to the original GoCarlos specification.</summary>
-/// <remarks>Not thread safe</remarks>
+/// <remarks>
+/// State is local to each call, but tournament and player collections must not be mutated while pairing is generated.
+/// </remarks>
 public static class MsrGenerator
 {
     private enum CriteriaStrength

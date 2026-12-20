@@ -25,22 +25,28 @@ using static GoCarlos.NET.Pairings.PairingDebugUtils;
 
 namespace GoCarlos.NET.Pairings;
 
-///<remarks>Not thread safe</remarks>
+/// <summary>
+/// Generates pairings independently for each call.
+/// </summary>
+/// <remarks>
+/// Mutable generation state is held per call, so concurrent calls do not share pairing settings or search state.
+/// Tournament and player collections must not be mutated while generation is running.
+/// </remarks>
 public static class Generator
 {
-    private static readonly HashSet<string> FailedOddGroups = [];
-    private static Round? _round;
-
-    private static bool _avoidSameCityPairing;
-    private static bool _handicapBasedMm;
-    private static bool _handicapMaxNine;
-    private static int _handicapReduction;
-
-    private static PairingMethod _topGroupPairingMethod;
-    private static PairingMethod _pairingMethod;
-    private static PairingMethod _additionMethod;
-
-    private static bool _allowRematches;
+    private sealed class GenerationContext(PairParameters parameters, bool allowRematches)
+    {
+        public Round Round { get; } = parameters.Round;
+        public bool AvoidSameCityPairing { get; } = parameters.AvoidSameCityPairing;
+        public bool HandicapBasedMm { get; } = parameters.HandicapBasedMm;
+        public bool HandicapMaxNine { get; } = parameters.HandicapMaxNine;
+        public int HandicapReduction { get; } = parameters.HandicapReduction;
+        public PairingMethod TopGroupPairingMethod { get; } = parameters.TopGroupPairingMethod;
+        public PairingMethod PairingMethod { get; } = parameters.PairingMethod;
+        public PairingMethod AdditionMethod { get; } = parameters.AdditionMethod;
+        public bool AllowRematches { get; } = allowRematches;
+        public HashSet<string> FailedOddGroups { get; } = [];
+    }
 
     /// <summary>
     /// Generates pairings for the supplied players using the specified pairing parameters.
@@ -58,7 +64,7 @@ public static class Generator
     /// The generation status and any pairings. The status indicates success, that no valid
     /// pairing could be made, or that the bye player was already assigned in the round.
     /// </returns>
-    /// <remarks>This method uses shared static state and is not thread-safe.</remarks>
+    /// <remarks>Each call creates an independent generation context and can run concurrently.</remarks>
     public static PairingGenerationResult Pair(
         PairParameters pp,
         List<Player> orderedPlayers,
@@ -86,41 +92,31 @@ public static class Generator
             orderedPlayers = [.. orderedPlayers, byePlayer];
         }
 
-        // Set PairParameters to static fields
-        // Not thread safe, use Generator class in a single thread context
-        _round = pp.Round;
-        _avoidSameCityPairing = pp.AvoidSameCityPairing;
-        _handicapBasedMm = pp.HandicapBasedMm;
-        _handicapMaxNine = pp.HandicapMaxNine;
-        _handicapReduction = pp.HandicapReduction;
-        _topGroupPairingMethod = pp.TopGroupPairingMethod;
-        _pairingMethod = pp.PairingMethod;
-        _additionMethod = pp.AdditionMethod;
+        GenerationContext context = new(pp, allowRematches);
 
-        Debug.WriteLine("\nCurrentRound: " + _round.RoundIndex);
-        Debug.WriteLine("\nPairingMethod: " + _pairingMethod);
-        Debug.WriteLine("\nAdditionMethod: " + _additionMethod);
+        Debug.WriteLine("\nCurrentRound: " + context.Round.RoundIndex);
+        Debug.WriteLine("\nPairingMethod: " + context.PairingMethod);
+        Debug.WriteLine("\nAdditionMethod: " + context.AdditionMethod);
 
-        _allowRematches = allowRematches;
-        if (_allowRematches)
+        if (context.AllowRematches)
             Debug.WriteLine("\nPairing with rematches allowed");
 
-        return RunPairing(orderedPlayers);
+        return RunPairing(context, orderedPlayers);
     }
 
-    private static PairingGenerationResult RunPairing(List<Player> orderedPlayers)
+    private static PairingGenerationResult RunPairing(GenerationContext context, List<Player> orderedPlayers)
     {
         List<PlayerWrapper> players = [.. orderedPlayers.Select(p => new PlayerWrapper(p) {
-            PairingBalancer = p.CalculatePairingBalancer(_round!.RoundIndex)
+            PairingBalancer = p.CalculatePairingBalancer(context.Round.RoundIndex)
         })];
         Debug.WriteLine("\nOrdered players: ");
         PrintPlayers(players);
 
-        FailedOddGroups.Clear();
-        return MakePairing(players);
+        context.FailedOddGroups.Clear();
+        return MakePairing(context, players);
     }
 
-    private static PairingGenerationResult MakePairing(List<PlayerWrapper> players)
+    private static PairingGenerationResult MakePairing(GenerationContext context, List<PlayerWrapper> players)
     {
         List<Match> pairings = [];
 
@@ -129,7 +125,7 @@ public static class Generator
         {
             List<PlayerWrapper> notPaired = [.. players.Where(w => !w.IsPaired)];
 
-            if (TryOptimizeOddGroup(pairings, notPaired)) continue;
+            if (TryOptimizeOddGroup(context, pairings, notPaired)) continue;
 
             if (notPaired.Count == 0) break;
             PlayerWrapper wrapper = notPaired[0];
@@ -145,10 +141,10 @@ public static class Generator
                 .Where(w => !wrapper.TemporaryForbiddenPairing.Contains(w.Player))
                 .Where(w => !wrapper.ForbiddenPairing.Contains(w.Player))];
 
-            if (TryPairExactMatch(pairings, wrapper, opponents)) continue;
-            if (TryPairCloseMatch(pairings, wrapper, opponents)) continue;
-            if (TryPairNextAvailable(pairings, wrapper, opponents)) continue;
-            if (_allowRematches && TryPairRematch(pairings, wrapper, notPaired)) continue;
+            if (TryPairExactMatch(context, pairings, wrapper, opponents)) continue;
+            if (TryPairCloseMatch(context, pairings, wrapper, opponents)) continue;
+            if (TryPairNextAvailable(context, pairings, wrapper, opponents)) continue;
+            if (context.AllowRematches && TryPairRematch(context, pairings, wrapper, notPaired)) continue;
             if (TryRemoveLastPairing(pairings, wrapper)) continue;
 
             return PairingGenerationResult.NoValidPairing();
@@ -156,10 +152,11 @@ public static class Generator
 
         return pairings.Count == 0
             ? PairingGenerationResult.NoValidPairing()
-            : PairingGenerationResult.Succeeded(pairings, _round!.RoundIndex);
+            : PairingGenerationResult.Succeeded(pairings, context.Round.RoundIndex);
     }
 
     private static bool TryOptimizeOddGroup(
+        GenerationContext context,
         List<Match> pairings,
         List<PlayerWrapper> pool)
     {
@@ -168,7 +165,7 @@ public static class Generator
         if (group is null || group.Count == 1 || group.Count % 2 == 0) return false;
 
         string key = string.Join(",", group.Select(w => w.Player.Guid).Order());
-        if (FailedOddGroups.Contains(key)) return false;
+        if (context.FailedOddGroups.Contains(key)) return false;
 
         List<PlayerWrapper>? nextGroup = TryGetGroupOrDefault(pool, 1);
 
@@ -189,7 +186,7 @@ public static class Generator
 
             while (candidates.Count > 0)
             {
-                PlayerWrapper wrapper = _pairingMethod switch
+                PlayerWrapper wrapper = context.PairingMethod switch
                 {
                     PairingMethod.Strongest => candidates.First(),
                     PairingMethod.Weakest => candidates.Last(),
@@ -206,7 +203,7 @@ public static class Generator
                         TemporaryForbiddenPairing = [.. w.TemporaryForbiddenPairing]
                     })];
 
-                if (MakePairing(tmp).Status != PairingGenerationStatus.Success) continue;
+                if (MakePairing(context, tmp).Status != PairingGenerationStatus.Success) continue;
 
                 List<PlayerWrapper> opponents = [.. pool
                     .Where(w => !w.Equals(wrapper))
@@ -214,15 +211,16 @@ public static class Generator
                     .Where(w => !wrapper.TemporaryForbiddenPairing.Contains(w.Player))
                     .Where(w => !wrapper.ForbiddenPairing.Contains(w.Player))];
 
-                if (TryPairCloseMatch(pairings, wrapper, opponents)) return true;
+                if (TryPairCloseMatch(context, pairings, wrapper, opponents)) return true;
             }
         }
 
-        FailedOddGroups.Add(key);
+        context.FailedOddGroups.Add(key);
         return false;
     }
 
     private static bool TryPairExactMatch(
+        GenerationContext context,
         List<Match> pairings,
         PlayerWrapper wrapper,
         List<PlayerWrapper> opponents)
@@ -231,15 +229,16 @@ public static class Generator
 
         if (pool.Count == 0) return false;
 
-        if (_avoidSameCityPairing && _round!.RoundIndex < 2)
+        if (context.AvoidSameCityPairing && context.Round.RoundIndex < 2)
             pool = TryAvoidSameClub(wrapper, pool);
 
-        PlayerWrapper opponent = OpponentSelection(_pairingMethod, pool);
+        PlayerWrapper opponent = OpponentSelection(context.PairingMethod, pool);
 
         return PairPlayers(pairings, wrapper, opponent);
     }
 
     private static bool TryPairCloseMatch(
+        GenerationContext context,
         List<Match> pairings,
         PlayerWrapper wrapper,
         List<PlayerWrapper> opponents)
@@ -253,15 +252,16 @@ public static class Generator
         // Try to pair lowest pairing balancer first
         pool = TryGetMinMetric(pool, w => w.PairingBalancer);
 
-        if (_avoidSameCityPairing && _round!.RoundIndex < 2)
+        if (context.AvoidSameCityPairing && context.Round.RoundIndex < 2)
             pool = TryAvoidSameClub(wrapper, pool);
 
-        PlayerWrapper opponent = OpponentSelection(_additionMethod, pool);
+        PlayerWrapper opponent = OpponentSelection(context.AdditionMethod, pool);
 
         return PairPlayers(pairings, wrapper, opponent);
     }
 
     private static bool TryPairNextAvailable(
+        GenerationContext context,
         List<Match> pairings,
         PlayerWrapper wrapper,
         List<PlayerWrapper> opponents)
@@ -274,19 +274,20 @@ public static class Generator
         pool = TryGetMinMetric(pool, w => Utils.CalculateHandicap(
                 wrapper.Player,
                 w.Player,
-                _handicapReduction,
-                _handicapBasedMm,
-                _handicapMaxNine));
+                context.HandicapReduction,
+                context.HandicapBasedMm,
+                context.HandicapMaxNine));
 
-        if (_avoidSameCityPairing && _round!.RoundIndex < 2)
+        if (context.AvoidSameCityPairing && context.Round.RoundIndex < 2)
             pool = TryAvoidSameClub(wrapper, pool);
 
-        PlayerWrapper opponent = OpponentSelection(_additionMethod, pool);
+        PlayerWrapper opponent = OpponentSelection(context.AdditionMethod, pool);
 
         return PairPlayers(pairings, wrapper, opponent);
     }
 
     private static bool TryPairRematch(
+        GenerationContext context,
         List<Match> pairings,
         PlayerWrapper wrapper,
         List<PlayerWrapper> notPaired)
@@ -302,11 +303,11 @@ public static class Generator
         pool = TryGetMinMetric(pool, w => Utils.CalculateHandicap(
             wrapper.Player,
             w.Player,
-            _handicapReduction,
-            _handicapBasedMm,
-            _handicapMaxNine));
+            context.HandicapReduction,
+            context.HandicapBasedMm,
+            context.HandicapMaxNine));
 
-        PlayerWrapper opponent = OpponentSelection(_additionMethod, pool);
+        PlayerWrapper opponent = OpponentSelection(context.AdditionMethod, pool);
 
         Debug.WriteLine("\nRematch used: ");
         return PairPlayers(pairings, wrapper, opponent);
