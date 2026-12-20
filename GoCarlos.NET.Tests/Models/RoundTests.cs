@@ -597,6 +597,94 @@ public class RoundTests
     }
 
     [Fact]
+    public void ResetBoardNumbers_ByePairingsAreLastAndExistingNumbersAreReplaced()
+    {
+        var regular = new Pairing(
+            new Player { Place = 1, Rating = 1800 },
+            new Player { Place = 2, Rating = 1700 }, 0, "", 0)
+        { BoardNumber = 20 };
+        var bye = new Player { Group = Group.Bye, Place = 1 };
+        var byePairing = new Pairing(new Player { Place = 3 }, bye, 0, "BYE", 0) { BoardNumber = 1 };
+        var round = new Round(0) { Pairings = [byePairing, regular] };
+
+        round.ResetBoardNumbers();
+
+        Assert.Equal(1, regular.BoardNumber);
+        Assert.Equal(2, byePairing.BoardNumber);
+    }
+
+    [Fact]
+    public void ResetBoardNumbers_RatingBreaksTiesInPlaceOrder()
+    {
+        var higherRating = new Pairing(
+            new Player { Place = 1, Rating = 1900 },
+            new Player { Place = 2, Rating = 1600 }, 0, "", 0);
+        var lowerRating = new Pairing(
+            new Player { Place = 1, Rating = 1800 },
+            new Player { Place = 2, Rating = 1500 }, 0, "", 0);
+        var round = new Round(0) { Pairings = [lowerRating, higherRating] };
+
+        round.ResetBoardNumbers();
+
+        Assert.Equal(1, higherRating.BoardNumber);
+        Assert.Equal(2, lowerRating.BoardNumber);
+    }
+
+    [Fact]
+    public void ResetBoardNumbers_EmptyRoundDoesNotAssignAnyBoards()
+    {
+        var round = new Round(0);
+
+        round.ResetBoardNumbers();
+
+        Assert.Empty(round.Pairings);
+    }
+
+    [Fact]
+    public void ResetBoardNumbers_SortsByPlace()
+    {
+        var firstByPlace = new Pairing(
+            new Player { Place = 1 },
+            new Player { Place = 8 },
+            0, "", 0);
+
+        var secondByRating = new Pairing(
+            new Player { Place = 7 },
+            new Player { Place = 2 },
+            0, "", 0);
+
+        var thirdByRating = new Pairing(
+            new Player { Place = 3 },
+            new Player { Place = 6 },
+            0, "", 0);
+
+        var fourthByPlace = new Pairing(
+            new Player { Place = 4 },
+            new Player { Place = 5 },
+            0, "", 0);
+
+        var expectedOrder = new[]
+        {
+            firstByPlace,
+            secondByRating,
+            thirdByRating,
+            fourthByPlace
+        };
+        var round = new Round(0);
+
+        foreach (Pairing pairing in expectedOrder)
+        {
+            pairing.BoardNumber = 99;
+            round.Pairings.Add(pairing);
+        }
+
+        round.ResetBoardNumbers();
+
+        Assert.Equal(expectedOrder, round.Pairings.OrderBy(p => p.BoardNumber));
+        Assert.Equal([1, 2, 3, 4], expectedOrder.Select(p => p.BoardNumber));
+    }
+
+    [Fact]
     public void RoundEquality_UsesRoundNumberAndSupportsNull()
     {
         var first = new Round(3);

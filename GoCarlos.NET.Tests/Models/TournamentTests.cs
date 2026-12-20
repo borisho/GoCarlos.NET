@@ -546,50 +546,6 @@ public class TournamentTests
         Assert.False(third.SharedPlace);
     }
 
-    [Fact]
-    public void ResetBoardNumbers_ByePairingsAreLastAndExistingNumbersAreReplaced()
-    {
-        var regular = new Pairing(
-            new Player { Place = 1, Rating = 1800 },
-            new Player { Place = 2, Rating = 1700 }, 0, "", 0)
-        { BoardNumber = 20 };
-        var bye = new Player { Group = Group.Bye, Place = 1 };
-        var byePairing = new Pairing(new Player { Place = 3 }, bye, 0, "BYE", 0) { BoardNumber = 1 };
-        tournament.Rounds[0].Pairings = [byePairing, regular];
-
-        tournament.ResetBoardNumbers();
-
-        Assert.Equal(1, regular.BoardNumber);
-        Assert.Equal(2, byePairing.BoardNumber);
-    }
-
-    [Fact]
-    public void ResetBoardNumbers_RatingBreaksTiesInPlaceOrder()
-    {
-        var higherRating = new Pairing(
-            new Player { Place = 1, Rating = 1900 },
-            new Player { Place = 2, Rating = 1600 }, 0, "", 0);
-        var lowerRating = new Pairing(
-            new Player { Place = 1, Rating = 1800 },
-            new Player { Place = 2, Rating = 1500 }, 0, "", 0);
-        tournament.Rounds[0].Pairings = [lowerRating, higherRating];
-
-        tournament.ResetBoardNumbers();
-
-        Assert.Equal(1, higherRating.BoardNumber);
-        Assert.Equal(2, lowerRating.BoardNumber);
-    }
-
-    [Fact]
-    public void ResetBoardNumbers_EmptyRoundDoesNotAssignAnyBoards()
-    {
-        tournament.Rounds[0].Pairings.Clear();
-
-        tournament.ResetBoardNumbers();
-
-        Assert.Empty(tournament.Rounds[0].Pairings);
-    }
-
     private static CriteriaSettings CreateMcMahonCriteria()
     {
         return new CriteriaSettings(
@@ -600,51 +556,6 @@ public class TournamentTests
             CriteriaSettings.AllCriteriaDict[CriteriaType.NUL],
             CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]
         ]);
-    }
-
-    [Fact]
-    public void ResetBoardNumbers_SortsByPlace()
-    {
-        var firstByPlace = new Pairing(
-            new Player { Place = 1 },
-            new Player { Place = 8 },
-            0, "", 0);
-
-        var secondByRating = new Pairing(
-            new Player { Place = 7 },
-            new Player { Place = 2 },
-            0, "", 0);
-
-        var thirdByRating = new Pairing(
-            new Player { Place = 3 },
-            new Player { Place = 6 },
-            0, "", 0);
-
-        var fourthByPlace = new Pairing(
-            new Player { Place = 4 },
-            new Player { Place = 5 },
-            0, "", 0);
-
-        var expectedOrder = new[]
-        {
-            firstByPlace,
-            secondByRating,
-            thirdByRating,
-            fourthByPlace
-        };
-
-        List<Pairing> pairings = tournament.Rounds[0].Pairings;
-
-        foreach (var pairing in expectedOrder)
-        {
-            pairing.BoardNumber = 99;
-            pairings.Add(pairing);
-        }
-
-        tournament.ResetBoardNumbers();
-
-        Assert.Equal(expectedOrder, pairings.OrderBy(p => p.BoardNumber));
-        Assert.Equal([1, 2, 3, 4], expectedOrder.Select(p => p.BoardNumber));
     }
 
     [Fact]

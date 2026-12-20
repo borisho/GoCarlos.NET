@@ -213,7 +213,7 @@ public sealed partial class PairingListViewModel : ObservableObject
             foreach ((PlayerWrapper p1, PlayerWrapper p2) in pairings)
                 _ = currentRound.AddPairing(p1.Player, p2.Player, 9, true, true);
 
-            tournament.ResetBoardNumbers();
+            currentRound.ResetBoardNumbers();
             _refreshCurrentRound();
         }
         catch (Exception ex)
@@ -307,7 +307,7 @@ public sealed partial class PairingListViewModel : ObservableObject
                     tournament.HandicapBasedMm,
                     tournament.HandicapMaxNine);
 
-            tournament.ResetBoardNumbers();
+            currentRound.ResetBoardNumbers();
             _refreshCurrentRound();
 
             if (result.Rematches.Count > 0)
@@ -410,7 +410,7 @@ public sealed partial class PairingListViewModel : ObservableObject
         (bool removed, _) = round.RemovePairing(pairing.Pairing);
         if (!removed) return;
 
-        tournament.ResetBoardNumbers();
+        round.ResetBoardNumbers();
         _refreshCurrentRound();
     }
 
