@@ -384,6 +384,7 @@ public sealed partial class PairingListViewModel : ObservableObject
         foreach (Pairing p in round.Pairings.ToList())
             round.RemovePairing(p);
 
+        round.ResetBoardNumbers();
         _refreshCurrentRound();
     }
 
