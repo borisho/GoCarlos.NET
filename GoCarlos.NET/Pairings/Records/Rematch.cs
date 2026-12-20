@@ -14,10 +14,9 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Pairings;
 using System.Collections.Generic;
 
-namespace GoCarlos.NET.Models.Records;
+namespace GoCarlos.NET.Pairings.Records;
 
 public sealed record Rematch(
     PlayerWrapper P1,

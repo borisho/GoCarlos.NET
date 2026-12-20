@@ -15,7 +15,6 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
-using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.ViewModels;
 using Newtonsoft.Json;
@@ -46,11 +45,11 @@ public class PlayerWindowViewModelTests
             },
         };
 
-        PlayerEventArgs? result = null;
+        Player? result = null;
         int closeRequests = 0;
         viewModel.TryAddPlayer = player =>
         {
-            result = new PlayerEventArgs(player);
+            result = player;
             return true;
         };
         viewModel.CloseRequested += OnCloseRequested;
@@ -58,8 +57,8 @@ public class PlayerWindowViewModelTests
         viewModel.AddPlayerCommand.Execute(null);
 
         Assert.NotNull(result);
-        Assert.Equal("Test", result.Player.Data.Name);
-        Assert.Equal("Player", result.Player.Data.Last_Name);
+        Assert.Equal("Test", result.Data.Name);
+        Assert.Equal("Player", result.Data.Last_Name);
         Assert.Equal(1, closeRequests);
 
         viewModel.CloseRequested -= OnCloseRequested;

@@ -14,16 +14,8 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Models.Enums;
+namespace GoCarlos.NET.ViewModels.Records;
 
-namespace GoCarlos.NET.Models.Records;
-
-public record class PairParameters(
-    Round Round,
-    bool AvoidSameCityPairing,
-    int HandicapReduction,
-    bool HandicapBasedMm,
-    bool HandicapMaxNine,
-    PairingMethod TopGroupPairingMethod,
-    PairingMethod PairingMethod,
-    PairingMethod AdditionMethod);
+public sealed record NormalizedRounds(
+    sbyte NumberOfRounds,
+    string? Warning);

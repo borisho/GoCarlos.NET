@@ -18,7 +18,7 @@ using GoCarlos.NET.Models.Enums;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace GoCarlos.NET.Models.Records;
+namespace GoCarlos.NET.Pairings.Records;
 
 public sealed record PairingGenerationResult
 {
