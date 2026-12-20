@@ -44,9 +44,6 @@ public sealed record PairingGenerationResult
     public static PairingGenerationResult NoValidPairing()
         => new(PairingGenerationStatus.NoValidPairing, []);
 
-    public static PairingGenerationResult Cancelled()
-        => new(PairingGenerationStatus.Cancelled, []);
-
     public static PairingGenerationResult ByeAlreadyAssigned()
         => new(PairingGenerationStatus.ByeAlreadyAssigned, []);
 

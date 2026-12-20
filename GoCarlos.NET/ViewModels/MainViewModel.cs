@@ -111,6 +111,7 @@ public partial class MainViewModel : ObservableObject
                 TournamentChangeType.CriteriaChanged
                 | TournamentChangeType.PairingsChanged),
             message => notificationService.ShowError(message, "Chyba párovania!"),
+            notificationService.Confirm,
             message => notificationService.ShowWarning(message, "Opakované zápasy"));
 
         _roundViewModel = new RoundViewModel(_tournamentState, RefreshRound);

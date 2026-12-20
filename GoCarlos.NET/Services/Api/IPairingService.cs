@@ -41,17 +41,21 @@ public interface IPairingService
     /// The BYE player. When provided and the number of <paramref name="players"/> is odd,
     /// it is added to the end of the list before pairing.
     /// </param>
+    /// <param name="allowRematches">
+    /// Set to <see langword="true"/> to permit pairing players who have met before.
+    /// </param>
     /// <returns>
     /// A result with <see cref="Models.Enums.PairingGenerationStatus.Success"/> and the pairings,
     /// <see cref="Models.Enums.PairingGenerationStatus.NoValidPairing"/> when no valid pairing exists
-    /// (including an empty player list), <see cref="Models.Enums.PairingGenerationStatus.ByeAlreadyAssigned"/>
-    /// when the number of players is odd and the BYE player is already paired in the round,
-    /// or <see cref="Models.Enums.PairingGenerationStatus.Cancelled"/> 
-    /// when no pairing without rematches exists and the user declines to allow rematches.
-    /// <see cref="PairingGenerationResult.Rematches"/> lists the rematches used
-    /// when the user allows to pair players who already played each other.
+    /// (including an empty player list), or <see cref="Models.Enums.PairingGenerationStatus.ByeAlreadyAssigned"/>
+    /// when the number of players is odd and the BYE player is already paired in the round.
+    /// <see cref="PairingGenerationResult.Rematches"/> lists the rematches used when rematches are allowed.
     /// </returns>
-    PairingGenerationResult Generate(PairParameters parameters, List<Player> players, Player? byePlayer = null);
+    PairingGenerationResult Generate(
+        PairParameters parameters,
+        List<Player> players,
+        Player? byePlayer = null,
+        bool allowRematches = false);
 
     /// <summary>
     /// Pairs the players using the original GoCarlos (MSR) algorithm.

@@ -161,29 +161,10 @@ public class GeneratorTests
         Assert.Empty(result.Pairings);
     }
 
-    // 4. Two-player collision
-
-    [Theory]
-    [InlineData(true, PairingGenerationStatus.Success)]
-    [InlineData(false, PairingGenerationStatus.Cancelled)]
-    public void Pair_TwoPlayersWhoAlreadyPlayed_AsksForConfirmation(bool confirm, PairingGenerationStatus expected)
-    {
-        Player a = P("A", 5), b = P("B", 5);
-        PlayedBefore(a, b);
-        int asked = 0;
-
-        PairingGenerationResult result = Generator.Pair(
-            Params(new Round(1), PairingMethod.Strongest, PairingMethod.Strongest), [a, b],
-            confirmCollision: (_, _) => { asked++; return confirm; });
-
-        Assert.Equal(1, asked);
-        Assert.Equal(expected, result.Status);
-        if (confirm) AssertPairs(result, (a, b));
-        else Assert.Empty(result.Pairings);
-    }
+    // 4. Rematch option
 
     [Fact]
-    public void Pair_TwoPlayersWhoAlreadyPlayed_WithoutCallback_ReturnsNoValidPairing()
+    public void Pair_TwoPlayersWhoAlreadyPlayed_WithoutRematches_ReturnsNoValidPairing()
     {
         Player a = P("A", 5), b = P("B", 5);
         PlayedBefore(a, b);
@@ -192,56 +173,50 @@ public class GeneratorTests
             Params(new Round(1), PairingMethod.Strongest, PairingMethod.Strongest), [a, b]);
 
         Assert.Equal(PairingGenerationStatus.NoValidPairing, result.Status);
+        Assert.Empty(result.Pairings);
     }
 
-    // 4b. Rematch fallback
+    [Fact]
+    public void Pair_TwoPlayersWhoAlreadyPlayed_WithRematchesAllowed_ReturnsSuccess()
+    {
+        Player a = P("A", 5), b = P("B", 5);
+        PlayedBefore(a, b);
+
+        PairingGenerationResult result = Generator.Pair(
+            Params(new Round(1), PairingMethod.Strongest, PairingMethod.Strongest), [a, b],
+            allowRematches: true);
+
+        AssertValid(result, [a, b], allowRematches: true);
+        Assert.Single(result.Rematches);
+    }
 
     [Fact]
-    public void Pair_ValidPairingExists_DoesNotAskForRematches()
+    public void Pair_ValidPairingExists_WithRematchesAllowed_UsesValidPairing()
     {
         Player a = P("A", 5), b = P("B", 5), c = P("C", 5), d = P("D", 5);
         PlayedBefore(a, b);
-        int asked = 0;
 
         PairingGenerationResult result = Generator.Pair(
             Params(new Round(1), PairingMethod.Strongest, PairingMethod.Strongest), [a, b, c, d],
-            confirmCollision: (_, _) => { asked++; return true; });
+            allowRematches: true);
 
-        Assert.Equal(0, asked);
-        AssertValid(result, [a, b, c, d]);
+        AssertValid(result, [a, b, c, d], allowRematches: true);
         Assert.Empty(result.Rematches);
     }
 
     [Fact]
-    public void Pair_EveryoneAlreadyPlayed_UserConfirms_PairsWithRematches()
+    public void Pair_EveryoneAlreadyPlayed_WithRematchesAllowed_PairsWithRematches()
     {
         Player a = P("A", 5), b = P("B", 5), c = P("C", 5), d = P("D", 5);
         PlayedBefore(a, b); PlayedBefore(a, c); PlayedBefore(a, d);
         PlayedBefore(b, c); PlayedBefore(b, d); PlayedBefore(c, d);
-        int asked = 0;
 
         PairingGenerationResult result = Generator.Pair(
             Params(new Round(3), PairingMethod.Strongest, PairingMethod.Strongest), [a, b, c, d],
-            confirmCollision: (_, _) => { asked++; return true; });
+            allowRematches: true);
 
-        Assert.Equal(1, asked);
         AssertValid(result, [a, b, c, d], allowRematches: true);
         Assert.Equal(2, result.Rematches.Count);
-    }
-
-    [Fact]
-    public void Pair_EveryoneAlreadyPlayed_UserDeclines_IsCancelled()
-    {
-        Player a = P("A", 5), b = P("B", 5), c = P("C", 5), d = P("D", 5);
-        PlayedBefore(a, b); PlayedBefore(a, c); PlayedBefore(a, d);
-        PlayedBefore(b, c); PlayedBefore(b, d); PlayedBefore(c, d);
-
-        PairingGenerationResult result = Generator.Pair(
-            Params(new Round(3), PairingMethod.Strongest, PairingMethod.Strongest), [a, b, c, d],
-            confirmCollision: (_, _) => false);
-
-        Assert.Equal(PairingGenerationStatus.Cancelled, result.Status);
-        Assert.Empty(result.Pairings);
     }
 
     [Fact]
@@ -252,7 +227,7 @@ public class GeneratorTests
 
         PairingGenerationResult result = Generator.Pair(
             Params(new Round(3), PairingMethod.Strongest, PairingMethod.Strongest), [a, b, c, d],
-            confirmCollision: (_, _) => true);
+            allowRematches: true);
 
         AssertValid(result, [a, b, c, d], allowRematches: true);
         var rematch = Assert.Single(result.Rematches);
@@ -268,7 +243,7 @@ public class GeneratorTests
 
         PairingGenerationResult result = Generator.Pair(
             Params(new Round(4), PairingMethod.Strongest, PairingMethod.Strongest), [a, b, c, d],
-            confirmCollision: (_, _) => true);
+            allowRematches: true);
 
         AssertValid(result, [a, b, c, d], allowRematches: true);
         AssertPairs(result, (a, c), (b, d));
@@ -283,7 +258,7 @@ public class GeneratorTests
 
         PairingGenerationResult result = Generator.Pair(
             Params(new Round(3), PairingMethod.Strongest, PairingMethod.Strongest), [a, b],
-            confirmCollision: (_, _) => true);
+            allowRematches: true);
 
         Rematch rematch = Assert.Single(result.Rematches);
         Assert.Equal([0, 2], rematch.PreviousRounds);
@@ -341,17 +316,14 @@ public class GeneratorTests
     }
 
     [Fact]
-    public void Pair_OddTopGroupTrial_DoesNotAskUser()
+    public void Pair_OddTopGroupTrial_AvoidsPreviousOpponents()
     {
         Player a = P("A", 2), b = P("B", 2), c = P("C", 2), d = P("D", 1);
-        PlayedBefore(b, c); // trial pairing B-C inside the top group must not open a dialog
-        int asked = 0;
+        PlayedBefore(b, c); // trial pairing B-C inside the top group must be rejected
 
         PairingGenerationResult result = Generator.Pair(
-            Params(new Round(1), PairingMethod.Strongest, PairingMethod.Strongest), [a, b, c, d],
-            confirmCollision: (_, _) => { asked++; return true; });
+            Params(new Round(1), PairingMethod.Strongest, PairingMethod.Strongest), [a, b, c, d]);
 
-        Assert.Equal(0, asked);
         AssertValid(result, [a, b, c, d]);
         AssertPairs(result, (b, d), (a, c));
     }

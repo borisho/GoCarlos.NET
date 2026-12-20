@@ -103,12 +103,16 @@ public class PairingListViewModelTests
         TournamentState state = new(tournament);
         List<string> warnings = [];
         int confirmationCount = 0;
+        string? confirmationMessage = null;
+        string? confirmationTitle = null;
         PairingListViewModel viewModel = CreateViewModel(
             state,
             showPairingWarning: warnings.Add,
-            confirm: (_, _) =>
+            confirm: (message, title) =>
             {
                 confirmationCount++;
+                confirmationMessage = message;
+                confirmationTitle = title;
                 return true;
             });
 
@@ -125,6 +129,8 @@ public class PairingListViewModelTests
         viewModel.MakePairingsCommand.Execute(null);
 
         Assert.Equal(1, confirmationCount);
+        Assert.Equal("Hráči Black Alice a White Bob už proti sebe hrali!\nNapriek tomu ich spárovať?", confirmationMessage);
+        Assert.Equal("Kolízia pri párovaní!", confirmationTitle);
         Assert.Single(tournament.Rounds[1].Pairings);
         string warning = Assert.Single(warnings);
         Assert.StartsWith("Hráči ktorý už spolu hrali:", warning);
@@ -175,7 +181,11 @@ public class PairingListViewModelTests
         Tournament tournament = new(2);
         TournamentState state = new(tournament);
         List<string> warnings = [];
-        PairingListViewModel viewModel = CreateViewModel(state, showPairingWarning: warnings.Add);
+        int confirmationCount = 0;
+        PairingListViewModel viewModel = CreateViewModel(
+            state,
+            showPairingWarning: warnings.Add,
+            confirm: (_, _) => { confirmationCount++; return true; });
 
         Player[] players = [CreatePlayer("A", "A"), CreatePlayer("B", "B"), CreatePlayer("C", "C"), CreatePlayer("D", "D")];
         foreach (Player player in players)
@@ -191,6 +201,7 @@ public class PairingListViewModelTests
         viewModel.MakePairingsCommand.Execute(null);
 
         Assert.Equal(2, tournament.Rounds[1].Pairings.Count);
+        Assert.Equal(0, confirmationCount);
         Assert.Empty(warnings);
     }
 
@@ -353,11 +364,11 @@ public class PairingListViewModelTests
     {
         PairingListViewModel? viewModel = null;
         TestDialogService service = new();
-        TestNotificationService notifications = new() { OnConfirm = confirm };
 
-        viewModel = new(state, new PairingService(notifications), service,
+        viewModel = new(state, new PairingService(), service,
             () => viewModel!.RefreshCollection(state.Tournament.Rounds[state.Tournament.CurrentRound]),
             showPairingError ?? (_ => { }),
+            confirm ?? ((_, _) => false),
             showPairingWarning);
 
         return viewModel;

@@ -40,7 +40,6 @@ public static class Generator
     private static PairingMethod _pairingMethod;
     private static PairingMethod _additionMethod;
 
-    private static Func<string, string, bool>? _confirmCollision;
     private static bool _allowRematches;
 
     /// <summary>
@@ -52,25 +51,20 @@ public static class Generator
     /// An optional bye player to add when <paramref name="orderedPlayers"/> has an odd count.
     /// The player is added only if not already present.
     /// </param>
-    /// <param name="confirmCollision">
-    /// An optional callback used when no pairing can be made without rematches. It receives a
-    /// confirmation message and title; return <see langword="true"/> to retry with rematches
-    /// allowed, or <see langword="false"/> to cancel generation.
+    /// <param name="allowRematches">
+    /// <see langword="true"/> to permit pairing players who have met before; otherwise, repeated opponents are avoided.
     /// </param>
     /// <returns>
     /// The generation status and any pairings. The status indicates success, that no valid
-    /// pairing could be made, that generation was cancelled, or that the bye player was
-    /// already assigned in the round.
+    /// pairing could be made, or that the bye player was already assigned in the round.
     /// </returns>
     /// <remarks>This method uses shared static state and is not thread-safe.</remarks>
     public static PairingGenerationResult Pair(
         PairParameters pp,
         List<Player> orderedPlayers,
         Player? byePlayer = null,
-        Func<string, string, bool>? confirmCollision = null)
+        bool allowRematches = false)
     {
-        _confirmCollision = confirmCollision;
-
         if (orderedPlayers.Count == 0)
         {
             Debug.WriteLine("\nEmpty list no pairing is made");
@@ -107,30 +101,11 @@ public static class Generator
         Debug.WriteLine("\nPairingMethod: " + _pairingMethod);
         Debug.WriteLine("\nAdditionMethod: " + _additionMethod);
 
-        // Attempt to pair with no rematches
-        _allowRematches = false;
-        PairingGenerationResult result = RunPairing(orderedPlayers);
-        if (result.Status != PairingGenerationStatus.NoValidPairing || _confirmCollision is null)
-            return result;
-
-        // Ask the user wether repeated games are acceptable
-        string message = orderedPlayers.Count == 2
-            ? $"Hráči {orderedPlayers[0].FullName} a {orderedPlayers[1].FullName} už proti sebe hrali!\nNapriek tomu ich spárovať?"
-            : "Párovanie bez opakovania zápasov nie je možné.\nNapriek tomu vylosovať párovanie?";
-        if (!_confirmCollision(message, "Kolízia pri párovaní!"))
-            return PairingGenerationResult.Cancelled();
-
-        // Attemp to pair with allowed rematches
-        _allowRematches = true;
-        try
-        {
+        _allowRematches = allowRematches;
+        if (_allowRematches)
             Debug.WriteLine("\nPairing with rematches allowed");
-            return RunPairing(orderedPlayers);
-        }
-        finally
-        {
-            _allowRematches = false;
-        }
+
+        return RunPairing(orderedPlayers);
     }
 
     private static PairingGenerationResult RunPairing(List<Player> orderedPlayers)

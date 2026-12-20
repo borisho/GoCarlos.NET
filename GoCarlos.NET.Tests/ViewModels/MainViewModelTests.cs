@@ -538,7 +538,7 @@ public class MainViewModelTests
         };
 
         TournamentState state = new(new Tournament(5));
-        IPairingService pairingService = new PairingService(notificationService);
+        IPairingService pairingService = new PairingService();
         return new MainViewModel(
             new TournamentExportService(notificationService),
             new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService),
@@ -566,7 +566,7 @@ public class MainViewModelTests
     {
         TestDialogService dialogService = new();
         TestNotificationService notificationService = new();
-        IPairingService pairingService = new PairingService(notificationService);
+        IPairingService pairingService = new PairingService();
         return new MainViewModel(
             exportService,
             new PersistenceViewModel(fileService, new FakeFileDialogService(), state, notificationService),
@@ -592,7 +592,7 @@ public class MainViewModelTests
             new TournamentExportService(notificationService),
             otherPersistence,
             state,
-            new PairingService(notificationService),
+            new PairingService(),
             dialogService,
             notificationService,
             new TestEgdSelectionDialogService(),
