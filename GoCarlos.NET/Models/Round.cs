@@ -37,6 +37,21 @@ public sealed class Round(sbyte roundIndex) : IEquatable<Round?>
 
     public List<Pairing> Pairings { get; set; } = [];
 
+    public void ResetBoardNumbers()
+    {
+        int boardNumber = 1;
+        List<Pairing> orderedPairings = [.. Pairings
+            .OrderBy(p => p.White.Group == Group.Bye)
+            .ThenBy(p => Math.Min(p.Black.Place, p.White.Place))
+            .ThenByDescending(p => Math.Max(p.Black.Rating, p.White.Rating))];
+
+        foreach (Pairing pairing in orderedPairings)
+        {
+            pairing.BoardNumber = boardNumber;
+            boardNumber++;
+        }
+    }
+
     public void AddPlayer(Player player)
     {
         player.RoundsPlaying.Add(roundIndex);

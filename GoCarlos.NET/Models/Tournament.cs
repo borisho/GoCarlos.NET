@@ -150,7 +150,7 @@ public class Tournament()
         AdditionMethod = settings.AdditionMethod;
     }
 
-    public void AddOrRemoveRounds()
+    private void AddOrRemoveRounds()
     {
         if (_rounds.Count > NumberOfRounds)
         {
@@ -184,7 +184,7 @@ public class Tournament()
         ValidateRoundCollection();
     }
 
-    public void ValidateRoundCollection()
+    internal void ValidateRoundCollection()
     {
         if (_rounds.Count != NumberOfRounds)
         {
@@ -331,20 +331,6 @@ public class Tournament()
         }
 
         GetPlayerPlace();
-    }
-
-    public void ResetBoardNumbers()
-    {
-        int boardNumber = 1;
-        List<Pairing> orderedPairings = [.. _rounds[CurrentRound].Pairings.OrderBy(p => p.White.Group == Group.Bye)
-            .ThenBy(p => Math.Min(p.Black.Place, p.White.Place))
-            .ThenByDescending(p => Math.Max(p.Black.Rating, p.White.Rating))];
-
-        foreach (Pairing pairing in orderedPairings)
-        {
-            pairing.BoardNumber = boardNumber;
-            boardNumber++;
-        }
     }
 
     private decimal StartScore(Player player)
