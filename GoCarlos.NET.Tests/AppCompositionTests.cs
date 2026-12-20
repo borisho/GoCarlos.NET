@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
+using GoCarlos.NET.Models;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
@@ -39,6 +40,20 @@ public class AppCompositionTests
         Assert.Same(persistenceViewModel, mainViewModel.Persistence);
         Assert.Same(tournamentState, mainViewModel.TournamentState);
         Assert.Same(tournamentState, persistenceViewModel.TournamentState);
+        Assert.Same(tournamentState.Tournament, mainViewModel.Tournament);
+
+        Player player = new(new EGD_Data
+        {
+            Name = "Test",
+            Last_Name = "Player",
+            Grade = "1d",
+            Gor = "2100",
+        }, 5);
+        mainViewModel.PlayerList.AddPlayer(player);
+        PlayerViewModel playerViewModel = Assert.Single(mainViewModel.PlayerList.Players);
+        Assert.Same(tournamentState, playerViewModel.TournamentState);
+        Assert.Same(tournamentState.Tournament, persistenceViewModel.TournamentState.Tournament);
+
         Assert.IsType<PairingService>(pairingService);
         Assert.Same(pairingService, services.GetRequiredService<IPairingService>());
     }

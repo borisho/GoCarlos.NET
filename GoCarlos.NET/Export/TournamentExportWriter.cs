@@ -42,6 +42,13 @@ public static class TournamentExportWriter
         TextWriter writer,
         TournamentExportInfo tournament,
         IEnumerable<PlayerExportData> playerSource)
+        => WriteWallist(writer, tournament, playerSource, null);
+
+    internal static void WriteWallist(
+        TextWriter writer,
+        TournamentExportInfo tournament,
+        IEnumerable<PlayerExportData> playerSource,
+        DateTime? exportDateTime)
     {
         PlayerExportData[] players = [.. playerSource];
 
@@ -119,7 +126,7 @@ public static class TournamentExportWriter
             writer.Write("\n");
         }
 
-        writer.WriteLine("\nDátum a čas výpisu: {0:F}", DateTime.Now.ToString());
+        writer.WriteLine("\nDátum a čas výpisu: {0:F}", (exportDateTime ?? DateTime.Now).ToString());
     }
 
     /// <summary>
@@ -132,6 +139,13 @@ public static class TournamentExportWriter
         TextWriter writer,
         TournamentExportInfo tournament,
         IEnumerable<PairingExportData> pairingSource)
+        => WritePairings(writer, tournament, pairingSource, null);
+
+    internal static void WritePairings(
+        TextWriter writer,
+        TournamentExportInfo tournament,
+        IEnumerable<PairingExportData> pairingSource,
+        DateTime? exportDateTime)
     {
         PairingExportData[] pairings = [.. pairingSource];
 
@@ -156,7 +170,7 @@ public static class TournamentExportWriter
                 pairing.Handicap);
         }
 
-        writer.WriteLine("\nDátum a čas výpisu: {0:F}", DateTime.Now.ToString());
+        writer.WriteLine("\nDátum a čas výpisu: {0:F}", (exportDateTime ?? DateTime.Now).ToString());
     }
 
     /// <summary>

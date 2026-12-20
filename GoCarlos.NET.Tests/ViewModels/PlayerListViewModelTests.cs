@@ -76,10 +76,32 @@ public class PlayerListViewModelTests
         PlayerListViewModel viewModel = CreateViewModel(state, dialogService: dialogService);
 
         viewModel.AddPlayerWindowCommand.Execute(false);
+        dialogService.PlayerWindowViewModels[0].Data.Name = "First dialog";
         viewModel.AddPlayerWindowCommand.Execute(false);
 
         Assert.Equal(2, dialogService.PlayerWindowViewModels.Count);
         Assert.NotSame(dialogService.PlayerWindowViewModels[0], dialogService.PlayerWindowViewModels[1]);
+        Assert.NotSame(dialogService.PlayerWindowViewModels[0].Data, dialogService.PlayerWindowViewModels[1].Data);
+        Assert.NotEqual("First dialog", dialogService.PlayerWindowViewModels[1].Data.Name);
+    }
+
+    [Fact]
+    public void EditSelectedPlayerCommand_CreatesFreshDialogViewModelEachTime()
+    {
+        TournamentState state = new(new Tournament(2));
+        TestDialogService dialogService = new();
+        PlayerListViewModel viewModel = CreateViewModel(state, dialogService: dialogService);
+        viewModel.AddPlayer(CreatePlayer("Alice", "Player", 2));
+        viewModel.SelectedPlayer = Assert.Single(viewModel.Players);
+
+        viewModel.EditSelectedPlayerCommand.Execute(null);
+        dialogService.PlayerWindowViewModels[0].Data.Name = "Changed only in first dialog";
+        viewModel.EditSelectedPlayerCommand.Execute(null);
+
+        Assert.Equal(2, dialogService.PlayerWindowViewModels.Count);
+        Assert.NotSame(dialogService.PlayerWindowViewModels[0], dialogService.PlayerWindowViewModels[1]);
+        Assert.NotSame(dialogService.PlayerWindowViewModels[0].Data, dialogService.PlayerWindowViewModels[1].Data);
+        Assert.Equal("Alice", dialogService.PlayerWindowViewModels[1].Data.Name);
     }
 
     [Fact]

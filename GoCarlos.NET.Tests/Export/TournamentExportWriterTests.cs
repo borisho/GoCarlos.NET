@@ -17,12 +17,99 @@
 using GoCarlos.NET.Export;
 using GoCarlos.NET.Export.Records;
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.ViewModels;
 
 namespace GoCarlos.NET.Tests.Export;
 
 public class TournamentExportWriterTests
 {
+    [Fact]
+    public void WriteWallist_WritesExactOutput()
+    {
+        TournamentExportInfo tournament = new("Cup", 0, 1, false,
+            [CriteriaType.MMS, CriteriaType.SOS, CriteriaType.SDS, CriteriaType.SSS]);
+        PlayerExportData[] players =
+        [
+            new(1, false, "Alice Smith", "Club A", "1d", 2100, "US", 1, 0, 3,
+                31, 30, 30, 40, 20, "3", "30", "31", "30", "40", "20",
+                ["2+/b", "-", "-", "-", "-", "-", "-", "-", "-", "-"]),
+            new(1, true, "Bob Jones", "Club B", "1d", 2050, "CA", 2, 1, 2,
+                29, 28, 29, 35, 15, "2", "28", "29", "29", "35", "15",
+                ["1-/w", "-", "-", "-", "-", "-", "-", "-", "-", "-"]),
+        ];
+        DateTime exportDateTime = new(2026, 12, 20, 17, 0, 0);
+        StringWriter writer = new() { NewLine = "\n" };
+
+        TournamentExportWriter.WriteWallist(writer, tournament, players, exportDateTime);
+
+        string[] expectedLines =
+        [
+            "Wallist - Pred 1. kolom - Cup",
+            "",
+            $"{"Po",-2} {"Meno",-11} {"Klub",-6} {"Tr",-3} {"Rt",-4} {"1.",-4} {"Bi",-3} {"Pb",-3} {"Body",-4} {"MMX",-3} {"MM",-2} {"SOS",-3} {"SODOS",-5} {"SOSOS",-5} ",
+            $"{1,-2} {"Alice Smith",-11} {"Club A",-6} {"1d",-3} {2100,-4} {"2+/b",-4} {1,-3} {0,-3} {3,-4} {31,-3} {30,-2} {30,-3} {20,-5} {40,-5} ",
+            $"{"",-2} {"Bob Jones",-11} {"Club B",-6} {"1d",-3} {2050,-4} {"1-/w",-4} {2,-3} {1,-3} {2,-4} {29,-3} {28,-2} {29,-3} {15,-5} {35,-5} ",
+            "",
+            $"Dátum a čas výpisu: {exportDateTime}"
+        ];
+
+        Assert.Equal(string.Join("\n", expectedLines) + "\n", writer.ToString());
+    }
+
+    [Fact]
+    public void WritePairings_WritesExactOutput()
+    {
+        TournamentExportInfo tournament = new("Cup", 0, 1, false, []);
+        PairingExportData[] pairings =
+        [new(1, "Smith, Alice (1d)", "Jones, Bob (1d)", "1-0(!)", "2")];
+        DateTime exportDateTime = new(2026, 12, 20, 17, 0, 0);
+        StringWriter writer = new() { NewLine = "\n" };
+
+        TournamentExportWriter.WritePairings(writer, tournament, pairings, exportDateTime);
+
+        string[] expectedLines =
+        [
+            "Párovanie - 1. kolo - Cup",
+            "",
+            $"{"Po",-2} {"Čierny",-17} {"Biely",-15} {"Výsledok",-8} {"He",-2} ",
+            "",
+            $"{1,-2} {"Smith, Alice (1d)",-17} {"Jones, Bob (1d)",-15} {"1-0(!)",-8} {"2",-2} ",
+            "",
+            $"Dátum a čas výpisu: {exportDateTime}"
+        ];
+
+        Assert.Equal(string.Join("\n", expectedLines) + "\n", writer.ToString());
+    }
+
+    [Fact]
+    public void WriteEgd_WritesExactOutput()
+    {
+        TournamentExportInfo tournament = new("Cup", 0, 1, false,
+            [CriteriaType.POV, CriteriaType.MMS, CriteriaType.SOS, CriteriaType.SDS, CriteriaType.SSS]);
+        PlayerExportData[] players =
+        [
+            new(1, false, "Alice Smith", "Club A", "1d", 2100, "US", 1, 0, 3,
+                31, 30, 30, 40, 20, "3", "30", "31", "30", "40", "20",
+                ["2+/b", "-", "-", "-", "-", "-", "-", "-", "-", "-"]),
+            new(2, false, "Bob Jones", "Club B", "1d", 2050, "CA", 2, 1, 2,
+                29, 28, 29, 35, 15, "2", "28", "29", "29", "35", "15",
+                ["1-/w", "-", "-", "-", "-", "-", "-", "-", "-", "-"]),
+        ];
+        StringWriter writer = new() { NewLine = "\n" };
+
+        TournamentExportWriter.WriteEgd(writer, tournament, players);
+
+        string[] expectedLines =
+        [
+            "; EV[Cup]",
+            $"{1,-2} {"Alice Smith",-11} {"1d",-3} {"US",-2} {"Club A",-6} {"3",-1} {"31",-2} {"30",-2} {"30",-2} {"20",-2} {"40",-2} {"2+/b",-4} ",
+            $"{2,-2} {"Bob Jones",-11} {"1d",-3} {"CA",-2} {"Club B",-6} {"2",-1} {"29",-2} {"28",-2} {"29",-2} {"15",-2} {"35",-2} {"1-/w",-4} "
+        ];
+
+        Assert.Equal(string.Join("\n", expectedLines) + "\n", writer.ToString());
+    }
+
     [Fact]
     public void WriteWallist_WritesTournamentHeaderAndPlayersToTextWriter()
     {

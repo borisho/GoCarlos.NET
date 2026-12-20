@@ -303,8 +303,9 @@ public class PairingListViewModelTests
         viewModel.EditPairingResultCommand.Execute(pairing);
 
         Assert.Equal(Result.BLACK_WON, pairing.Pairing.Result);
-        Assert.Same(pairing, viewModel.SelectedPairing);
-        Assert.True(viewModel.EditPairingResultCommand.CanExecute(pairing));
+        Assert.NotSame(pairing, viewModel.SelectedPairing);
+        Assert.Same(pairing.Pairing, viewModel.SelectedPairing?.Pairing);
+        Assert.True(viewModel.EditPairingResultCommand.CanExecute(viewModel.SelectedPairing));
 
         viewModel.SelectedPairing = null;
 
@@ -328,6 +329,30 @@ public class PairingListViewModelTests
         viewModel.EditPairingResultCommand.Execute(byeViewModel);
 
         Assert.Equal(Result.NONE, byeViewModel.Pairing.Result);
+    }
+
+    [Fact]
+    public void EditSelectedPairingCommand_UsesRefreshedViewModelForEachDialog()
+    {
+        TournamentState state = new(new Tournament(2));
+        TestDialogService dialogService = new();
+        PairingListViewModel viewModel = CreateViewModel(state, dialogService: dialogService);
+        Player black = CreatePlayer("Alice", "Black");
+        Player white = CreatePlayer("Bob", "White");
+        state.Tournament.Rounds[0].AddPlayer(black);
+        state.Tournament.Rounds[0].AddPlayer(white);
+        Pairing pairing = Assert.IsType<Pairing>(state.Tournament.Rounds[0].AddPairing(black, white, 0, true, false));
+        viewModel.RefreshCollection(state.Tournament.Rounds[0]);
+        viewModel.SelectedPairing = Assert.Single(viewModel.PairingData.Cast<PairingViewModel>());
+
+        viewModel.EditSelectedPairingCommand.Execute(null);
+        Assert.NotSame(dialogService.PairingViewModels[0], viewModel.SelectedPairing);
+        viewModel.EditSelectedPairingCommand.Execute(null);
+
+        Assert.Equal(2, dialogService.PairingViewModels.Count);
+        Assert.NotSame(dialogService.PairingViewModels[0], dialogService.PairingViewModels[1]);
+        Assert.Same(pairing, dialogService.PairingViewModels[0].Pairing);
+        Assert.Same(pairing, dialogService.PairingViewModels[1].Pairing);
     }
 
     // Deleting pairings
@@ -360,10 +385,11 @@ public class PairingListViewModelTests
         TournamentState state,
         Action<string>? showPairingError = null,
         Action<string>? showPairingWarning = null,
-        Func<string, string, bool>? confirm = null)
+        Func<string, string, bool>? confirm = null,
+        TestDialogService? dialogService = null)
     {
         PairingListViewModel? viewModel = null;
-        TestDialogService service = new();
+        TestDialogService service = dialogService ?? new();
 
         viewModel = new(state, new PairingService(), service,
             () => viewModel!.RefreshCollection(state.Tournament.Rounds[state.Tournament.CurrentRound]),
