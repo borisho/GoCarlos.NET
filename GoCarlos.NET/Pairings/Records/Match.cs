@@ -14,10 +14,6 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using System.Collections.Generic;
+namespace GoCarlos.NET.Pairings.Records;
 
-namespace GoCarlos.NET.Models.Records;
-
-public sealed record SettingsValidationResult(
-    ParsedSettings? Parsed,
-    IReadOnlyList<string> Errors);
+public record Match(PlayerWrapper P1, PlayerWrapper P2);

@@ -15,8 +15,8 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
-using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Pairings;
+using GoCarlos.NET.Pairings.Records;
 using GoCarlos.NET.Services.Api;
 using System;
 using System.Collections.Generic;

@@ -16,7 +16,7 @@
 
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
-using GoCarlos.NET.Models.Records;
+using GoCarlos.NET.ViewModels.Records;
 using System;
 
 namespace GoCarlos.NET.Services.Api;

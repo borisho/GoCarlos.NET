@@ -14,11 +14,11 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-namespace GoCarlos.NET.Models.Records;
+using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
 
-public sealed record ParsedSettings(
-    int NumberOfRounds,
-    int HandicapReduction,
-    decimal SuperGroupGap,
-    decimal TopGroupBar,
-    decimal BottomGroupBar);
+namespace GoCarlos.NET.ViewModels.Records;
+
+public sealed record TournamentStateChangedEventArgs(
+    Tournament Tournament,
+    TournamentChangeType Changes);

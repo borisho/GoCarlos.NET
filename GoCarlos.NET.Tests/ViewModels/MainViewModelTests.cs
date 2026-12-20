@@ -22,6 +22,7 @@ using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.Tests.Services;
 using GoCarlos.NET.ViewModels;
+using GoCarlos.NET.ViewModels.Records;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Reflection;

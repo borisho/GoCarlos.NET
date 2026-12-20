@@ -14,8 +14,12 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Pairings;
+using GoCarlos.NET.Models.Records;
+using System.Collections.Generic;
 
-namespace GoCarlos.NET.Models.Records;
+namespace GoCarlos.NET.ViewModels.Records;
 
-public record Match(PlayerWrapper P1, PlayerWrapper P2);
+public sealed record SettingsBuildResult(
+    TournamentSettings? Settings,
+    IReadOnlyList<string> Errors,
+    string? Warning);

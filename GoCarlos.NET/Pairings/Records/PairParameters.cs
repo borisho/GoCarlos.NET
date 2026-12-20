@@ -14,6 +14,17 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-namespace GoCarlos.NET.Models.Records;
+using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Enums;
 
-public sealed record PlayerEventArgs(Player Player);
+namespace GoCarlos.NET.Pairings.Records;
+
+public record class PairParameters(
+    Round Round,
+    bool AvoidSameCityPairing,
+    int HandicapReduction,
+    bool HandicapBasedMm,
+    bool HandicapMaxNine,
+    PairingMethod TopGroupPairingMethod,
+    PairingMethod PairingMethod,
+    PairingMethod AdditionMethod);
