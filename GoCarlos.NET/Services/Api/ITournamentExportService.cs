@@ -41,7 +41,8 @@ public interface ITournamentExportService
     bool ExportWallist(Tournament tournament, IEnumerable<PlayerViewModel> players);
 
     /// <summary>
-    /// Exports the pairings of the current round, with board numbers, results and handicaps.
+    /// Exports the pairings of the current round, with board numbers and handicaps. Results are included
+    /// only when the tournament is set to count the current round; otherwise each result is exported as none.
     /// </summary>
     /// <param name="tournament">The tournament that supplies the name and the current round.</param>
     /// <param name="pairings">The pairings to export, in board order.</param>

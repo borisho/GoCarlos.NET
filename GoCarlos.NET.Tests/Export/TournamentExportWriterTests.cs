@@ -60,7 +60,7 @@ public class TournamentExportWriterTests
     [Fact]
     public void WritePairings_WritesExactOutput()
     {
-        TournamentExportInfo tournament = new("Cup", 0, 1, false, []);
+        TournamentExportInfo tournament = new("Cup", 0, 1, true, []);
         PairingExportData[] pairings =
         [new(1, "Smith, Alice (1d)", "Jones, Bob (1d)", "1-0(!)", "2")];
         DateTime exportDateTime = new(2026, 12, 20, 17, 0, 0);
@@ -70,7 +70,7 @@ public class TournamentExportWriterTests
 
         string[] expectedLines =
         [
-            "Párovanie - 1. kolo - Cup",
+            "Párovanie - Po 1. kole - Cup",
             "",
             $"{"Po",-2} {"Čierny",-17} {"Biely",-15} {"Výsledok",-8} {"He",-2} ",
             "",
@@ -80,6 +80,22 @@ public class TournamentExportWriterTests
         ];
 
         Assert.Equal(string.Join("\n", expectedLines) + "\n", writer.ToString());
+    }
+
+    [Fact]
+    public void WritePairings_BeforeCurrentRoundOmitsResults()
+    {
+        TournamentExportInfo tournament = new("Cup", 0, 1, false, []);
+        PairingExportData[] pairings =
+        [new(1, "Smith, Alice (1d)", "Jones, Bob (1d)", "1-0(!)", "2")];
+        StringWriter writer = new() { NewLine = "\n" };
+
+        TournamentExportWriter.WritePairings(writer, tournament, pairings, new DateTime(2026, 12, 20, 17, 0, 0));
+
+        string output = writer.ToString();
+        Assert.Contains("Párovanie - Pred 1. kolom - Cup", output);
+        Assert.Contains("?-?", output);
+        Assert.DoesNotContain("1-0(!)", output);
     }
 
     [Fact]
@@ -148,14 +164,14 @@ public class TournamentExportWriterTests
         TournamentExportWriter.WritePairings(
             writer,
             TournamentExportProjector.ProjectTournament(tournament),
-            [TournamentExportProjector.ProjectPairing(new PairingViewModel(pairing))]);
+                [TournamentExportProjector.ProjectPairing(new PairingViewModel(pairing))]);
 
-        string output = writer.ToString();
-        Assert.Contains("Párovanie - 1. kolo - Cup", output);
-        Assert.Contains("Čierny", output);
-        Assert.Contains("Smith, Alice (1d)", output);
-        Assert.Contains("Jones, Bob (1d)", output);
-        Assert.Contains("?-?", output);
+            string output = writer.ToString();
+            Assert.Contains("Párovanie - Pred 1. kolom - Cup", output);
+            Assert.Contains("Čierny", output);
+            Assert.Contains("Smith, Alice (1d)", output);
+            Assert.Contains("Jones, Bob (1d)", output);
+            Assert.Contains("?-?", output);
         Assert.Contains("Dátum a čas výpisu:", output);
     }
 
