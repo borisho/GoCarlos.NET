@@ -20,6 +20,7 @@ using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Persistence;
 using GoCarlos.NET.Services.Impl;
 using Newtonsoft.Json;
+using System.Collections.Specialized;
 
 namespace GoCarlos.NET.Tests.Models;
 
@@ -591,6 +592,64 @@ public class TournamentTests
         Assert.Same(settings.C3, tournament.CriteriaSettings.Criterias[2]);
         Assert.Same(settings.C4, tournament.CriteriaSettings.Criterias[3]);
         Assert.Same(settings.C5, tournament.CriteriaSettings.Criterias[4]);
+    }
+
+    [Fact]
+    public void ApplySettings_ExpandsRoundsAndNotifiesEachCriteriaReplacement()
+    {
+        var criteria = tournament.CriteriaSettings.Criterias;
+        List<(NotifyCollectionChangedAction Action, int Index)> notifications = [];
+        criteria.CollectionChanged += (_, e) => notifications.Add((e.Action, e.NewStartingIndex));
+        var repeated = CriteriaSettings.AllCriteriaDict[CriteriaType.SOS];
+        TournamentSettings settings = TournamentSettings.FromTournament(tournament) with
+        {
+            NumberOfRounds = 5,
+            C1 = repeated,
+            C2 = repeated
+        };
+
+        tournament.ApplySettings(settings);
+
+        Assert.Equal(5, tournament.NumberOfRounds);
+        Assert.Equal(5, tournament.Rounds.Count);
+        Assert.Contains(player, tournament.Rounds[3].Players);
+        Assert.Contains(player, tournament.Rounds[4].Players);
+        Assert.Contains<sbyte>(3, player.RoundsPlaying);
+        Assert.Contains<sbyte>(4, player.RoundsPlaying);
+        Assert.Same(criteria, tournament.CriteriaSettings.Criterias);
+        Assert.Same(repeated, criteria[0]);
+        Assert.Same(repeated, criteria[1]);
+        Assert.Equal(Enumerable.Range(0, 5).Select(i => (NotifyCollectionChangedAction.Replace, i)), notifications);
+    }
+
+    [Fact]
+    public void ApplySettings_ReducingRoundsRemovesResultsAndExpandingDoesNotRestoreThem()
+    {
+        var opponent = new Player { Grade = "1d" };
+        tournament.Players.Add(opponent);
+        Round removedRound = tournament.Rounds[2];
+        removedRound.AddPlayer(player);
+        removedRound.AddPlayer(opponent);
+        Pairing pairing = Assert.IsType<Pairing>(removedRound.AddPairing(player, opponent, 0, false, false));
+        pairing.Result = Result.DRAW;
+        tournament.CurrentRound = 2;
+
+        tournament.ApplySettings(TournamentSettings.FromTournament(tournament) with { NumberOfRounds = 2 });
+
+        Assert.Equal(1, tournament.CurrentRound);
+        Assert.Equal(2, tournament.Rounds.Count);
+        Assert.Empty(removedRound.Pairings);
+        Assert.DoesNotContain<sbyte>(2, player.RoundsPlaying);
+        Assert.DoesNotContain<sbyte>(2, opponent.RoundsPlaying);
+        Assert.False(player.Pairings.ContainsKey(2));
+        Assert.False(opponent.Pairings.ContainsKey(2));
+
+        tournament.ApplySettings(TournamentSettings.FromTournament(tournament) with { NumberOfRounds = 3 });
+
+        Assert.NotSame(removedRound, tournament.Rounds[2]);
+        Assert.Empty(tournament.Rounds[2].Pairings);
+        Assert.Contains(player, tournament.Rounds[2].Players);
+        Assert.Contains(opponent, tournament.Rounds[2].Players);
     }
 
     [Fact]

@@ -52,6 +52,41 @@ public class TournamentSettingsViewModelTests
     }
 
     [Fact]
+    public void ApplySettings_RefreshObservesAppliedSettingsAndRounds()
+    {
+        TournamentState state = new(new Tournament(5));
+        TournamentSettings? observed = null;
+        int observedRoundCount = 0;
+        TournamentSettingsViewModel viewModel = new(
+            state,
+            new TestNotificationService(),
+            new TestDialogService(),
+            () =>
+            {
+                observed = TournamentSettings.FromTournament(state.Tournament);
+                observedRoundCount = state.Tournament.Rounds.Count;
+            });
+        var criterion = CriteriaSettings.AllCriteriaDict[CriteriaType.SSS];
+        TournamentSettings settings = TournamentSettings.FromTournament(state.Tournament) with
+        {
+            Name = "Changed before refresh",
+            NumberOfRounds = 3,
+            HandicapReduction = 4,
+            C1 = criterion,
+            C2 = criterion
+        };
+
+        bool applied = viewModel.ApplySettings(settings);
+
+        Assert.True(applied);
+        Assert.NotNull(observed);
+        Assert.Equal(settings, observed);
+        Assert.Equal(3, observedRoundCount);
+        Assert.Same(criterion, observed.C1);
+        Assert.Same(criterion, observed.C2);
+    }
+
+    [Fact]
     public void ApplySettings_InvalidSettings_ShowsErrorAndDoesNotRefresh()
     {
         TournamentState state = new(new Tournament(5));

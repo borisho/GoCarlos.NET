@@ -46,6 +46,37 @@ public class TournamentPersistenceTests
         Assert.Equal(5, restored.CriteriaSettings.Criterias.Count);
     }
 
+    [Fact]
+    public void SerializeAndDeserialize_AppliedSettingsPreserveRoundsCriteriaAndResult()
+    {
+        Tournament original = CreateTournament();
+        Assert.Single(original.Rounds[1].Pairings).Result = Result.DRAW;
+        Criteria duplicate = CriteriaSettings.AllCriteriaDict[CriteriaType.SOS];
+        TournamentSettings settings = TournamentSettings.FromTournament(original) with
+        {
+            Name = "Applied cup",
+            NumberOfRounds = 3,
+            HandicapReduction = 4,
+            AutomaticTopGroupBar = false,
+            TopGroupBar = 28m,
+            BottomGroupBar = 1m,
+            SuperGroupGap = 3m,
+            C1 = duplicate,
+            C2 = duplicate
+        };
+        original.ApplySettings(settings);
+
+        Tournament restored = TournamentPersistence.Deserialize(TournamentPersistence.Serialize(original));
+
+        Assert.Equal(settings, TournamentSettings.FromTournament(restored));
+        Assert.Equal(3, restored.Rounds.Count);
+        Assert.Equal(1, restored.CurrentRound);
+        Assert.Equal(Result.DRAW, Assert.Single(restored.Rounds[1].Pairings).Result);
+        Assert.Empty(restored.Rounds[2].Pairings);
+        Assert.All(restored.Players, p => Assert.Contains(p, restored.Rounds[2].Players));
+        AssertSamePlayerPairings(original, restored);
+    }
+
     [Theory]
     [InlineData("{")]
     [InlineData("null")]
