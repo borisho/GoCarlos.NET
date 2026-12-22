@@ -365,7 +365,7 @@ public class SettingsViewModelTests
 
         Assert.False(applied);
         Assert.True(viewModel.IsDirty);
-        Assert.Contains(nameof(TournamentSettings.TopGroupBar), Assert.Single(notifications.Errors));
+        Assert.Contains("Top group", Assert.Single(notifications.Errors));
     }
 
     [Fact]

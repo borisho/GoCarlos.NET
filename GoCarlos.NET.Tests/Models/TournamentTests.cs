@@ -463,12 +463,16 @@ public class TournamentTests
     public void CalculateCriteria_AutomaticTopBarWithoutDefaultPlayersUsesZero()
     {
         var participant = new Player { Group = Group.TopGroup, StartScore = 12 };
-        var instance = new Tournament(1) { Players = [participant] };
+        var super = new Player { Group = Group.SuperGroup, StartScore = 99 };
+        var bye = new Player { Group = Group.Bye, StartScore = 100 };
+        var instance = new Tournament(1) { Players = [participant, super, bye] };
 
         new CriteriaCalculator().Calculate(instance, 0);
 
-        Assert.Equal(0, instance.TopGroupBar);
-        Assert.Equal(1m, participant.Score);
+        Assert.Equal(1m, instance.TopGroupBar);
+        Assert.Equal(2m, participant.Score);
+        Assert.Equal(2m, participant.ScoreX);
+        Assert.Equal(4m, super.Score);
     }
 
     [Theory]

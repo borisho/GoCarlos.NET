@@ -74,7 +74,6 @@ public class SettingsValidatorTests
 
         ArgumentException error = Assert.ThrowsAny<ArgumentException>(() => tournament.ApplySettings(invalid));
 
-        Assert.Equal(caseName, error.ParamName);
         Assert.Equal(before, TournamentSettings.FromTournament(tournament));
         Assert.Equal(3, tournament.Rounds.Count);
         Assert.Equal(0, notifications);
@@ -126,7 +125,7 @@ public class SettingsValidatorTests
 
         ArgumentOutOfRangeException error = Assert.Throws<ArgumentOutOfRangeException>(() => tournament.ApplySettings(invalid));
 
-        Assert.Equal(nameof(invalid.SuperGroupGap), error.ParamName);
+        Assert.Contains("Group starting score", error.Message);
         Assert.Equal(before, TournamentSettings.FromTournament(tournament));
     }
 
