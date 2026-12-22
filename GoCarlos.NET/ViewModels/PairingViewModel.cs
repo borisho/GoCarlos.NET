@@ -90,18 +90,16 @@ public sealed partial class PairingViewModel(Pairing pairing) : ObservableObject
     /// Gets or sets the result text selected in the pairing window, without the referee mark.
     /// </summary>
     /// <remarks>
-    /// The value is read from the pairing, so it is always up to date.
-    /// Setting a different result works like <see cref="SetResult"/>: the referee flag is set for <c>1-1</c> and
-    /// <c>0-0</c> and cleared otherwise. Setting the current result, an unknown text or <see langword="null"/>
-    /// does nothing, so the referee flag is kept.
+    /// BYE pairing result cannot be changed
     /// </remarks>
     public string SelectedResult
     {
         get => ToText(_pairing.Result) ?? NONE;
         set
         {
-            if (ToResult(value) is not Result result || result == _pairing.Result) return;
-            SetResult(result);
+            Result? parsedResult = ToResult(value);
+            if (parsedResult is null || parsedResult.Value == _pairing.Result) return;
+            SetResult(parsedResult.Value);
         }
     }
 
@@ -111,6 +109,7 @@ public sealed partial class PairingViewModel(Pairing pairing) : ObservableObject
         get => _pairing.ResultByReferee;
         set
         {
+            if (IsByePairing) return;
             _pairing.ResultByReferee = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(Results));
@@ -147,7 +146,7 @@ public sealed partial class PairingViewModel(Pairing pairing) : ObservableObject
     /// <param name="result">The new result.</param>
     public void SetResult(Result result)
     {
-        if (ToText(result) is null) return;
+        if (IsByePairing || ToText(result) is null) return;
 
         _pairing.Result = result;
         _pairing.ResultByReferee = result is Result.BOTH_WON or Result.BOTH_LOST;
