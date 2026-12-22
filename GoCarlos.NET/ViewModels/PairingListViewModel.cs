@@ -192,8 +192,11 @@ public sealed partial class PairingListViewModel : ObservableObject
     private void MakeMsrPairings()
     {
         Tournament tournament = _tournamentState.Tournament;
-        List<Player> players = [.. Utils.GetOrderedPlayerList(tournament.CriteriaSettings,
-            [.. _unpairedPlayers.Select(pvm => pvm.Player)], tournament.CountCurrentRound)];
+        List<Player> players = [.. Utils.GetOrderedPlayerList(
+            tournament.CriteriaSettings,
+            [.. _unpairedPlayers.Select(pvm => pvm.Player)],
+            tournament.CountCurrentRound,
+            tournament.CriteriaRound)];
 
         // Add the BYE player if the number of players is odd
         if (players.Count % 2 == 1) players.Add(tournament.ByePlayer);
@@ -266,8 +269,11 @@ public sealed partial class PairingListViewModel : ObservableObject
             tournament.PairingMethod,
             tournament.AdditionMethod);
 
-        List<Player> players = [.. Utils.GetOrderedPlayerList(tournament.CriteriaSettings,
-            playersToPair, tournament.CountCurrentRound)];
+        List<Player> players = [.. Utils.GetOrderedPlayerList(
+            tournament.CriteriaSettings,
+            playersToPair,
+            tournament.CountCurrentRound,
+            tournament.CriteriaRound)];
 
         try
         {

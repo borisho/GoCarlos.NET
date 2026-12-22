@@ -82,6 +82,41 @@ public class MutualGameComparerTests
         Assert.Equal(expectedWhiteVsBlackSign, Math.Sign(comparer.Compare(white, black)));
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    public void Compare_OnlyCountsGamesBeforeCutoff(int roundCount, int expectedSign)
+    {
+        Player black = new();
+        Player white = new();
+        Pairing pairing = new(black, white, 0, "", 1) { Result = Result.BLACK_WON };
+        black.Pairings.Add(1, pairing);
+        white.Pairings.Add(1, pairing);
+        MutualGameComparer scopedComparer = new(roundCount);
+
+        Assert.Equal(expectedSign, Math.Sign(scopedComparer.Compare(black, white)));
+        Assert.Equal(-expectedSign, Math.Sign(scopedComparer.Compare(white, black)));
+    }
+
+    [Fact]
+    public void Compare_SkipsLaterRematchInsertedBeforeIncludedGame()
+    {
+        Player black = new();
+        Player white = new();
+        Pairing later = new(black, white, 0, "", 2) { Result = Result.WHITE_WON };
+        Pairing earlier = new(black, white, 0, "", 0) { Result = Result.BLACK_WON };
+        black.Pairings.Add(2, later);
+        black.Pairings.Add(0, earlier);
+        white.Pairings.Add(2, later);
+        white.Pairings.Add(0, earlier);
+
+        MutualGameComparer scopedComparer = new(1);
+
+        Assert.True(scopedComparer.Compare(black, white) > 0);
+        Assert.True(scopedComparer.Compare(white, black) < 0);
+    }
+
     private static (Player Black, Player White) CreateMutualGame(Result result, bool addPairingToWhite)
     {
         var black = new Player();
