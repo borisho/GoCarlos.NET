@@ -17,6 +17,7 @@
 using GoCarlos.NET.Export;
 using GoCarlos.NET.Export.Records;
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Egd;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.ViewModels;
 
@@ -166,12 +167,12 @@ public class TournamentExportWriterTests
             TournamentExportProjector.ProjectTournament(tournament),
                 [TournamentExportProjector.ProjectPairing(new PairingViewModel(pairing))]);
 
-            string output = writer.ToString();
-            Assert.Contains("Párovanie - Pred 1. kolom - Cup", output);
-            Assert.Contains("Čierny", output);
-            Assert.Contains("Smith, Alice (1d)", output);
-            Assert.Contains("Jones, Bob (1d)", output);
-            Assert.Contains("?-?", output);
+        string output = writer.ToString();
+        Assert.Contains("Párovanie - Pred 1. kolom - Cup", output);
+        Assert.Contains("Čierny", output);
+        Assert.Contains("Smith, Alice (1d)", output);
+        Assert.Contains("Jones, Bob (1d)", output);
+        Assert.Contains("?-?", output);
         Assert.Contains("Dátum a čas výpisu:", output);
     }
 

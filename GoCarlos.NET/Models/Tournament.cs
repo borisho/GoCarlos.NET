@@ -16,6 +16,7 @@
 
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
+using GoCarlos.NET.Models.Validators;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -27,7 +28,7 @@ namespace GoCarlos.NET.Models;
 public class Tournament()
 {
     [JsonProperty(nameof(Rounds), NullValueHandling = NullValueHandling.Ignore)]
-    private List<Round> _rounds = [];
+    private readonly List<Round> _rounds = [];
     private sbyte _numberOfRounds = 5;
 
     public Tournament(sbyte numberOfRounds) : this()
@@ -99,30 +100,7 @@ public class Tournament()
 
     public void ApplySettings(TournamentSettings settings)
     {
-        ArgumentNullException.ThrowIfNull(settings);
-
-        if (settings.NumberOfRounds is < 1 or > 10)
-        {
-            throw new ArgumentOutOfRangeException(nameof(settings),
-                "Number of rounds must be between 1 and 10.");
-        }
-
-        if (string.IsNullOrWhiteSpace(settings.Name))
-        {
-            throw new ArgumentException("Tournament name must not be empty.", nameof(settings));
-        }
-
-        if (settings.HandicapReduction < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(settings),
-                "Handicap reduction must not be negative.");
-        }
-
-        ArgumentNullException.ThrowIfNull(settings.C1);
-        ArgumentNullException.ThrowIfNull(settings.C2);
-        ArgumentNullException.ThrowIfNull(settings.C3);
-        ArgumentNullException.ThrowIfNull(settings.C4);
-        ArgumentNullException.ThrowIfNull(settings.C5);
+        settings = SettingsValidator.Normalize(settings, Players);
 
         CriteriaSettings.Criterias[0] = settings.C1;
         CriteriaSettings.Criterias[1] = settings.C2;

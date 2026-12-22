@@ -18,6 +18,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using GoCarlos.NET.Models.Collections;
 using GoCarlos.NET.Models.Converters;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -27,7 +28,8 @@ namespace GoCarlos.NET.Models;
 [JsonObject(IsReference = false)]
 public partial class CriteriaSettings : ObservableObject
 {
-    private static readonly Dictionary<CriteriaType, Criteria> allCriterias = new()
+    private static readonly IReadOnlyDictionary<CriteriaType, Criteria> allCriterias =
+        new ReadOnlyDictionary<CriteriaType, Criteria>(new Dictionary<CriteriaType, Criteria>
     {
         { CriteriaType.NUL, new Criteria(CriteriaType.NUL, "Null", "Bez parametra") },
         { CriteriaType.POV, new Criteria(CriteriaType.POV, "Počet výhier", "") },
@@ -41,7 +43,7 @@ public partial class CriteriaSettings : ObservableObject
             CriteriaType.VZP,
             new Criteria(CriteriaType.VZP, "Vzájomná partia", "Víťaz vzájomnej partie berie lepšiu priečku")
         }
-    };
+    });
 
     [ObservableProperty]
     [JsonProperty]
@@ -65,7 +67,7 @@ public partial class CriteriaSettings : ObservableObject
         Criterias = new FixedCriteriaCollection(criterias);
     }
 
-    public static Dictionary<CriteriaType, Criteria> AllCriteriaDict => allCriterias;
+    public static IReadOnlyDictionary<CriteriaType, Criteria> AllCriteriaDict => allCriterias;
 
     public static Criteria[] AllCriteria => [.. allCriterias.Values];
 }

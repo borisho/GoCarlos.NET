@@ -17,6 +17,7 @@
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Collections;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Collections.Specialized;

@@ -18,7 +18,7 @@ using GoCarlos.NET.Models.Converters;
 using GoCarlos.NET.Models.Enums;
 using Newtonsoft.Json;
 
-namespace GoCarlos.NET.Models;
+namespace GoCarlos.NET.Models.Records;
 
 [JsonConverter(typeof(CriteriaConverter))]
 public record Criteria(CriteriaType Type, string Name, string Description)

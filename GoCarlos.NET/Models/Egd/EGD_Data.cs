@@ -16,7 +16,7 @@
 
 using Newtonsoft.Json;
 
-namespace GoCarlos.NET.Models;
+namespace GoCarlos.NET.Models.Egd;
 
 [JsonObject(IsReference = false)]
 public class EGD_Data

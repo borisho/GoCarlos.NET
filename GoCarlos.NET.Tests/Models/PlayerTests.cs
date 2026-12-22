@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Egd;
 using GoCarlos.NET.Models.Enums;
 
 namespace GoCarlos.NET.Tests.Models;

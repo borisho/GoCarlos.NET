@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Egd;
 
 namespace GoCarlos.NET.Services.Api;
 
