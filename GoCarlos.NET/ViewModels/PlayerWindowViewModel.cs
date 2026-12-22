@@ -215,18 +215,19 @@ public partial class PlayerWindowViewModel : ObservableRecipient
         CancelActiveSearch();
         using CancellationTokenSource cancellation = new();
         _searchCancellation = cancellation;
+        EgdDataViewModel searchData = Data;
 
         try
         {
             IsBusy = true;
             EGD_Data? data = await _egdService.SearchByPinAsync(
-                Data.Pin_Player.Trim(), cancellation.Token);
+                searchData.Pin_Player.Trim(), cancellation.Token);
 
-            if (cancellation.IsCancellationRequested)
+            if (cancellation.IsCancellationRequested || !ReferenceEquals(Data, searchData))
                 return;
 
             if (data is not null && data.Retcode == "Ok")
-                Data.ApplyForm(data);
+                searchData.ApplyForm(data);
             else if (data is null)
                 _notificationService.ShowError("Chyba odpovedi z EGD");
             else
@@ -263,14 +264,15 @@ public partial class PlayerWindowViewModel : ObservableRecipient
         CancelActiveSearch();
         using CancellationTokenSource cancellation = new();
         _searchCancellation = cancellation;
+        EgdDataViewModel searchData = Data;
 
         try
         {
             IsBusy = true;
             EGD_DataList? dataList = await _egdService.SearchByDataAsync(
-                Data.Last_Name.Trim(), Data.Name.Trim(), cancellation.Token);
+                searchData.Last_Name.Trim(), searchData.Name.Trim(), cancellation.Token);
 
-            if (cancellation.IsCancellationRequested)
+            if (cancellation.IsCancellationRequested || !ReferenceEquals(Data, searchData))
                 return;
 
             if (dataList is null)
@@ -286,12 +288,13 @@ public partial class PlayerWindowViewModel : ObservableRecipient
                 else if (dataList.Players.Length > 1)
                 {
                     EGD_Data? selected = _dialogService.ShowSelection(dataList.Players);
-                    if (selected is not null)
-                        Data.ApplyForm(selected);
+                    if (selected is not null && !cancellation.IsCancellationRequested
+                        && ReferenceEquals(Data, searchData))
+                        searchData.ApplyForm(selected);
                 }
                 else
                 {
-                    Data.ApplyForm(dataList.Players.First());
+                    searchData.ApplyForm(dataList.Players.First());
                 }
             }
             else
@@ -385,6 +388,7 @@ public partial class PlayerWindowViewModel : ObservableRecipient
     /// </summary>
     public void Reset()
     {
+        CancelActiveSearch();
         Data = new EgdDataViewModel();
 
         foreach (RoundSelectionViewModel selection in RoundSelections)

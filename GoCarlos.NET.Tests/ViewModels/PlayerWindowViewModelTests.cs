@@ -377,6 +377,56 @@ public class PlayerWindowViewModelTests
         await search;
     }
 
+    [Fact]
+    public async Task AddPlayer_AddOneMore_CancelsLateEgdResponse()
+    {
+        FakeEgdService egd = new()
+        {
+            PinSearchCompletion = new TaskCompletionSource<EGD_Data?>(
+                TaskCreationOptions.RunContinuationsAsynchronously),
+        };
+        PlayerWindowViewModel viewModel = new(
+            null,
+            5,
+            true,
+            new FakeNotificationService(),
+            new TestEgdSelectionDialogService(),
+            egd)
+        {
+            Data = new EgdDataViewModel
+            {
+                Name = "First",
+                Last_Name = "Player",
+                Pin_Player = "12345",
+            },
+            TryAddPlayer = _ => true
+        };
+
+        Task search = viewModel.SearchByPinCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.IsBusy);
+        Assert.True(egd.PinCancellationToken.HasValue);
+
+        viewModel.AddPlayerCommand.Execute(null);
+
+        Assert.NotNull(egd.PinCancellationToken);
+        Assert.True(egd.PinCancellationToken.Value.IsCancellationRequested);
+        Assert.Equal(string.Empty, viewModel.Data.Name);
+
+        egd.PinSearchCompletion.SetResult(new EGD_Data
+        {
+            Retcode = "Ok",
+            Name = "Late",
+            Last_Name = "Response",
+            Gor = "2100",
+        });
+        await search;
+
+        Assert.Equal(string.Empty, viewModel.Data.Name);
+        Assert.Equal(string.Empty, viewModel.Data.Last_Name);
+        Assert.False(viewModel.IsBusy);
+    }
+
     // Fakes
 
     private sealed class FakeEgdService : IEgdService
