@@ -83,4 +83,43 @@ public sealed class TournamentExportServiceTests : IDisposable
             message => error = message));
         Assert.Null(error);
     }
+
+    [Fact]
+    public void TryWriteExport_PathSuccess_ReplacesExistingFile()
+    {
+        string path = Path.Combine(_directory, "replace.txt");
+        File.WriteAllText(path, "old content");
+        string? error = null;
+
+        bool written = TournamentExportService.TryWriteExport(
+            path,
+            writer => writer.Write("new content"),
+            message => error = message);
+
+        Assert.True(written);
+        Assert.Null(error);
+        Assert.Equal("new content", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void TryWriteExport_WriteFailure_PreservesExistingFile()
+    {
+        string path = Path.Combine(_directory, "preserved.txt");
+        File.WriteAllText(path, "old content");
+        string? error = null;
+
+        bool written = TournamentExportService.TryWriteExport(
+            path,
+            writer =>
+            {
+                writer.Write("partial");
+                throw new IOException("Disk full.");
+            },
+            message => error = message);
+
+        Assert.False(written);
+        Assert.Contains("Disk full.", error);
+        Assert.Equal("old content", File.ReadAllText(path));
+        Assert.Empty(Directory.EnumerateFiles(_directory, ".*"));
+    }
 }

@@ -384,7 +384,7 @@ public partial class PlayerWindowViewModel : ObservableRecipient
     }
 
     /// <summary>
-    /// Clears the player form and selects every round for the next player.
+    /// Clears the player form and cancels any active EGD search before replacing the form data.
     /// </summary>
     public void Reset()
     {
