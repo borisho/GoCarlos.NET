@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 
 namespace GoCarlos.NET.Models.Validators;
+
 /// <summary>
 /// Validates and normalizes settings.
 /// </summary>
