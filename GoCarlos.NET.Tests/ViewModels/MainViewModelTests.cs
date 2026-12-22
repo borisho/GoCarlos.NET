@@ -126,6 +126,74 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void AutomaticTopBar_RefreshesAfterSettingsPlayerAndGroupChanges()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        Player normal = new() { Group = Group.Default, StartScore = 3 };
+        Player top = new() { Group = Group.TopGroup };
+        viewModel.PlayerList.AddPlayer(normal);
+        viewModel.PlayerList.AddPlayer(top);
+        viewModel.TournamentState.NotifyChanged(TournamentChangeType.PlayersChanged);
+        PlayerViewModel topViewModel = Assert.Single(viewModel.PlayerList.Players, p => ReferenceEquals(p.Player, top));
+        int bindingRefreshes = 0;
+        topViewModel.PropertyChanged += (_, e) =>
+        {
+            if (string.IsNullOrEmpty(e.PropertyName)) bindingRefreshes++;
+        };
+
+        bool applied = viewModel.TournamentSettings.ApplySettings(
+            TournamentSettings.FromTournament(viewModel.Tournament) with { BottomGroupBar = 5m });
+
+        Assert.True(applied);
+        Assert.Equal(6m, viewModel.Tournament.TopGroupBar);
+        Assert.Equal(5m, normal.Score);
+        Assert.Equal(7m, topViewModel.Score);
+        Assert.True(bindingRefreshes > 0);
+
+        normal.StartScore = 20;
+        viewModel.TournamentState.NotifyChanged(TournamentChangeType.PlayersChanged);
+        Assert.Equal(20m, viewModel.Tournament.TopGroupBar);
+        Assert.Equal(21m, topViewModel.Score);
+
+        viewModel.PlayerList.SelectedPlayer = Assert.Single(viewModel.PlayerList
+            .Players, p => ReferenceEquals(p.Player, normal));
+        viewModel.PlayerList.EditPlayerGroupCommand.Execute(null);
+        Assert.Equal(Group.SuperGroup, normal.Group);
+        Assert.Equal(6m, viewModel.Tournament.TopGroupBar);
+        Assert.Equal(7m, topViewModel.Score);
+    }
+
+    [Fact]
+    public void AutomaticTopBar_DeletingLastDefaultPlayerUsesFloor()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        viewModel.Tournament.BottomGroupBar = 5m;
+        Player normal = new() { Group = Group.Default, StartScore = 20 };
+        viewModel.PlayerList.AddPlayer(normal);
+        viewModel.TournamentState.NotifyChanged(TournamentChangeType.PlayersChanged);
+        viewModel.PlayerList.SelectedPlayer = Assert.Single(viewModel.PlayerList.Players);
+
+        viewModel.PlayerList.DeleteSelectedPlayerCommand.Execute(null);
+
+        Assert.Empty(viewModel.Tournament.Players);
+        Assert.Equal(6m, viewModel.Tournament.TopGroupBar);
+    }
+
+    [Fact]
+    public void TournamentReplacement_RecalculatesAutomaticBar()
+    {
+        MainViewModel viewModel = CreateDefaultViewModel();
+        Player top = new() { Group = Group.TopGroup };
+        Tournament replacement = new(3) { BottomGroupBar = 5m, TopGroupBar = 0m, Players = [top] };
+
+        viewModel.TournamentState.Replace(replacement);
+
+        Assert.Equal(6m, replacement.TopGroupBar);
+        Assert.Equal(7m, top.Score);
+        Assert.Equal(7m, Assert.Single(viewModel.PlayerList.Players).Score);
+    }
+
+    [Fact]
     public void ToggleCountCurrentRound_RefreshesPresentationOnceAndKeepsSelection()
     {
         MainViewModel viewModel = CreateDefaultViewModel();

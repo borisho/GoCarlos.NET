@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
+using GoCarlos.NET.Models.Enums;
 using System;
 using System.Collections.Generic;
 
@@ -26,7 +27,7 @@ internal static class AutomaticTopGroupBar
         decimal topBar = bottomGroupBar + 1m;
         foreach (Player player in players)
         {
-            if (player.Group == Enums.Group.Default)
+            if (player.Group == Group.Default)
                 topBar = Math.Max(topBar, player.StartScore);
         }
         return topBar;

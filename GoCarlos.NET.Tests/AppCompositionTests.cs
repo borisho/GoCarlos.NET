@@ -42,6 +42,7 @@ public class AppCompositionTests
         Assert.Same(tournamentState, mainViewModel.TournamentState);
         Assert.Same(tournamentState, persistenceViewModel.TournamentState);
         Assert.Same(tournamentState.Tournament, mainViewModel.Tournament);
+        Assert.Equal(1m, tournamentState.Tournament.TopGroupBar);
 
         Player player = new(new EGD_Data
         {

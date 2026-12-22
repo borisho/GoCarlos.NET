@@ -460,7 +460,7 @@ public class TournamentTests
     }
 
     [Fact]
-    public void CalculateCriteria_AutomaticTopBarWithoutDefaultPlayersUsesZero()
+    public void CalculateCriteria_AutomaticTopBarWithoutDefaultPlayersUsesBottomPlusOne()
     {
         var participant = new Player { Group = Group.TopGroup, StartScore = 12 };
         var super = new Player { Group = Group.SuperGroup, StartScore = 99 };
@@ -473,6 +473,97 @@ public class TournamentTests
         Assert.Equal(2m, participant.Score);
         Assert.Equal(2m, participant.ScoreX);
         Assert.Equal(4m, super.Score);
+    }
+
+    [Theory]
+    [InlineData(-5, 5.5, 6.5)]
+    [InlineData(4, 5.5, 6.5)]
+    [InlineData(6, 5, 6)]
+    [InlineData(31, 5, 31)]
+    public void CalculateCriteria_AutomaticTopBarUsesMaximumOfFloorAndDefaultScore(
+        int startScore, decimal bottomBar, decimal expectedTop)
+    {
+        var normal = new Player { Group = Group.Default, StartScore = startScore };
+        var top = new Player { Group = Group.TopGroup, StartScore = 99 };
+        var super = new Player { Group = Group.SuperGroup, StartScore = 100 };
+        var instance = new Tournament(1)
+        {
+            BottomGroupBar = bottomBar,
+            SuperGroupGap = 2m,
+            Players = [normal, top, super]
+        };
+        var calculator = new CriteriaCalculator();
+
+        calculator.Calculate(instance, 0);
+        calculator.Calculate(instance, 0);
+
+        Assert.Equal(expectedTop, instance.TopGroupBar);
+        Assert.Equal(Math.Max(bottomBar, Math.Min(expectedTop, startScore)), normal.Score);
+        Assert.Equal(expectedTop + 1m, top.Score);
+        Assert.Equal(expectedTop + 3m, super.Score);
+    }
+
+    [Fact]
+    public void CalculateCriteria_EmptyTournamentUsesBottomPlusOne()
+    {
+        var instance = new Tournament(1) { BottomGroupBar = 5.5m };
+
+        new CriteriaCalculator().Calculate(instance, 0);
+
+        Assert.Equal(6.5m, instance.TopGroupBar);
+    }
+
+    [Fact]
+    public void CalculateCriteria_AutomaticFloorIsUsedForUnpairedRoundScoresAndTiebreaks()
+    {
+        var top = new Player { Group = Group.TopGroup };
+        var instance = new Tournament(1) { BottomGroupBar = 5m, Players = [top] };
+
+        new CriteriaCalculator().Calculate(instance, 1);
+
+        Assert.Equal(6m, instance.TopGroupBar);
+        Assert.Equal(7.5m, top.Score);
+        Assert.Equal(7m, top.ScoreX);
+        Assert.Equal(7m, top.SOS);
+        Assert.Equal(7m, top.SOSOS);
+    }
+
+    [Fact]
+    public void CalculateCriteria_ManualBarIsNotRecalculated()
+    {
+        var top = new Player { Group = Group.TopGroup };
+        var instance = new Tournament(1)
+        {
+            AutomaticTopGroupBar = false,
+            TopGroupBar = 10m,
+            BottomGroupBar = 5m,
+            Players = [top]
+        };
+
+        new CriteriaCalculator().Calculate(instance, 0);
+
+        Assert.Equal(10m, instance.TopGroupBar);
+        Assert.Equal(11m, top.Score);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CalculateCriteria_AutomaticBarOverflowDoesNotChangeBarOrScores(bool bottomOverflows)
+    {
+        var top = new Player { Group = Group.TopGroup, Score = 12m };
+        var instance = new Tournament(1)
+        {
+            TopGroupBar = 10m,
+            BottomGroupBar = bottomOverflows ? decimal.MaxValue : 0m,
+            SuperGroupGap = bottomOverflows ? 0m : decimal.MaxValue,
+            Players = [top]
+        };
+
+        Assert.Throws<OverflowException>(() => new CriteriaCalculator().Calculate(instance, 0));
+
+        Assert.Equal(10m, instance.TopGroupBar);
+        Assert.Equal(12m, top.Score);
     }
 
     [Theory]

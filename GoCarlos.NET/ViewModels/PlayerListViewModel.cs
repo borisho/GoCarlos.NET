@@ -146,7 +146,13 @@ public sealed partial class PlayerListViewModel : ObservableObject
     public void RefreshCollection()
     {
         foreach (PlayerViewModel player in _players)
-            player.CurrentRound = _tournamentState.Tournament.CurrentRound;
+        {
+            sbyte currentRound = _tournamentState.Tournament.CurrentRound;
+            if (player.CurrentRound == currentRound)
+                player.Refresh();
+            else
+                player.CurrentRound = currentRound;
+        }
 
         PlayerData.Refresh();
     }

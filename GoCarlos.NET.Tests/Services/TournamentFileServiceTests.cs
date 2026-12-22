@@ -143,6 +143,24 @@ public sealed class TournamentFileServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Load_StaleAutomaticTopBarRecalculatesFromBottomBar()
+    {
+        TournamentFileService service = new();
+        Tournament original = new(2) { BottomGroupBar = 5m, TopGroupBar = 0m };
+        Player top = TestExtensions.CreatePlayer("Top", "Player", 2);
+        top.Group = Group.TopGroup;
+        original.Players.Add(top);
+        foreach (Round round in original.Rounds)
+            round.AddPlayer(top);
+
+        await service.SaveTournamentAsync(original, _filePath, null, CancellationToken.None);
+        Tournament loaded = await service.LoadTournamentAsync(_filePath, null, CancellationToken.None);
+
+        Assert.Equal(6m, loaded.TopGroupBar);
+        Assert.Equal(7m, Assert.Single(loaded.Players).Score);
+    }
+
+    [Fact]
     public async Task SaveThenLoad_RoundTripsThroughRealFile()
     {
         TournamentFileService service = new();
