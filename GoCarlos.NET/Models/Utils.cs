@@ -34,8 +34,6 @@ internal static class Utils
     public const string DASH = "-";
     public const string PLUS = "+";
 
-    private static readonly MutualGameComparer mutualGameComparer = new();
-
     public static string VERSION => typeof(Utils).Assembly.GetName().Version?.ToString()
         ?? throw new InvalidOperationException("Application version is not set.");
 
@@ -294,16 +292,30 @@ internal static class Utils
     public static IOrderedEnumerable<Player> GetOrderedPlayerList(
         CriteriaSettings settings,
         List<Player> players,
-        bool countCurrentRound)
+        bool countCurrentRound,
+        int roundCount = int.MaxValue)
     {
-        IOrderedEnumerable<Player> temp = OrderByHelper(settings.Criterias[0], players, countCurrentRound);
+        MutualGameComparer comparer = new(roundCount);
+        IOrderedEnumerable<Player> temp = OrderByHelper(
+            settings.Criterias[0],
+            players,
+            countCurrentRound,
+            comparer);
 
         for (int i = 1; i < settings.Criterias.Count; i++)
         {
-            temp = ThenByHelper(settings.Criterias[i], temp, countCurrentRound);
+            temp = ThenByHelper(
+                settings.Criterias[i],
+                temp,
+                countCurrentRound,
+                comparer);
         }
 
-        temp = ThenByHelper(CriteriaSettings.AllCriteriaDict[CriteriaType.RAT], temp, countCurrentRound);
+        temp = ThenByHelper(
+            CriteriaSettings.AllCriteriaDict[CriteriaType.RAT],
+            temp,
+            countCurrentRound,
+            comparer);
 
         return temp;
     }
@@ -312,13 +324,15 @@ internal static class Utils
         CriteriaSettings settings,
         Player p1,
         Player p2,
-        bool countCurrentRound)
+        bool ccr, // CountCurrentRound
+        int roundCount = int.MaxValue)
     {
-        bool c1 = IsPlayerPlaceSharedHelper(settings.Criterias[0], p1, p2, countCurrentRound);
-        bool c2 = IsPlayerPlaceSharedHelper(settings.Criterias[1], p1, p2, countCurrentRound);
-        bool c3 = IsPlayerPlaceSharedHelper(settings.Criterias[2], p1, p2, countCurrentRound);
-        bool c4 = IsPlayerPlaceSharedHelper(settings.Criterias[3], p1, p2, countCurrentRound);
-        bool c5 = IsPlayerPlaceSharedHelper(settings.Criterias[4], p1, p2, countCurrentRound);
+        MutualGameComparer comparer = new(roundCount);
+        bool c1 = IsPlayerPlaceSharedHelper(settings.Criterias[0], p1, p2, ccr, comparer);
+        bool c2 = IsPlayerPlaceSharedHelper(settings.Criterias[1], p1, p2, ccr, comparer);
+        bool c3 = IsPlayerPlaceSharedHelper(settings.Criterias[2], p1, p2, ccr, comparer);
+        bool c4 = IsPlayerPlaceSharedHelper(settings.Criterias[3], p1, p2, ccr, comparer);
+        bool c5 = IsPlayerPlaceSharedHelper(settings.Criterias[4], p1, p2, ccr, comparer);
 
         return c1 && c2 && c3 && c4 && c5;
     }
@@ -326,7 +340,8 @@ internal static class Utils
     private static IOrderedEnumerable<Player> OrderByHelper(
         Criteria criteria,
         List<Player> players,
-        bool countCurrentRound)
+        bool countCurrentRound,
+        MutualGameComparer comparer)
         => criteria.Type switch
         {
             CriteriaType.POV => players.OrderByDescending(p => p.Points),
@@ -338,14 +353,15 @@ internal static class Utils
             CriteriaType.SOS => players.OrderByDescending(p => p.SOS),
             CriteriaType.SDS => players.OrderByDescending(p => p.SODOS),
             CriteriaType.SSS => players.OrderByDescending(p => p.SOSOS),
-            CriteriaType.VZP => players.OrderByDescending(p => p, mutualGameComparer),
+            CriteriaType.VZP => players.OrderByDescending(p => p, comparer),
             _ => players.OrderByDescending(p => false)
         };
 
     private static IOrderedEnumerable<Player> ThenByHelper(
         Criteria criteria,
         IOrderedEnumerable<Player> players,
-        bool countCurrentRound)
+        bool countCurrentRound,
+        MutualGameComparer comparer)
         => criteria.Type switch
         {
             CriteriaType.POV => players.ThenByDescending(p => p.Points),
@@ -357,7 +373,7 @@ internal static class Utils
             CriteriaType.SOS => players.ThenByDescending(p => p.SOS),
             CriteriaType.SDS => players.ThenByDescending(p => p.SODOS),
             CriteriaType.SSS => players.ThenByDescending(p => p.SOSOS),
-            CriteriaType.VZP => players.ThenByDescending(p => p, mutualGameComparer),
+            CriteriaType.VZP => players.ThenByDescending(p => p, comparer),
             _ => players
         };
 
@@ -365,7 +381,8 @@ internal static class Utils
         Criteria criteria,
         Player p1,
         Player p2,
-        bool countCurrentRound)
+        bool countCurrentRound,
+        MutualGameComparer comparer)
         => criteria.Type switch
         {
             CriteriaType.POV => p1.Points == p2.Points,
@@ -377,7 +394,7 @@ internal static class Utils
             CriteriaType.SOS => p1.SOS == p2.SOS,
             CriteriaType.SDS => p1.SODOS == p2.SODOS,
             CriteriaType.SSS => p1.SOSOS == p2.SOSOS,
-            CriteriaType.VZP => mutualGameComparer.Compare(p1, p2) == 0,
+            CriteriaType.VZP => comparer.Compare(p1, p2) == 0,
             _ => true
         };
 }

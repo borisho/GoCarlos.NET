@@ -19,7 +19,6 @@ using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Services.Api;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GoCarlos.NET.Services.Impl;
 
@@ -35,7 +34,7 @@ public sealed class CriteriaCalculator : ICriteriaCalculator
         if (tournament.AutomaticTopGroupBar)
         {
             decimal topBar = AutomaticTopGroupBar.Calculate(tournament.BottomGroupBar, tournament.Players);
-            _ = topBar + 1m + tournament.SuperGroupGap; 
+            _ = topBar + 1m + tournament.SuperGroupGap;
             tournament.TopGroupBar = topBar;
         }
 
@@ -105,7 +104,7 @@ public sealed class CriteriaCalculator : ICriteriaCalculator
             }
         }
 
-        AssignPlaces(tournament);
+        AssignPlaces(tournament, roundNumber);
     }
 
     private static decimal StartScore(Tournament tournament, Player player)
@@ -168,12 +167,13 @@ public sealed class CriteriaCalculator : ICriteriaCalculator
         return points;
     }
 
-    private static void AssignPlaces(Tournament tournament)
+    private static void AssignPlaces(Tournament tournament, sbyte roundNumber)
     {
         List<Player> orderedList = [.. Utils.GetOrderedPlayerList(
             tournament.CriteriaSettings,
             tournament.Players,
-            tournament.CountCurrentRound)];
+            tournament.CountCurrentRound,
+            roundNumber)];
 
         Player? previous = null;
 
@@ -186,7 +186,8 @@ public sealed class CriteriaCalculator : ICriteriaCalculator
                     tournament.CriteriaSettings,
                     previous,
                     player,
-                    tournament.CountCurrentRound);
+                    tournament.CountCurrentRound,
+                    roundNumber);
             previous = player;
         }
     }

@@ -20,7 +20,7 @@ using System.Linq;
 
 namespace GoCarlos.NET.Models.Comparers;
 
-public class MutualGameComparer : IComparer<Player>
+public class MutualGameComparer(int roundCount = int.MaxValue) : IComparer<Player>
 {
     public int Compare(Player? x, Player? y)
     {
@@ -29,8 +29,10 @@ public class MutualGameComparer : IComparer<Player>
             return 0;
         }
 
-        Pairing? pairing = x.Pairings.Values.FirstOrDefault(candidate =>
-            candidate.Black.Equals(y) || candidate.White.Equals(y));
+        Pairing? pairing = x.Pairings
+            .Where(entry => entry.Key >= 0 && entry.Key < roundCount)
+            .Select(entry => entry.Value)
+            .FirstOrDefault(candidate => candidate.Black.Equals(y) || candidate.White.Equals(y));
 
         if (pairing is null)
         {

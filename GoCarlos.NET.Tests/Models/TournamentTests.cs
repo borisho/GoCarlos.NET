@@ -646,6 +646,51 @@ public class TournamentTests
         Assert.False(third.SharedPlace);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CalculateCriteria_MutualGameOnlyAffectsIncludedRounds(bool mutualGameFirst)
+    {
+        Player loser = new() { Grade = "1d", StartScore = 20, Rating = 2000 };
+        Player winner = new() { Grade = "1d", StartScore = 20, Rating = 2000 };
+        Tournament instance = new(2)
+        {
+            AutomaticTopGroupBar = false,
+            CurrentRound = 1,
+            Players = [loser, winner],
+            CriteriaSettings = new CriteriaSettings([
+                CriteriaSettings.AllCriteriaDict[mutualGameFirst ? CriteriaType.VZP : CriteriaType.RAT],
+                CriteriaSettings.AllCriteriaDict[mutualGameFirst ? CriteriaType.RAT : CriteriaType.VZP],
+                CriteriaSettings.AllCriteriaDict[CriteriaType.NUL],
+                CriteriaSettings.AllCriteriaDict[CriteriaType.NUL],
+                CriteriaSettings.AllCriteriaDict[CriteriaType.NUL]
+            ])
+        };
+        instance.Rounds[1].AddPlayer(loser);
+        instance.Rounds[1].AddPlayer(winner);
+        Pairing pairing = Assert.IsType<Pairing>(instance.Rounds[1].AddPairing(loser, winner, 0, false, false));
+        pairing.Result = ReferenceEquals(pairing.Black, winner) ? Result.BLACK_WON : Result.WHITE_WON;
+        CriteriaCalculator calculator = new();
+
+        // The current round is excluded, so the later game cannot break the tie.
+        calculator.Calculate(instance, instance.CriteriaRound);
+        Assert.Equal(1, loser.Place);
+        Assert.Equal(2, winner.Place);
+        Assert.True(winner.SharedPlace);
+
+        instance.CountCurrentRound = true;
+        calculator.Calculate(instance, instance.CriteriaRound);
+        Assert.Equal(1, winner.Place);
+        Assert.Equal(2, loser.Place);
+        Assert.False(loser.SharedPlace);
+
+        // An explicitly requested historical cutoff takes precedence over CriteriaRound.
+        calculator.Calculate(instance, 0);
+        Assert.Equal(1, loser.Place);
+        Assert.Equal(2, winner.Place);
+        Assert.True(winner.SharedPlace);
+    }
+
     private static CriteriaSettings CreateMcMahonCriteria()
     {
         return new CriteriaSettings(
