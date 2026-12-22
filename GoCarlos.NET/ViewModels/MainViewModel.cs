@@ -237,7 +237,7 @@ public partial class MainViewModel : ObservableObject
     /// <remarks>
     /// <list type="bullet">
     /// <item>A replaced tournament clears the selection and reloads players, rounds and settings.</item>
-    /// <item>Criteria, pairing or round changes recalculate the criteria and refresh the pairing list.</item>
+    /// <item>Player, criteria, pairing or round changes recalculate the criteria and refresh the pairing list.</item>
     /// <item>Any change refreshes the player list.</item>
     /// </list>
     /// Afterwards the previous selection is restored, unless the tournament was replaced,
@@ -261,8 +261,9 @@ public partial class MainViewModel : ObservableObject
             _settingsViewModel.RefreshTournamentPresentation();
         }
 
-        bool criteriaAffected = (changes & (
-            TournamentChangeType.CriteriaChanged
+        bool criteriaAffected = tournamentReplaced || (changes & (
+            TournamentChangeType.PlayersChanged
+            | TournamentChangeType.CriteriaChanged
             | TournamentChangeType.PairingsChanged
             | TournamentChangeType.RoundChanged)) != 0;
 

@@ -19,6 +19,7 @@ using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels;
+using System.ComponentModel;
 using System.Windows;
 
 namespace GoCarlos.NET.Tests.ViewModels;
@@ -111,6 +112,78 @@ public class TournamentSettingsViewModelTests
         Assert.Contains("nastavenia turnaja", notifications.Errors[0]);
     }
 
+    [Fact]
+    public void ApplySettings_BatchNotifiesVisibilityOnceWithFinalValues()
+    {
+        TournamentState state = new(new Tournament(5));
+        TournamentSettingsViewModel viewModel = new(state, new TestNotificationService(), new TestDialogService(), () => { });
+        List<string?> changes = [];
+        List<Visibility> observed = [];
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            changes.Add(e.PropertyName);
+            observed.Add(viewModel.MM);
+        };
+        Criteria empty = CriteriaSettings.AllCriteriaDict[CriteriaType.NUL];
+        TournamentSettings settings = TournamentSettings.FromTournament(state.Tournament) with
+        {
+            C1 = empty,
+            C2 = empty,
+            C3 = empty,
+            C4 = empty,
+            C5 = empty
+        };
+
+        bool applied = viewModel.ApplySettings(settings);
+
+        Assert.True(applied);
+        Assert.Equal([nameof(viewModel.MM), nameof(viewModel.SOS), nameof(viewModel.SOSOS), nameof(viewModel.SODOS)], changes);
+        Assert.All(observed, value => Assert.Equal(Visibility.Collapsed, value));
+    }
+
+    [Fact]
+    public void ApplySettings_NotificationFailureReportsAppliedAndStillRefreshes()
+    {
+        TournamentState state = new(new Tournament(5));
+        ((INotifyPropertyChanged)state.Tournament.CriteriaSettings.Criterias).PropertyChanged += (_, _) =>
+            throw new InvalidOperationException("subscriber failure");
+        TestNotificationService notifications = new();
+        int refreshCount = 0;
+        TournamentSettingsViewModel viewModel = new(state, notifications, new TestDialogService(), () => refreshCount++);
+        TournamentSettings settings = TournamentSettings.FromTournament(state.Tournament) with
+        {
+            Name = "Applied despite notification failure",
+            C1 = CriteriaSettings.AllCriteriaDict[CriteriaType.SSS]
+        };
+
+        bool applied = viewModel.ApplySettings(settings);
+
+        Assert.True(applied);
+        Assert.Equal(settings.Name, state.Tournament.Name);
+        Assert.Same(settings.C1, state.Tournament.CriteriaSettings.Criterias[0]);
+        Assert.Equal(1, refreshCount);
+        Assert.Empty(notifications.Errors);
+        Assert.Contains("aplikované", Assert.Single(notifications.Warnings));
+        Assert.Equal(Visibility.Visible, viewModel.SOSOS);
+    }
+
+    [Fact]
+    public void ApplySettings_RefreshFailureReportsAlreadyApplied()
+    {
+        TournamentState state = new(new Tournament(5));
+        TestNotificationService notifications = new();
+        TournamentSettingsViewModel viewModel = new(state, notifications, new TestDialogService(),
+            () => throw new InvalidOperationException("refresh failure"));
+        TournamentSettings settings = TournamentSettings.FromTournament(state.Tournament) with { Name = "Applied" };
+
+        bool applied = viewModel.ApplySettings(settings);
+
+        Assert.True(applied);
+        Assert.Equal("Applied", state.Tournament.Name);
+        Assert.Empty(notifications.Errors);
+        Assert.Contains("aplikované", Assert.Single(notifications.Warnings));
+    }
+
     // Criteria visibility
 
     [Fact]
@@ -152,6 +225,25 @@ public class TournamentSettingsViewModelTests
 
         Assert.Equal(Visibility.Collapsed, viewModel.MM);
         Assert.Equal(Visibility.Visible, viewModel.SOSOS);
+    }
+
+    [Fact]
+    public void RefreshTournamentPresentation_ResubscribesToReplacementCollection()
+    {
+        TournamentState state = new(new Tournament(5));
+        TournamentSettingsViewModel viewModel = new(state, new TestNotificationService(), new TestDialogService(), () => { });
+        CriteriaSettings oldCriteria = state.Tournament.CriteriaSettings;
+        Tournament replacement = new(3);
+        state.Replace(replacement);
+        viewModel.RefreshTournamentPresentation();
+        List<string?> changes = [];
+        viewModel.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+
+        oldCriteria.ApplyCriteria([.. oldCriteria.Criterias]);
+        Assert.Empty(changes);
+
+        replacement.CriteriaSettings.ApplyCriteria([.. replacement.CriteriaSettings.Criterias]);
+        Assert.Equal([nameof(viewModel.MM), nameof(viewModel.SOS), nameof(viewModel.SOSOS), nameof(viewModel.SODOS)], changes);
     }
 
     // Settings dialog

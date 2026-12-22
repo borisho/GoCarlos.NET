@@ -134,12 +134,6 @@ public sealed class CriteriaCalculator : ICriteriaCalculator
         };
     }
 
-    private static decimal CalculateTopBar(Tournament tournament) => tournament.Players
-        .Where(player => player.Group == Group.Default)
-        .Select(player => player.StartScore)
-        .DefaultIfEmpty(0)
-        .Max();
-
     private static decimal GetPoints(Player player, sbyte roundNumber)
     {
         decimal points = 0m;

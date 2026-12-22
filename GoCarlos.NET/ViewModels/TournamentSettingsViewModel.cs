@@ -16,6 +16,7 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GoCarlos.NET.Exceptions;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Services.Api;
@@ -111,14 +112,19 @@ public sealed partial class TournamentSettingsViewModel : ObservableObject
     /// </summary>
     /// <param name="settings">The settings to apply.</param>
     /// <returns><see langword="true"/> if the settings were applied; otherwise <see langword="false"/>.</returns>
-    /// <remarks>Errors are shown to the user and prevent the refresh callback from running.</remarks>
+    /// <remarks>
+    /// Post-commit notification or refresh errors are reported without treating applied settings as rejected.
+    /// </remarks>
     internal bool ApplySettings(TournamentSettings settings)
     {
+        SettingsNotificationException? notificationException = null;
         try
         {
             _tournamentState.Tournament.ApplySettings(settings);
-            _refreshCurrentRound();
-            return true;
+        }
+        catch (SettingsNotificationException ex)
+        {
+            notificationException = ex;
         }
         catch (Exception ex)
         {
@@ -126,6 +132,26 @@ public sealed partial class TournamentSettingsViewModel : ObservableObject
                 "Nepodarilo sa aplikovať nastavenia turnaja!\n\n" + ex.Message);
             return false;
         }
+
+        try
+        {
+            _refreshCurrentRound();
+            if (notificationException is not null)
+                NotifyCriteriaVisibilityChanged();
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowWarning("Nastavenia turnaja boli aplikované ale " +
+                "zobrazenie sa nepodarilo obnoviť.\n\n" + ex.Message);
+            return true;
+        }
+
+        if (notificationException is not null)
+            _notificationService.ShowWarning("Nastavenia turnaja boli aplikované ale " +
+                "niektoré upozornenia na zmenu zlyhali. Zobrazenie môže byť neaktuálne.\n\n"
+                + notificationException.InnerException?.Message);
+
+        return true;
     }
 
     /// <summary>

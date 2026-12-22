@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
+using GoCarlos.NET.Exceptions;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Collections;
 using GoCarlos.NET.Models.Enums;
@@ -21,6 +22,7 @@ using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Collections.Specialized;
+using System.ComponentModel;
 
 namespace GoCarlos.NET.Tests.Models;
 
@@ -73,6 +75,135 @@ public class CriteriaSettingsTests
         Assert.Throws<NotSupportedException>(() => settings.Criterias.RemoveAt(0));
         Assert.Throws<NotSupportedException>(() => settings.Criterias.Clear());
         Assert.Equal(5, settings.Criterias.Count);
+    }
+
+    [Fact]
+    public void ApplyCriteria_CanonicalizesDuplicatesAndRaisesOneResetEvenWhenUnchanged()
+    {
+        CriteriaSettings settings = new();
+        var collection = settings.Criterias;
+        Criteria canonical = CriteriaSettings.AllCriteriaDict[CriteriaType.SOS];
+        Criteria[] proposed = [canonical with { }, canonical with { }, .. GetFiveCriteria().Skip(2)];
+        List<string> events = [];
+        List<Criteria[]> snapshots = [];
+        ((INotifyPropertyChanged)collection).PropertyChanged += (_, e) =>
+        {
+            events.Add(e.PropertyName!);
+            snapshots.Add([.. collection]);
+        };
+        collection.CollectionChanged += (_, e) =>
+        {
+            events.Add(e.Action.ToString());
+            snapshots.Add([.. collection]);
+        };
+
+        settings.ApplyCriteria(proposed);
+        settings.ApplyCriteria(proposed);
+
+        Assert.Same(collection, settings.Criterias);
+        Assert.Same(canonical, collection[0]);
+        Assert.Same(canonical, collection[1]);
+        Assert.Equal(["Item[]", "Reset", "Item[]", "Reset"], events);
+        Assert.All(snapshots, snapshot => Assert.Equal(collection, snapshot));
+    }
+
+    [Fact]
+    public void ApplyCriteria_InvalidOrThrowingInputDoesNotMutateOrNotify()
+    {
+        CriteriaSettings settings = new();
+        Criteria[] before = [.. settings.Criterias];
+        int notifications = 0;
+        ((INotifyPropertyChanged)settings.Criterias).PropertyChanged += (_, _) => notifications++;
+        settings.Criterias.CollectionChanged += (_, _) => notifications++;
+        Criteria[] unknown = GetFiveCriteria();
+        unknown[3] = new Criteria((CriteriaType)999, "unknown", "");
+        Criteria[] altered = GetFiveCriteria();
+        altered[2] = altered[2] with { Name = "altered" };
+        Criteria[] missing = GetFiveCriteria();
+        missing[4] = null!;
+
+        Assert.Throws<ArgumentNullException>(() => settings.ApplyCriteria(null!));
+        Assert.Throws<ArgumentException>(() => settings.ApplyCriteria(GetFiveCriteria().Take(4)));
+        Assert.Throws<ArgumentException>(() => settings.ApplyCriteria(GetFiveCriteria().Append(before[0])));
+        Assert.Throws<ArgumentException>(() => settings.ApplyCriteria(unknown));
+        Assert.Throws<ArgumentException>(() => settings.ApplyCriteria(altered));
+        Assert.Throws<ArgumentNullException>(() => settings.ApplyCriteria(missing));
+        Assert.Throws<InvalidOperationException>(() => settings.ApplyCriteria(ThrowingCriteria()));
+
+        Assert.Equal(before, settings.Criterias);
+        Assert.Equal(0, notifications);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ApplyCriteria_RejectsReentrantChangesDuringBothNotifications(bool secondSubscriber)
+    {
+        CriteriaSettings settings = new();
+        Criteria[] proposed = GetFiveCriteria();
+        int rejected = 0;
+        void TryMutations()
+        {
+            Assert.Throws<InvalidOperationException>(() => settings.Criterias[0] = proposed[0]);
+            Assert.Throws<InvalidOperationException>(() => settings.Criterias.Move(0, 1));
+            Assert.Throws<InvalidOperationException>(() => settings.ApplyCriteria(proposed));
+            rejected += 3;
+        }
+        ((INotifyPropertyChanged)settings.Criterias).PropertyChanged += (_, _) => TryMutations();
+        settings.Criterias.CollectionChanged += (_, _) => TryMutations();
+        if (secondSubscriber)
+            settings.Criterias.CollectionChanged += (_, _) => { };
+
+        settings.ApplyCriteria(proposed);
+
+        Assert.Equal(6, rejected);
+        Assert.Equal(proposed, settings.Criterias);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ApplyCriteria_ThrowingSubscriberLeavesCommittedValuesAndReleasesGuard(bool propertyNotification)
+    {
+        CriteriaSettings settings = new();
+        Criteria[] proposed = GetFiveCriteria();
+        InvalidOperationException cause = new("subscriber failed");
+        void propertyHandler(object? _1, PropertyChangedEventArgs _2) => throw cause;
+        void collectionHandler(object? _1, NotifyCollectionChangedEventArgs _2) => throw cause;
+        if (propertyNotification)
+            ((INotifyPropertyChanged)settings.Criterias).PropertyChanged += propertyHandler;
+        else
+            settings.Criterias.CollectionChanged += collectionHandler;
+
+        CriteriaNotificationException error = Assert.Throws<CriteriaNotificationException>(() => settings.ApplyCriteria(proposed));
+
+        Assert.Same(cause, error.InnerException);
+        Assert.Equal(proposed, settings.Criterias);
+        ((INotifyPropertyChanged)settings.Criterias).PropertyChanged -= propertyHandler;
+        settings.Criterias.CollectionChanged -= collectionHandler;
+        settings.ApplyCriteria(proposed);
+        Assert.Equal(proposed, settings.Criterias);
+    }
+
+    [Fact]
+    public void ApplyCriteria_JsonRoundTripPreservesOrderAndDuplicates()
+    {
+        CriteriaSettings settings = new();
+        Criteria[] proposed = GetFiveCriteria();
+        settings.ApplyCriteria(proposed);
+
+        string json = JsonConvert.SerializeObject(settings, Utils.JsonSerializerSettings);
+        CriteriaSettings restored = JsonConvert.DeserializeObject<CriteriaSettings>(json, Utils.JsonSerializerSettings)!;
+
+        Assert.Equal(proposed, restored.Criterias);
+        Assert.Same(restored.Criterias[2], restored.Criterias[4]);
+        Assert.IsType<FixedCriteriaCollection>(restored.Criterias);
+    }
+
+    private static IEnumerable<Criteria> ThrowingCriteria()
+    {
+        yield return GetFiveCriteria()[0];
+        throw new InvalidOperationException("enumeration failed");
     }
 
     [Fact]

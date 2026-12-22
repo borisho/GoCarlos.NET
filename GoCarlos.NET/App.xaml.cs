@@ -136,7 +136,14 @@ public partial class App : Application
 
         services.AddSingleton<ITournamentExportService, TournamentExportService>();
         services.AddSingleton<ITournamentFileService, TournamentFileService>();
-        services.AddSingleton<ITournamentState>(new TournamentState(new Tournament(5)));
+        services.AddSingleton<ITournamentState>(provider =>
+        {
+            Tournament tournament = new(5);
+            // Needed for automatic top group bar
+            provider.GetRequiredService<ICriteriaCalculator>()
+                .Calculate(tournament, tournament.CriteriaRound);
+            return new TournamentState(tournament);
+        });
         services.AddSingleton<IFileDialogService, WpfFileDialogService>();
         services.AddSingleton<INotificationService, WpfNotificationService>();
         services.AddSingleton<IEgdSelectionDialogService, WpfEgdSelectionDialogService>();
