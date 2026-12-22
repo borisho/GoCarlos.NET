@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
-namespace GoCarlos.NET.Models;
+namespace GoCarlos.NET.Models.Egd;
 
 public class EGD_DataList
 {

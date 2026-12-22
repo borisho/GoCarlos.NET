@@ -17,6 +17,7 @@
 using GoCarlos.NET.Models.Comparers;
 using GoCarlos.NET.Models.Converters;
 using GoCarlos.NET.Models.Enums;
+using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;

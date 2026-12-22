@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models.Collections;
+using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;

@@ -34,7 +34,9 @@ public sealed class CriteriaCalculator : ICriteriaCalculator
 
         if (tournament.AutomaticTopGroupBar)
         {
-            tournament.TopGroupBar = CalculateTopBar(tournament);
+            decimal topBar = AutomaticTopGroupBar.Calculate(tournament.BottomGroupBar, tournament.Players);
+            _ = topBar + 1m + tournament.SuperGroupGap; 
+            tournament.TopGroupBar = topBar;
         }
 
         if (roundNumber < 1)

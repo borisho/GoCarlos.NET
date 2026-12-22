@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Egd;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.ViewModels;
 
@@ -94,9 +95,10 @@ public class PairingViewModelTests
     {
         Pairing pairing = CreatePairing(result: Result.WHITE_WON);
         pairing.ResultByReferee = true;
-        PairingViewModel viewModel = new(pairing);
-
-        viewModel.SelectedResult = value!;
+        PairingViewModel viewModel = new(pairing)
+        {
+            SelectedResult = value!
+        };
 
         Assert.Equal(Result.WHITE_WON, pairing.Result);
         Assert.True(pairing.ResultByReferee);
@@ -110,9 +112,8 @@ public class PairingViewModelTests
         PairingViewModel viewModel = new(pairing)
         {
             RefereeDecision = true,
+            SelectedResult = "1-0"
         };
-
-        viewModel.SelectedResult = "1-0";
 
         Assert.True(pairing.ResultByReferee);
         Assert.Equal("1-0(!)", viewModel.Results);

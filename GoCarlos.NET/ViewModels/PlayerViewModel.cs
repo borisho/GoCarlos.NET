@@ -16,6 +16,7 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Egd;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;

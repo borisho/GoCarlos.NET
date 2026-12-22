@@ -16,7 +16,7 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Egd;
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;

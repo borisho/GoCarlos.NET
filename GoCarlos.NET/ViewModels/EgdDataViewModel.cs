@@ -16,6 +16,7 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Egd;
 using System;
 
 namespace GoCarlos.NET.ViewModels;

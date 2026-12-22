@@ -330,15 +330,83 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void Save_NullCriteria_ThrowsArgumentNullException()
+    public void Save_NullCriteria_ShowsErrorAndRemainsOpen()
     {
         TournamentSettings initial = CreateInitialSettings();
-        SettingsViewModel viewModel = new(initial, new FakeNotificationService())
+        FakeNotificationService notifications = new();
+        SettingsViewModel viewModel = new(initial, notifications)
         {
             C1 = null!,
         };
+        bool closed = false;
+        viewModel.CloseRequested += (_, _) => closed = true;
 
-        Assert.Throws<ArgumentNullException>(() => viewModel.SaveCommand.Execute(null));
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Single(notifications.Errors);
+        Assert.True(viewModel.IsDirty);
+        Assert.False(closed);
+    }
+
+    [Fact]
+    public void Save_InvalidManualBar_ShowsDomainErrorWithoutApplying()
+    {
+        FakeNotificationService notifications = new();
+        bool applied = false;
+        SettingsViewModel viewModel = new(CreateInitialSettings(), notifications)
+        {
+            AutomaticTopGroupBar = false,
+            TopGroupBar = "5",
+            BottomGroupBar = "5",
+            TryApplySettings = _ => { applied = true; return true; }
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.False(applied);
+        Assert.True(viewModel.IsDirty);
+        Assert.Contains(nameof(TournamentSettings.TopGroupBar), Assert.Single(notifications.Errors));
+    }
+
+    [Fact]
+    public void Save_NormalizesNameAndCriteriaBeforeCallbackAndCleanState()
+    {
+        Criteria known = CriteriaSettings.AllCriteriaDict[CriteriaType.SOS];
+        TournamentSettings? saved = null;
+        SettingsViewModel viewModel = new(CreateInitialSettings(), new FakeNotificationService())
+        {
+            Name = "  Cup  ",
+            C1 = known with { },
+            TryApplySettings = settings => { saved = settings; return true; }
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.NotNull(saved);
+        Assert.Equal("Cup", saved.Name);
+        Assert.Same(known, saved.C1);
+        Assert.Equal("Cup", viewModel.Name);
+        Assert.Equal(known, viewModel.C1);
+        Assert.False(viewModel.IsDirty);
+        viewModel.Name = "Other";
+        Assert.True(viewModel.IsDirty);
+        viewModel.Name = "Cup";
+        Assert.False(viewModel.IsDirty);
+    }
+
+    [Fact]
+    public void Save_UnknownPairingLabel_ShowsErrorInsteadOfThrowing()
+    {
+        FakeNotificationService notifications = new();
+        SettingsViewModel viewModel = new(CreateInitialSettings(), notifications)
+        {
+            SelectedPairingMethod = "unknown"
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Single(notifications.Errors);
+        Assert.True(viewModel.IsDirty);
     }
 
     // Helpers and fakes

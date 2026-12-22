@@ -19,6 +19,7 @@ using CommunityToolkit.Mvvm.Input;
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
+using GoCarlos.NET.Models.Validators;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.ViewModels.Records;
 using System;
@@ -251,11 +252,11 @@ public partial class SettingsViewModel : ObservableObject
         && BottomGroupBar == _initialSettings.BottomGroupBar.ToString(CultureInfo.CurrentCulture)
         && AvoidSameCityPairing == _initialSettings.AvoidSameCityPairing
         && HandicapBasedMm == _initialSettings.HandicapBasedMm
-        && ReferenceEquals(C1, _initialSettings.C1)
-        && ReferenceEquals(C2, _initialSettings.C2)
-        && ReferenceEquals(C3, _initialSettings.C3)
-        && ReferenceEquals(C4, _initialSettings.C4)
-        && ReferenceEquals(C5, _initialSettings.C5)
+        && C1 == _initialSettings.C1
+        && C2 == _initialSettings.C2
+        && C3 == _initialSettings.C3
+        && C4 == _initialSettings.C4
+        && C5 == _initialSettings.C5
         && SelectedTopGroupPairingMethod == GetPairingMethodName(_initialSettings.TopGroupPairingMethod)
         && SelectedPairingMethod == GetPairingMethodName(_initialSettings.PairingMethod)
         && SelectedAdditionMethod == GetPairingMethodName(_initialSettings.AdditionMethod);
@@ -318,9 +319,16 @@ public partial class SettingsViewModel : ObservableObject
 
         ParsedSettings parsed = validation.Parsed!;
         NormalizedRounds normalized = NormalizeNumberOfRounds(parsed.NumberOfRounds);
-        TournamentSettings settings = CreateTournamentSettings(normalized.NumberOfRounds, parsed);
-
-        return new SettingsBuildResult(settings, [], normalized.Warning);
+        try
+        {
+            TournamentSettings settings = SettingsValidator.Normalize(
+                CreateTournamentSettings(normalized.NumberOfRounds, parsed));
+            return new SettingsBuildResult(settings, [], normalized.Warning);
+        }
+        catch (ArgumentException ex)
+        {
+            return new SettingsBuildResult(null, [ex.Message], null);
+        }
     }
 
     /// <summary>Parses every text field and collects all validation errors.</summary>
