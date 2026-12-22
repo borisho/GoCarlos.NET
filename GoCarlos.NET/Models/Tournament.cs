@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
+using GoCarlos.NET.Exceptions;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Models.Validators;
@@ -102,11 +103,7 @@ public class Tournament()
     {
         settings = SettingsValidator.Normalize(settings, Players);
 
-        CriteriaSettings.Criterias[0] = settings.C1;
-        CriteriaSettings.Criterias[1] = settings.C2;
-        CriteriaSettings.Criterias[2] = settings.C3;
-        CriteriaSettings.Criterias[3] = settings.C4;
-        CriteriaSettings.Criterias[4] = settings.C5;
+        CriteriaSettings.EnsureCanApplyCriteria();
 
         Name = settings.Name;
         NumberOfRounds = settings.NumberOfRounds;
@@ -125,6 +122,15 @@ public class Tournament()
         TopGroupPairingMethod = settings.TopGroupPairingMethod;
         PairingMethod = settings.PairingMethod;
         AdditionMethod = settings.AdditionMethod;
+        try
+        {
+            CriteriaSettings.ApplyCriteria([settings.C1,
+                settings.C2, settings.C3, settings.C4, settings.C5]);
+        }
+        catch (CriteriaNotificationException ex)
+        {
+            throw new SettingsNotificationException(ex.InnerException ?? ex);
+        }
     }
 
     private void AddOrRemoveRounds()

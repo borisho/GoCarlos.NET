@@ -47,11 +47,11 @@ public static class SettingsValidator
         ValidateMethod(settings.PairingMethod, nameof(settings.PairingMethod));
         ValidateMethod(settings.AdditionMethod, nameof(settings.AdditionMethod));
 
-        Criteria c1 = NormalizeCriterion(settings.C1, nameof(settings.C1));
-        Criteria c2 = NormalizeCriterion(settings.C2, nameof(settings.C2));
-        Criteria c3 = NormalizeCriterion(settings.C3, nameof(settings.C3));
-        Criteria c4 = NormalizeCriterion(settings.C4, nameof(settings.C4));
-        Criteria c5 = NormalizeCriterion(settings.C5, nameof(settings.C5));
+        Criteria c1 = CriteriaSettings.NormalizeCriterion(settings.C1, nameof(settings.C1));
+        Criteria c2 = CriteriaSettings.NormalizeCriterion(settings.C2, nameof(settings.C2));
+        Criteria c3 = CriteriaSettings.NormalizeCriterion(settings.C3, nameof(settings.C3));
+        Criteria c4 = CriteriaSettings.NormalizeCriterion(settings.C4, nameof(settings.C4));
+        Criteria c5 = CriteriaSettings.NormalizeCriterion(settings.C5, nameof(settings.C5));
 
         if (settings.BottomGroupBar < 0)
             throw new ArgumentOutOfRangeException(nameof(settings),
@@ -112,14 +112,5 @@ public static class SettingsValidator
     {
         if (!Enum.IsDefined(method))
             throw new ArgumentOutOfRangeException(field, "Unknown pairing method.");
-    }
-
-    private static Criteria NormalizeCriterion(Criteria criteria, string field)
-    {
-        ArgumentNullException.ThrowIfNull(criteria, field);
-        if (!CriteriaSettings.AllCriteriaDict.TryGetValue(criteria.Type, out Criteria? known)
-            || known != criteria)
-            throw new ArgumentException("Criteria must match a known definition.", field);
-        return known;
     }
 }

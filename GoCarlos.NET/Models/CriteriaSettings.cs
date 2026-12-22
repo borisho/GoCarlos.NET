@@ -15,11 +15,13 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using GoCarlos.NET.Exceptions;
 using GoCarlos.NET.Models.Collections;
 using GoCarlos.NET.Models.Converters;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
 using Newtonsoft.Json;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
@@ -70,4 +72,40 @@ public partial class CriteriaSettings : ObservableObject
     public static IReadOnlyDictionary<CriteriaType, Criteria> AllCriteriaDict => allCriterias;
 
     public static Criteria[] AllCriteria => [.. allCriterias.Values];
+
+    /// <summary>
+    /// Replaces all five criteria, preserving collection identity and allowing duplicates.
+    /// </summary>
+    /// <remarks>
+    /// The complete input is valdiated before any mutation. A successful batch raises one Reset,
+    /// even if the values are unchanged. Bound collections must be updated on their UI thread.
+    /// If a subscriber throws, the criteria remain committed and a <see cref="CriteriaNotificationException"/> is thrown.
+    /// </remarks>
+    public void ApplyCriteria(IEnumerable<Criteria> criterias)
+    {
+        ArgumentNullException.ThrowIfNull(criterias);
+
+        Criteria[] items = [.. criterias];
+        if (items.Length != FixedCriteriaCollection.RequiredCount)
+            throw new ArgumentException("Exactly five criteria are required.", nameof(criterias));
+
+        for (int i = 0; i < items.Length; i++)
+            items[i] = NormalizeCriterion(items[i], $"{nameof(criterias)}[{i}]");
+
+        GetFixedCriteria().ReplaceAll(items);
+    }
+
+    internal static Criteria NormalizeCriterion(Criteria criteria, string field)
+    {
+        ArgumentNullException.ThrowIfNull(criteria, field);
+        if (!AllCriteriaDict.TryGetValue(criteria.Type, out Criteria? known)
+            || known != criteria)
+            throw new ArgumentException("Criteria must match a known definition.", field);
+        return known;
+    }
+
+    internal void EnsureCanApplyCriteria() => GetFixedCriteria().EnsureCanReplaceAll();
+
+    private FixedCriteriaCollection GetFixedCriteria() => Criterias as FixedCriteriaCollection
+        ?? throw new InvalidOperationException("Criteria collection must be fixed-size.");
 }
