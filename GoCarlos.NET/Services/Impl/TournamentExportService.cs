@@ -141,9 +141,60 @@ public sealed class TournamentExportService : ITournamentExportService
         }
 
         return TryWriteExport(
-            dialog.OpenFile,
+            dialog.FileName,
             writer => write(writer, exportSnapshot),
             message => _notificationService.ShowError(message, "Výpis"));
+    }
+
+    /// <summary>
+    /// Writes the export to a temporary file and replaces the destination only after success.
+    /// </summary>
+    /// <param name="path">The selected export destination.</param>
+    /// <param name="write">Writes the export content to the temporary file.</param>
+    /// <param name="showError">Shows an error message when the export fails.</param>
+    /// <returns><see langword="true"/> if the destination was replaced, otherwise <see langword="false"/>.</returns>
+    internal static bool TryWriteExport(
+        string path,
+        Action<StreamWriter> write,
+        Action<string> showError)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        string directory = Path.GetDirectoryName(path) ?? Directory.GetCurrentDirectory();
+        string tmpPath = Path.Combine(directory, "." + Path.GetRandomFileName());
+
+        try
+        {
+            using (FileStream stream = new(tmpPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (StreamWriter writer = new(stream))
+            {
+                write(writer);
+                writer.Flush();
+            }
+
+            if (File.Exists(path))
+                File.Replace(tmpPath, path, destinationBackupFileName: null);
+            else
+                File.Move(tmpPath, path);
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            showError("Nepodarilo sa exportovať do súboru!\n\n" + ex.Message);
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tmpPath))
+                    File.Delete(tmpPath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
     }
 
     /// <summary>
@@ -168,6 +219,7 @@ public sealed class TournamentExportService : ITournamentExportService
             using Stream stream = openStream();
             using StreamWriter writer = new(stream);
             write(writer);
+            writer.Flush();
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
