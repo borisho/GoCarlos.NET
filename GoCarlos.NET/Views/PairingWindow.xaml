@@ -24,9 +24,13 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:GoCarlos.NET"
         xmlns:viewmodels="clr-namespace:GoCarlos.NET.ViewModels"
+        xmlns:converters="clr-namespace:GoCarlos.NET.Models.Converters"
         d:DataContext="{d:DesignInstance Type=viewmodels:PairingViewModel}"
         mc:Ignorable="d"
         Title="Úprava párovania" Height="450" Width="800">
+    <Window.Resources>
+        <converters:InvertBooleanConverter x:Key="InvertBoolean"/>
+    </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="20"/>
@@ -63,14 +67,17 @@ with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
         <Label Grid.Row="4" Grid.Column="1" Content="Hendikep: "/>
         <TextBox Grid.Row="4" Grid.Column="2" Height="20px" Width="140px" HorizontalAlignment="Left"
                  InputScope="Number"
+                 IsEnabled="{Binding IsByePairing, Converter={StaticResource InvertBoolean}}"
                  Text="{Binding Handicap, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         <Label Grid.Row="5" Grid.Column="1" Content="Výsledok: "/>
         <ComboBox Grid.Row="5" Grid.Column="2" Height="22px" Width="140px" HorizontalAlignment="Left"
                   ItemsSource="{Binding ResultList}"
+                  IsEnabled="{Binding IsByePairing, Converter={StaticResource InvertBoolean}}"
                   SelectedItem="{Binding SelectedResult, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         <CheckBox Grid.Row="5" Grid.Column="2"
                   HorizontalAlignment="Right"
                   VerticalAlignment="Center"
+                  IsEnabled="{Binding IsByePairing, Converter={StaticResource InvertBoolean}}"
                   IsChecked="{Binding RefereeDecision, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         <Label Grid.Row="5" Grid.Column="3" Content="Rozhodnutie rozhodcu"/>
         <Button Grid.Row="7" Grid.Column="1"

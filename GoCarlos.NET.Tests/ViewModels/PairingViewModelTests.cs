@@ -18,6 +18,7 @@ using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Egd;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.ViewModels;
+using System.Diagnostics.Metrics;
 
 namespace GoCarlos.NET.Tests.ViewModels;
 
@@ -263,6 +264,26 @@ public class PairingViewModelTests
 
         Assert.Equal(expected, pairing.Handicap);
         Assert.Equal(expected.ToString(), viewModel.Handicap);
+    }
+
+    // BYE
+
+    [Fact]
+    public void ByePairing_FieldsAreReadOnly()
+    {
+        Player player = CreatePlayer("Alice", "Black", "1d");
+        Player bye = new() { Group = Group.Bye };
+        Pairing pairing = CreatePairing(player, bye, Result.BLACK_WON);
+        PairingViewModel viewModel = new(pairing);
+
+        Assert.True(viewModel.IsByePairing);
+        
+        viewModel.SelectedResult = "?-?";
+        viewModel.SetResult(Result.DRAW);
+        viewModel.RefereeDecision = true;
+
+        Assert.Equal(Result.BLACK_WON, pairing.Result);
+        Assert.False(pairing.ResultByReferee);
     }
 
     // Colour swapping
