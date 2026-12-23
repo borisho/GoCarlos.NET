@@ -17,9 +17,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Persistence;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
+using GoCarlos.NET.ViewModels.Records;
 using Newtonsoft.Json;
 using System;
 using System.Globalization;
@@ -60,6 +62,8 @@ public partial class PersistenceViewModel : ObservableObject
     /// <summary>Serializes persistence operations and close requests.</summary>
     private readonly PersistenceCoordinator _coordinator = new();
 
+    private TournamentStateSnapshot _cleanBaseline;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="PersistenceViewModel"/> class.
     /// </summary>
@@ -86,6 +90,8 @@ public partial class PersistenceViewModel : ObservableObject
         _tournamentState = tournamentState;
         _notificationService = notificationService;
         _criteriaCalculator = criteriaCalculator;
+        _cleanBaseline = TournamentStateSnapshot.Create(_tournamentState.Tournament);
+        _tournamentState.TournamentStateChanged += OnTournamentStateChanged;
     }
 
     /// <summary>Gets or sets whether a load or save operation is currently running.</summary>
@@ -109,6 +115,12 @@ public partial class PersistenceViewModel : ObservableObject
     public Visibility BarVisibility => IsPersistenceOperationInProgress
         ? Visibility.Visible
         : Visibility.Collapsed;
+
+    /// <summary>
+    /// Gets a value indicating whether the tournament state differs from the clean baseline.
+    /// </summary>
+    public bool HasUnsavedChanges => !TournamentStateSnapshot.Create(
+        _tournamentState.Tournament).Equals(_cleanBaseline);
 
     /// <summary>Gets the coordinator that owns active operations and close approval.</summary>
     internal PersistenceCoordinator Coordinator => _coordinator;
@@ -162,10 +174,12 @@ public partial class PersistenceViewModel : ObservableObject
 
         Tournament tournament = new(5);
         _criteriaCalculator.Calculate(tournament, tournament.CriteriaRound);
+        TournamentStateSnapshot cleanBaseline = TournamentStateSnapshot.Create(tournament);
 
         try
         {
-            return _coordinator.TryReplace(_tournamentState, tournament);
+            return _coordinator.TryReplace(_tournamentState, tournament,
+                () => SetCleanBaseline(cleanBaseline));
         }
         catch (Exception ex)
         {
@@ -218,7 +232,9 @@ public partial class PersistenceViewModel : ObservableObject
 
             try
             {
-                _coordinator.TryApplyLoaded(_tournamentState, loaded, original);
+                TournamentStateSnapshot cleanBaseline = TournamentStateSnapshot.Create(loaded);
+                _coordinator.TryApplyLoaded(_tournamentState, loaded, original,
+                    () => SetCleanBaseline(cleanBaseline));
             }
             catch (Exception ex)
             {
@@ -247,11 +263,15 @@ public partial class PersistenceViewModel : ObservableObject
                 if (path is null || internalToken.IsCancellationRequested)
                     return;
 
-                await _tournamentFileService.SaveTournamentAsync(
-                    _tournamentState.Tournament,
+                Tournament tournament = _tournamentState.Tournament;
+                TournamentJsonSnapshot savedSnapshot = await _tournamentFileService.SaveTournamentAsync(
+                    tournament,
                     path,
                     progress,
                     internalToken);
+
+                if (ReferenceEquals(_tournamentState.Tournament, tournament))
+                    SetCleanBaseline(savedSnapshot.StateSnapshot);
             }
             catch (OperationCanceledException) when (internalToken.IsCancellationRequested)
             {
@@ -308,4 +328,13 @@ public partial class PersistenceViewModel : ObservableObject
     /// <param name="message">The error details to show.</param>
     private void ShowError(string message)
         => _notificationService.ShowError(message, "Chyba!");
+
+    private void SetCleanBaseline(TournamentStateSnapshot snapshot)
+    {
+        _cleanBaseline = snapshot;
+        OnPropertyChanged(nameof(HasUnsavedChanges));
+    }
+
+    private void OnTournamentStateChanged(object? sender, TournamentStateChangedEventArgs e)
+        => OnPropertyChanged(nameof(HasUnsavedChanges));
 }

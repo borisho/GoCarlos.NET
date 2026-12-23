@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Records;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -59,13 +60,13 @@ public interface ITournamentFileService
     /// <param name="path">The path of the target file.</param>
     /// <param name="progress">Receives the progress as a percentage from 0 to 100, or <see langword="null"/> to skip reporting.</param>
     /// <param name="cancellationToken">The token used to cancel the save.</param>
-    /// <returns>A task that completes when the file has been written.</returns>
+    /// <returns>The exact snapshot written after the file has been successfully replaced.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="tournament"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is <see langword="null"/>, empty or white space.</exception>
     /// <exception cref="OperationCanceledException">The save was cancelled or took too long.</exception>
     /// <exception cref="Newtonsoft.Json.JsonException">The tournament is not valid or could not be serialized.</exception>
     /// <exception cref="System.IO.IOException">The file could not be written.</exception>
-    Task SaveTournamentAsync(
+    Task<TournamentJsonSnapshot> SaveTournamentAsync(
         Tournament tournament,
         string path,
         IProgress<int>? progress,

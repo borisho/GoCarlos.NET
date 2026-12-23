@@ -42,7 +42,9 @@ public static class TournamentPersistence
     {
         ArgumentNullException.ThrowIfNull(tournament);
         Validate(tournament);
-        return new(SerializeToUtf8(tournament));
+        ReadOnlyMemory<byte> utf8Json = SerializeToUtf8(tournament);
+        TournamentStateSnapshot stateSnapshot = TournamentStateSnapshot.Create(tournament);
+        return new TournamentJsonSnapshot(utf8Json) { StateSnapshot = stateSnapshot };
     }
 
     /// <summary>

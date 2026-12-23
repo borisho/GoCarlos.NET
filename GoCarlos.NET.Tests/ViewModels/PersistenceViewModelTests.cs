@@ -57,11 +57,13 @@ public class PersistenceViewModelTests
         PersistenceViewModel viewModel = CreatePersistence(
             new FakeTournamentFileService(saveAsync: (_) => throw new IOException("Disk is full.")),
             message => error = message);
+        _state.Tournament.Name = "Unsaved";
 
         await viewModel.SaveTournamentCommand.ExecuteAsync(null);
 
         Assert.Contains("Nepodarilo sa uložiť turnaj do súboru!", error);
         Assert.Contains("Disk is full.", error);
+        Assert.True(viewModel.HasUnsavedChanges);
         Assert.False(viewModel.IsPersistenceOperationInProgress);
         Assert.Equal(string.Empty, viewModel.PersistenceStatus);
         Assert.Equal(100, viewModel.PersistenceProgress);
@@ -96,6 +98,7 @@ public class PersistenceViewModelTests
             }),
             message => error = message);
 
+        Assert.False(viewModel.HasUnsavedChanges);
         await viewModel.SaveTournamentCommand.ExecuteAsync(null);
 
         Assert.NotSame(_state.Tournament, savedTournament);
@@ -106,6 +109,7 @@ public class PersistenceViewModelTests
             savedTournament?.Rounds.Select(r => r.Pairings.Count));
         Assert.Equal(_state.Tournament.CurrentRound, savedTournament?.CurrentRound);
         Assert.Null(error);
+        Assert.False(viewModel.HasUnsavedChanges);
         Assert.False(viewModel.IsPersistenceOperationInProgress);
         Assert.Equal(string.Empty, viewModel.PersistenceStatus);
         Assert.Equal(100, viewModel.PersistenceProgress);
@@ -122,10 +126,12 @@ public class PersistenceViewModelTests
             {
                 savedTournament = saved;
                 saveStarted.SetResult();
-                return Task.CompletedTask;
+                return saveCompletion.Task;
             }));
 
+        Assert.False(viewModel.HasUnsavedChanges);
         _state.Tournament.Name = "Before save";
+        Assert.True(viewModel.HasUnsavedChanges);
         Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
         await saveStarted.Task;
 
@@ -138,6 +144,7 @@ public class PersistenceViewModelTests
 
         saveCompletion.SetResult();
         await save;
+        Assert.True(viewModel.HasUnsavedChanges);
     }
 
     [Fact]
@@ -329,6 +336,22 @@ public class PersistenceViewModelTests
         Assert.Equal(TournamentChangeType.TournamentReplaced, change.Changes);
         Assert.Same(loaded, change.Tournament);
         Assert.Same(loaded, _state.Tournament);
+        Assert.False(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task CreateNewTournament_Success_ResetsCleanBaseline()
+    {
+        PersistenceViewModel viewModel = CreatePersistence(new FakeTournamentFileService());
+        Tournament original = _state.Tournament;
+        _state.Tournament.Name = "Unsaved";
+        Assert.True(viewModel.HasUnsavedChanges);
+
+        await viewModel.CreateNewTournamentCommand.ExecuteAsync(null);
+
+        Assert.NotSame(original, _state.Tournament);
+        Assert.Equal(5, _state.Tournament.NumberOfRounds);
+        Assert.False(viewModel.HasUnsavedChanges);
     }
 
     [Fact]
