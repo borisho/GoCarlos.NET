@@ -73,8 +73,11 @@ public sealed class CriteriaCalculator : ICriteriaCalculator
                         Pairing pairing = player.Pairings[i];
                         decimal pairingResult = pairing.GetPairingResult(player);
 
-                        player.SOS += opponent.Score;
-                        player.SODOS += opponent.Score * pairingResult;
+                        decimal opponentScore = opponent.Group == Group.Bye
+                            ? StartScore(tournament, player) + GetResults(player, i)
+                            : opponent.Score;
+                        player.SOS += opponentScore;
+                        player.SODOS += opponentScore * pairingResult;
                     }
                     else
                     {
@@ -90,7 +93,8 @@ public sealed class CriteriaCalculator : ICriteriaCalculator
             {
                 for (sbyte i = 0; i < roundNumber; i++)
                 {
-                    if (player.Opponents.TryGetValue(i, out Player? opponent))
+                    if (player.Opponents.TryGetValue(i, out Player? opponent)
+                        && opponent.Group != Group.Bye)
                     {
                         player.SOSOS += opponent.SOS;
                     }
