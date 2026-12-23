@@ -106,6 +106,106 @@ public class PlayerListViewModelTests
     }
 
     [Fact]
+    public void EditSelectedPlayer_AfterTournamentReplacement_RejectsEditWithoutMutatingEitherTournament()
+    {
+        Tournament original = new(2);
+        TournamentState state = new(original);
+        TestDialogService dialogs = new();
+        TestNotificationService notifications = new();
+        int refreshes = 0;
+        PlayerListViewModel viewModel = CreateViewModel(state, () => refreshes++, dialogs, notifications);
+        Player oldPlayer = CreatePlayer("Alice", "Player", 2);
+        viewModel.AddPlayer(oldPlayer);
+        viewModel.SelectedPlayer = Assert.Single(viewModel.Players);
+        viewModel.EditSelectedPlayerCommand.Execute(null);
+        PlayerWindowViewModel editor = Assert.Single(dialogs.PlayerWindowViewModels);
+        editor.Data.Name = "Changed";
+        editor.RoundSelections[0].IsSelected = false;
+        int closeRequests = 0;
+        editor.CloseRequested += (_, _) => closeRequests++;
+
+        Tournament replacement = new(2);
+        Player replacementPlayer = CreatePlayer("Bob", "Player", 2);
+        replacement.Players.Add(replacementPlayer);
+        foreach (Round round in replacement.Rounds)
+            round.AddPlayer(replacementPlayer);
+        state.Replace(replacement);
+
+        editor.EditPlayerCommand.Execute(null);
+
+        Assert.Single(notifications.Errors);
+        Assert.Equal(0, closeRequests);
+        Assert.Equal(0, refreshes);
+        Assert.Equal("Alice", oldPlayer.Data.Name);
+        Assert.All(original.Rounds, round => Assert.Contains(oldPlayer, round.Players));
+        Assert.Same(replacementPlayer, Assert.Single(replacement.Players));
+        Assert.All(replacement.Rounds, round => Assert.Same(replacementPlayer, Assert.Single(round.Players)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EditSelectedPlayer_WhenPlayerRemovedOrRoundCountChanged_RejectsEdit(bool removePlayer)
+    {
+        Tournament tournament = new(2);
+        TournamentState state = new(tournament);
+        TestDialogService dialogs = new();
+        TestNotificationService notifications = new();
+        int refreshes = 0;
+        PlayerListViewModel viewModel = CreateViewModel(state, () => refreshes++, dialogs, notifications);
+        Player player = CreatePlayer("Alice", "Player", 2);
+        viewModel.AddPlayer(player);
+        viewModel.SelectedPlayer = Assert.Single(viewModel.Players);
+        viewModel.EditSelectedPlayerCommand.Execute(null);
+        PlayerWindowViewModel editor = Assert.Single(dialogs.PlayerWindowViewModels);
+        editor.Data.Name = "Changed";
+        int closeRequests = 0;
+        editor.CloseRequested += (_, _) => closeRequests++;
+
+        if (removePlayer)
+            Assert.True(tournament.RemovePlayer(player));
+        else
+            tournament.NumberOfRounds = 3;
+
+        editor.EditPlayerCommand.Execute(null);
+
+        Assert.Single(notifications.Errors);
+        Assert.Equal(0, closeRequests);
+        Assert.Equal(0, refreshes);
+        Assert.Equal("Alice", player.Data.Name);
+        Assert.All(tournament.Rounds, round => Assert.Equal(!removePlayer, round.Players.Contains(player)));
+    }
+
+    [Fact]
+    public void EditSelectedPlayer_WhenTournamentUnchanged_AppliesEditAndCloses()
+    {
+        Tournament tournament = new(2);
+        TournamentState state = new(tournament);
+        TestDialogService dialogs = new();
+        TestNotificationService notifications = new();
+        int refreshes = 0;
+        PlayerListViewModel viewModel = CreateViewModel(state, () => refreshes++, dialogs, notifications);
+        Player player = CreatePlayer("Alice", "Player", 2);
+        viewModel.AddPlayer(player);
+        viewModel.SelectedPlayer = Assert.Single(viewModel.Players);
+        viewModel.EditSelectedPlayerCommand.Execute(null);
+        PlayerWindowViewModel editor = Assert.Single(dialogs.PlayerWindowViewModels);
+        editor.Data.Name = "Changed";
+        editor.RoundSelections[0].IsSelected = false;
+        int closeRequests = 0;
+        editor.CloseRequested += (_, _) => closeRequests++;
+
+        editor.EditPlayerCommand.Execute(null);
+
+        Assert.Empty(notifications.Errors);
+        Assert.Equal(1, closeRequests);
+        Assert.Equal(1, refreshes);
+        Assert.Equal("Changed", player.Data.Name);
+        Assert.DoesNotContain(player, tournament.Rounds[0].Players);
+        Assert.Contains(player, tournament.Rounds[1].Players);
+    }
+
+    [Fact]
     public void Clear_ClearsSelectionAndPlayerData()
     {
         TournamentState state = new(new Tournament(2));
@@ -252,11 +352,12 @@ public class PlayerListViewModelTests
     private static PlayerListViewModel CreateViewModel(
         TournamentState state,
         Action? action = null,
-        TestDialogService? dialogService = null)
+        TestDialogService? dialogService = null,
+        TestNotificationService? notifications = null)
         => new(
             state,
             dialogService ?? new TestDialogService(),
-            new TestNotificationService(),
+            notifications ?? new TestNotificationService(),
             new TestEgdSelectionDialogService(),
             new TestEgdService(),
             action ?? (() => { }));

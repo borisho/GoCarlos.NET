@@ -212,7 +212,6 @@ public sealed partial class PlayerListViewModel : ObservableObject
     }
 
     /// <summary>Opens the selected player in a modal edit window.</summary>
-    /// <remarks>Nothing happens if no player is selected.</remarks>
     [RelayCommand(CanExecute = nameof(CanEditSelectedPlayer))]
     private void EditSelectedPlayer()
     {
@@ -220,9 +219,11 @@ public sealed partial class PlayerListViewModel : ObservableObject
             return;
 
         PlayerViewModel selectedPlayer = SelectedPlayer!;
+        Tournament tournament = _tournamentState.Tournament;
+        sbyte numberOfRounds = tournament.NumberOfRounds;
         PlayerWindowViewModel viewModel = new(
             selectedPlayer,
-            _tournamentState.Tournament.NumberOfRounds,
+            numberOfRounds,
             false,
             _notificationService,
             _selectionDialogService,
@@ -230,7 +231,16 @@ public sealed partial class PlayerListViewModel : ObservableObject
         {
             TryEditPlayer = editedPlayer =>
             {
-                selectedPlayer.ApplyEdit(editedPlayer);
+                if (!ReferenceEquals(_tournamentState.Tournament, tournament)
+                    || tournament.NumberOfRounds != numberOfRounds
+                    || !tournament.Players.Exists(player => ReferenceEquals(player, selectedPlayer.Player)))
+                {
+                    _notificationService.ShowError("Turnaj alebo hráč sa zmenil. " +
+                        "Zatvorte okno a otvorte úpravu hráča znova.");
+                    return false;
+                }
+
+                selectedPlayer.ApplyEdit(editedPlayer, tournament);
                 _refreshCurrentRound();
                 return true;
             }

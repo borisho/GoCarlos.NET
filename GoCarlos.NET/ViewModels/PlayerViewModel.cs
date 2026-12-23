@@ -135,13 +135,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IEquatable<Playe
     /// Copies edited player data and round participation into the wrapped player, then refreshes the view model.
     /// </summary>
     /// <param name="editedPlayer">The player containing the new values.</param>
+    /// <param name="tournament">The tournament whose rounds will be updated.</param>
     /// <exception cref="ArgumentNullException">
-    /// <paramref name="editedPlayer"/> or <see cref="Player.Data"/> on <paramref name="editedPlayer"/> is <see langword="null"/>.
+    /// An argument or <see cref="Player.Data"/> on <paramref name="editedPlayer"/> is <see langword="null"/>.
     /// </exception>
-    internal void ApplyEdit(Player editedPlayer)
+    internal void ApplyEdit(Player editedPlayer, Tournament tournament)
     {
         ArgumentNullException.ThrowIfNull(editedPlayer);
         ArgumentNullException.ThrowIfNull(editedPlayer.Data);
+        ArgumentNullException.ThrowIfNull(tournament);
 
         _player.Data = new EGD_Data(editedPlayer.Data);
         _player.Grade = editedPlayer.Grade;
@@ -152,7 +154,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IEquatable<Playe
         foreach (sbyte roundNumber in editedPlayer.RoundsPlaying)
             _player.RoundsPlaying.Add(roundNumber);
 
-        _tournamentState.Tournament.UpdatePlayerPlayingRounds(_player);
+        tournament.UpdatePlayerPlayingRounds(_player);
 
         Refresh();
     }
