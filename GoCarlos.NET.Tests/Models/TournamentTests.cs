@@ -417,6 +417,73 @@ public class TournamentTests
     }
 
     [Theory]
+    [InlineData(Result.BLACK_WON, 31, 30)]
+    [InlineData(Result.DRAW, 30.5, 15)]
+    [InlineData(Result.NONE, 30, 0)]
+    public void CalculateCriteria_FirstRoundBye_UsesScoreBeforeRoundAndWeightsResult(
+    Result result, decimal expectedScore, decimal expectedSodos)
+    {
+        Pairing pairing = Assert.IsType<Pairing>(tournament.Rounds[0]
+            .AddPairing(player, tournament.ByePlayer, 0, false, false));
+        pairing.Result = result;
+        tournament.ByePlayer.Score = 999m;
+        tournament.ByePlayer.SOS = 999m;
+
+        var calculator = new CriteriaCalculator();
+        calculator.Calculate(tournament, 0);
+        Assert.Equal(0m, player.SOS);
+        Assert.Equal(0m, player.SODOS);
+        Assert.Equal(0m, player.SOSOS);
+
+        calculator.Calculate(tournament, 1);
+        Assert.Equal(expectedScore, player.Score);
+        Assert.Equal(30m, player.SOS);
+        Assert.Equal(expectedSodos, player.SODOS);
+        Assert.Equal(30m, player.SOSOS);
+    }
+
+    [Fact]
+    public void CalculateCriteria_ByeBetweenGames_UsesHistoricalScoreAndPreservesRealOpponentTieBreaks()
+    {
+        var opponent = new Player
+        {
+            Data = new EGD_Data { Name = "Opponent", Last_Name = "Player" },
+            Grade = "1d"
+        };
+        tournament.Players.Add(opponent);
+        tournament.Rounds[0].AddPlayer(opponent);
+        tournament.Rounds[1].AddPlayer(player);
+        tournament.Rounds[2].AddPlayer(player);
+        tournament.Rounds[2].AddPlayer(opponent);
+
+        Pairing first = Assert.IsType<Pairing>(tournament.Rounds[0]
+            .AddPairing(player, opponent, 0, false, false));
+        first.Result = Result.DRAW;
+        Assert.NotNull(tournament.Rounds[1].AddPairing(player, tournament.ByePlayer, 0, false, false));
+        Pairing last = Assert.IsType<Pairing>(tournament.Rounds[2]
+            .AddPairing(player, opponent, 0, false, false));
+        last.Result = last.Black == player ? Result.BLACK_WON : Result.WHITE_WON;
+
+        var calculator = new CriteriaCalculator();
+        calculator.Calculate(tournament, 1);
+        Assert.Equal(30.5m, player.SOS);
+        Assert.Equal(15.25m, player.SODOS);
+        Assert.Equal(30.5m, player.SOSOS);
+
+        calculator.Calculate(tournament, 2);
+        Assert.Equal(31.5m, player.Score);
+        Assert.Equal(61.5m, player.SOS);
+        Assert.Equal(46m, player.SODOS);
+        Assert.Equal(123m, player.SOSOS);
+
+        calculator.Calculate(tournament, 3);
+        Assert.Equal(32.5m, player.Score);
+        Assert.Equal(92.5m, player.SOS);
+        Assert.Equal(77m, player.SODOS);
+        Assert.Equal(282.5m, player.SOSOS);
+    }
+
+    [Theory]
     [InlineData(Group.SuperGroup, 10, 29, 0, 2, 32)]
     [InlineData(Group.TopGroup, 10, 29, 0, 2, 30)]
     [InlineData(Group.Default, 35, 29, 0, 2, 29)]
