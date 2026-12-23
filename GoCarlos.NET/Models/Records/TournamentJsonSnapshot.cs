@@ -14,15 +14,18 @@
 // You should have received a copy of the GNU General Public License along
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
+using GoCarlos.NET.Persistence;
 using System;
 using System.Text;
 
 namespace GoCarlos.NET.Models.Records;
 
-public sealed record TournamentSnapshot(ReadOnlyMemory<byte> Utf8Json)
+public sealed record TournamentJsonSnapshot(ReadOnlyMemory<byte> Utf8Json)
 {
     /// <summary>
     /// The JSON as text (decodes the bytes; for diagnostics and tests).
     /// </summary>
     public string Json => Encoding.UTF8.GetString(Utf8Json.Span);
+
+    internal TournamentStateSnapshot StateSnapshot { get; init; } = null!;
 }

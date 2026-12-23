@@ -178,7 +178,7 @@ public class TournamentPersistenceTests
     {
         Tournament original = CreateTournament();
 
-        TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
+        TournamentJsonSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
         original.Name = "Changed after snapshot";
         original.Players.Clear();
 
@@ -221,7 +221,7 @@ public class TournamentPersistenceTests
         Tournament original = CreateTournament();
         original.Name = "Pre-save name";
 
-        TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
+        TournamentJsonSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
 
         TaskCompletionSource serializationStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource serializationRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -256,7 +256,7 @@ public class TournamentPersistenceTests
 
         string json = await Task.Run(() =>
         {
-            TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
+            TournamentJsonSnapshot snapshot = TournamentPersistence.CreateSnapshot(original);
             original.Name = "ThreadPool";
             return snapshot.Json;
         });

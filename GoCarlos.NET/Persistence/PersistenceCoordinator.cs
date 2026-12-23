@@ -226,7 +226,7 @@ internal sealed class PersistenceCoordinator
     /// <exception cref="ArgumentNullException">
     /// <paramref name="state"/> or <paramref name="replacement"/> is <see langword="null"/>.
     /// </exception>
-    public bool TryReplace(ITournamentState state, Tournament replacement)
+    public bool TryReplace(ITournamentState state, Tournament replacement, Action? onReplaced = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(replacement);
@@ -239,6 +239,7 @@ internal sealed class PersistenceCoordinator
 
         if (swapped)
         {
+            onReplaced?.Invoke();
             state.NotifyReplaced(replacement);
         }
 
@@ -260,7 +261,11 @@ internal sealed class PersistenceCoordinator
     /// The expected-state check prevents late load completion from replacing a tournament changed
     /// during the load. The barrier check prevents application while protected UI work is active.
     /// </remarks>
-    public bool TryApplyLoaded(ITournamentState state, Tournament loaded, Tournament original)
+    public bool TryApplyLoaded(
+        ITournamentState state,
+        Tournament loaded,
+        Tournament original,
+        Action? onApplied = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(loaded);
@@ -276,6 +281,7 @@ internal sealed class PersistenceCoordinator
 
         if (swapped)
         {
+            onApplied?.Invoke();
             state.NotifyReplaced(loaded);
         }
 

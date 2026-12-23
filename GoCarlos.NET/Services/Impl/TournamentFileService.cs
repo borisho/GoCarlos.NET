@@ -158,7 +158,7 @@ public sealed class TournamentFileService : ITournamentFileService
     /// original file was removed, the <see cref="IOException"/> message names the temporary file that still
     /// holds the saved tournament. Progress is reported as 10, 25, 75 and 100.
     /// </remarks>
-    public async Task SaveTournamentAsync(
+    public async Task<TournamentJsonSnapshot> SaveTournamentAsync(
         Tournament tournament,
         string path,
         IProgress<int>? progress,
@@ -170,7 +170,7 @@ public sealed class TournamentFileService : ITournamentFileService
 
         progress?.Report(ProgressStarted);
 
-        TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(tournament);
+        TournamentJsonSnapshot snapshot = TournamentPersistence.CreateSnapshot(tournament);
         await RunWithTimeoutAsync(async internalToken =>
         {
             progress?.Report(ProgressAtQuarter);
@@ -181,6 +181,8 @@ public sealed class TournamentFileService : ITournamentFileService
             progress?.Report(ProgressCompleted);
             return true;
         }, cancellationToken);
+
+        return snapshot;
     }
 
     /// <summary>

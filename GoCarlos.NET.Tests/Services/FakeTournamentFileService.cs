@@ -15,6 +15,7 @@
 // with GoCarlos.NET. If not, see <https://www.gnu.org/licenses/>.
 
 using GoCarlos.NET.Models;
+using GoCarlos.NET.Models.Records;
 using GoCarlos.NET.Persistence;
 using GoCarlos.NET.Services.Api;
 
@@ -39,11 +40,18 @@ internal sealed class FakeTournamentFileService(
         return (await load)!;
     }
 
-    public Task SaveTournamentAsync(Tournament tournament, string path, IProgress<int>? progress, CancellationToken cancellationToken)
+    public async Task<TournamentJsonSnapshot> SaveTournamentAsync(
+        Tournament tournament,
+        string path,
+        IProgress<int>? progress,
+        CancellationToken cancellationToken)
     {
         SavedPaths.Add(path);
-        return saveWithTokenAsync?.Invoke(tournament, cancellationToken)
-            ?? saveAsync?.Invoke(TournamentPersistence.Deserialize(TournamentPersistence.CreateSnapshot(tournament).Json))
-            ?? Task.CompletedTask;
+        TournamentJsonSnapshot snapshot = TournamentPersistence.CreateSnapshot(tournament);
+        Task? write = saveWithTokenAsync?.Invoke(tournament, cancellationToken)
+            ?? saveAsync?.Invoke(TournamentPersistence.Deserialize(snapshot.Json));
+        if (write is not null)
+            await write;
+        return snapshot;
     }
 }

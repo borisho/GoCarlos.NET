@@ -17,6 +17,7 @@
 using GoCarlos.NET.Models;
 using GoCarlos.NET.Models.Enums;
 using GoCarlos.NET.Models.Records;
+using GoCarlos.NET.Persistence;
 using GoCarlos.NET.Services.Api;
 using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.Tests.Services;
@@ -463,11 +464,12 @@ public class SettingsViewModelTests
             IProgress<int>? progress,
             CancellationToken cancellation) => Task.FromResult<Tournament>(new(5));
 
-        public Task SaveTournamentAsync(
+        public Task<TournamentJsonSnapshot> SaveTournamentAsync(
             Tournament tournament,
             string path,
             IProgress<int>? progress,
-            CancellationToken cancellation) => Task.CompletedTask;
+            CancellationToken cancellation)
+            => Task.FromResult(TournamentPersistence.CreateSnapshot(tournament));
     }
 
     private sealed class FakeNotificationService : INotificationService
