@@ -170,7 +170,7 @@ public sealed class TournamentFileService : ITournamentFileService
 
         progress?.Report(ProgressStarted);
 
-        TournamentSnapshot snapshot = TournamentPersistence.CreateSnapshot(tournament);
+        TournamentJsonSnapshot snapshot = TournamentPersistence.CreateSnapshot(tournament);
         await RunWithTimeoutAsync(async internalToken =>
         {
             progress?.Report(ProgressAtQuarter);

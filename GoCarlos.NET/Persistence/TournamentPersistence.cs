@@ -38,7 +38,7 @@ public static class TournamentPersistence
     /// <returns>A snapshot containing UTF-8 JSON without a byte-order mark.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="tournament"/> is <see langword="null"/>.</exception>
     /// <exception cref="JsonSerializationException">The tournament contains invalid structure or references.</exception>
-    public static TournamentSnapshot CreateSnapshot(Tournament tournament)
+    public static TournamentJsonSnapshot CreateSnapshot(Tournament tournament)
     {
         ArgumentNullException.ThrowIfNull(tournament);
         Validate(tournament);

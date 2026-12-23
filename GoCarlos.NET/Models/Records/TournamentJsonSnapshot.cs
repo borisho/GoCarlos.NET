@@ -19,7 +19,7 @@ using System.Text;
 
 namespace GoCarlos.NET.Models.Records;
 
-public sealed record TournamentSnapshot(ReadOnlyMemory<byte> Utf8Json)
+public sealed record TournamentJsonSnapshot(ReadOnlyMemory<byte> Utf8Json)
 {
     /// <summary>
     /// The JSON as text (decodes the bytes; for diagnostics and tests).
