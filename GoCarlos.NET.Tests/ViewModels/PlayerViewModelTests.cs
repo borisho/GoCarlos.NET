@@ -251,7 +251,7 @@ public class PlayerViewModelTests
             Gor = "2100",
         }, [1]);
 
-        viewModel.ApplyEdit(editedPlayer);
+        viewModel.ApplyEdit(editedPlayer, tournament);
 
         Assert.DoesNotContain<sbyte>(0, black.RoundsPlaying);
         Assert.Contains<sbyte>(1, black.RoundsPlaying);
