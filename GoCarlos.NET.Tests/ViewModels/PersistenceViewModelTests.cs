@@ -340,6 +340,96 @@ public class PersistenceViewModelTests
     }
 
     [Fact]
+    public async Task LoadTournament_DirtyAndRejected_PromptsAfterLoadingAndKeepsCurrentTournament()
+    {
+        bool loadCompleted = false;
+        bool confirmationCalled = false;
+        Tournament loaded = new(3);
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(loadAsync: () =>
+            {
+                loadCompleted = true;
+                return Task.FromResult<Tournament?>(loaded);
+            }),
+            confirm: (message, title) =>
+            {
+                confirmationCalled = true;
+                Assert.True(loadCompleted);
+                Assert.Contains("Otvoriť turnaj", message);
+                Assert.Equal("Otvoriť turnaj", title);
+                return false;
+            });
+        Tournament original = _state.Tournament;
+        original.Name = "Unsaved";
+
+        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
+
+        Assert.True(confirmationCalled);
+        Assert.Same(original, _state.Tournament);
+        Assert.True(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task LoadTournament_CleanSkipsConfirmation()
+    {
+        bool confirmationCalled = false;
+        Tournament loaded = new(3);
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(loadAsync: () => Task.FromResult<Tournament?>(loaded)),
+            confirm: (_, _) =>
+            {
+                confirmationCalled = true;
+                return false;
+            });
+
+        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
+
+        Assert.False(confirmationCalled);
+        Assert.Same(loaded, _state.Tournament);
+        Assert.False(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task LoadTournament_DirtyAndAccepted_AppliesTournamentAndResetsBaseline()
+    {
+        Tournament loaded = new(3);
+        string? confirmationTitle = null;
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(loadAsync: () => Task.FromResult<Tournament?>(loaded)),
+            confirm: (_, title) =>
+            {
+                confirmationTitle = title;
+                return true;
+            });
+        _state.Tournament.Name = "Unsaved";
+
+        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
+
+        Assert.Equal("Otvoriť turnaj", confirmationTitle);
+        Assert.Same(loaded, _state.Tournament);
+        Assert.False(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task LoadTournament_Failure_DoesNotPromptForUnsavedChanges()
+    {
+        bool confirmationCalled = false;
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(loadAsync: () => Task.FromException<Tournament?>(new IOException("Bad file"))),
+            confirm: (_, _) =>
+            {
+                confirmationCalled = true;
+                return true;
+            });
+        _state.Tournament.Name = "Unsaved";
+
+        await viewModel.LoadTournamentCommand.ExecuteAsync(null);
+
+        Assert.False(confirmationCalled);
+        Assert.True(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
     public async Task CreateNewTournament_Success_ResetsCleanBaseline()
     {
         PersistenceViewModel viewModel = CreatePersistence(new FakeTournamentFileService());
@@ -352,6 +442,55 @@ public class PersistenceViewModelTests
         Assert.NotSame(original, _state.Tournament);
         Assert.Equal(5, _state.Tournament.NumberOfRounds);
         Assert.False(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task CreateNewTournament_CleanSkipsConfirmation()
+    {
+        bool confirmationCalled = false;
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(),
+            confirm: (_, _) =>
+            {
+                confirmationCalled = true;
+                return false;
+            });
+        Tournament original = _state.Tournament;
+
+        await viewModel.CreateNewTournamentCommand.ExecuteAsync(null);
+
+        Assert.False(confirmationCalled);
+        Assert.NotSame(original, _state.Tournament);
+        Assert.False(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task CreateNewTournament_DirtyWaitsForSaveBeforeConfirmation()
+    {
+        TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool confirmationCalled = false;
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(saveAsync: _ =>
+            {
+                _state.Tournament.Name = "Edited during save";
+                return saveCompletion.Task;
+            }),
+            confirm: (_, _) =>
+            {
+                confirmationCalled = true;
+                return false;
+            });
+        Tournament original = _state.Tournament;
+        Task save = viewModel.SaveTournamentCommand.ExecuteAsync(null);
+        Task create = viewModel.CreateNewTournamentCommand.ExecuteAsync(null);
+
+        Assert.False(confirmationCalled);
+        saveCompletion.SetResult();
+        await Task.WhenAll(save, create);
+
+        Assert.True(confirmationCalled);
+        Assert.Same(original, _state.Tournament);
+        Assert.True(viewModel.HasUnsavedChanges);
     }
 
     [Fact]
@@ -461,10 +600,27 @@ public class PersistenceViewModelTests
                 receivedTitle = title;
                 return false;
             });
+        _state.Tournament.Name = "Unsaved";
 
         Assert.False(await viewModel.RequestCloseAsync());
         Assert.Contains("Ukončiť program", receivedMessage);
         Assert.Equal("Ukončiť program", receivedTitle);
+    }
+
+    [Fact]
+    public async Task RequestCloseAsync_CleanTournamentSkipsConfirmation()
+    {
+        bool confirmationCalled = false;
+        PersistenceViewModel viewModel = CreatePersistence(
+            new FakeTournamentFileService(),
+            confirm: (_, _) =>
+            {
+                confirmationCalled = true;
+                return false;
+            });
+
+        Assert.True(await viewModel.RequestCloseAsync());
+        Assert.False(confirmationCalled);
     }
 
     [Fact]
@@ -473,7 +629,11 @@ public class PersistenceViewModelTests
         TaskCompletionSource saveCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         bool confirmationCalled = false;
         PersistenceViewModel viewModel = CreatePersistence(
-            new FakeTournamentFileService(saveAsync: (_) => saveCompletion.Task),
+            new FakeTournamentFileService(saveAsync: (_) =>
+            {
+                _state.Tournament.Name = "Edited while save is pending";
+                return saveCompletion.Task;
+            }),
             confirm: (_, _) =>
             {
                 confirmationCalled = true;
@@ -505,6 +665,7 @@ public class PersistenceViewModelTests
                 confirmationCalled = true;
                 return false;
             });
+        _state.Tournament.Name = "Unsaved";
 
         await viewModel.SaveTournamentCommand.ExecuteAsync(null);
         Assert.False(await viewModel.RequestCloseAsync());

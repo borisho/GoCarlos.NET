@@ -24,6 +24,7 @@ using GoCarlos.NET.Services.Impl;
 using GoCarlos.NET.ViewModels.Records;
 using Newtonsoft.Json;
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -71,6 +72,7 @@ public partial class PersistenceViewModel : ObservableObject
     /// <param name="fileDialogService">Chooses the tournament file path.</param>
     /// <param name="tournamentState">Receives created, loaded or replaced tournaments.</param>
     /// <param name="notificationService">Confirms close/create actions and shows persistence errors.</param>
+    /// <param name="criteriaCalculator">Calculates criteria for new tournaments.</param>
     /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
     public PersistenceViewModel(
         ITournamentFileService tournamentFileService,
@@ -144,7 +146,7 @@ public partial class PersistenceViewModel : ObservableObject
     /// </remarks>
     /// <returns>A task that completes with <see langword="true"/> when the application is approved to close.</returns>
     public Task<bool> RequestCloseAsync() => _coordinator.RequestCloseAsync(() =>
-        _notificationService.Confirm(
+        ConfirmIfUnsavedChanges(
             "Ukončiť program? Neuložené zmeny budú stratené!",
             "Ukončiť program"));
 
@@ -162,15 +164,15 @@ public partial class PersistenceViewModel : ObservableObject
     [RelayCommand]
     private async Task<bool> CreateNewTournament()
     {
-        if (!_notificationService.Confirm(
+        using GoCarlosBarrier barrier = _coordinator.AcquireBarrier();
+        await barrier.ActivePersistence;
+
+        if (!ConfirmIfUnsavedChanges(
                 "Vytvoriť nový turnaj? Neuložené zmeny budú stratené!",
                 "Vytvoriť nový turnaj"))
         {
             return false;
         }
-
-        using GoCarlosBarrier barrier = _coordinator.AcquireBarrier();
-        await barrier.ActivePersistence;
 
         Tournament tournament = new(5);
         _criteriaCalculator.Calculate(tournament, tournament.CriteriaRound);
@@ -230,6 +232,9 @@ public partial class PersistenceViewModel : ObservableObject
             if (loaded is null || internalToken.IsCancellationRequested)
                 return;
 
+            if (!ConfirmIfUnsavedChanges("Otvoriť turnaj? Neuložené zmeny budú stratené!", "Otvoriť turnaj"))
+                return;
+
             try
             {
                 TournamentStateSnapshot cleanBaseline = TournamentStateSnapshot.Create(loaded);
@@ -275,7 +280,6 @@ public partial class PersistenceViewModel : ObservableObject
             }
             catch (OperationCanceledException) when (internalToken.IsCancellationRequested)
             {
-                return;
             }
             catch (OperationCanceledException)
             {
@@ -337,4 +341,20 @@ public partial class PersistenceViewModel : ObservableObject
 
     private void OnTournamentStateChanged(object? sender, TournamentStateChangedEventArgs e)
         => OnPropertyChanged(nameof(HasUnsavedChanges));
+
+    private bool ConfirmIfUnsavedChanges(string message, string title)
+    {
+        bool hasUnsavedChanges;
+        try
+        {
+            hasUnsavedChanges = HasUnsavedChanges;
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("Comparing the tournament with its clean baseline failed: {0}", ex);
+            hasUnsavedChanges = true;
+        }
+
+        return !hasUnsavedChanges || _notificationService.Confirm(message, title);
+    }
 }
