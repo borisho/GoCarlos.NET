@@ -148,7 +148,7 @@ public partial class PersistenceViewModel : ObservableObject
     public Task<bool> RequestCloseAsync() => _coordinator.RequestCloseAsync(() =>
         ConfirmIfUnsavedChanges(
             "Ukončiť program? Neuložené zmeny budú stratené!",
-            "Ukončiť program"));
+            "Ukončiť program", out _));
 
     /// <summary>
     /// Confirms the action, waits for active persistence to finish and replaces the tournament with a new one.
@@ -169,7 +169,7 @@ public partial class PersistenceViewModel : ObservableObject
 
         if (!ConfirmIfUnsavedChanges(
                 "Vytvoriť nový turnaj? Neuložené zmeny budú stratené!",
-                "Vytvoriť nový turnaj"))
+                "Vytvoriť nový turnaj", out _))
         {
             return false;
         }
@@ -232,7 +232,41 @@ public partial class PersistenceViewModel : ObservableObject
             if (loaded is null || internalToken.IsCancellationRequested)
                 return;
 
-            if (!ConfirmIfUnsavedChanges("Otvoriť turnaj? Neuložené zmeny budú stratené!", "Otvoriť turnaj"))
+            const string openConfirmation = "Otvoriť turnaj? Neuložené zmeny budú stratené!";
+            const string openTitle = "Otvoriť turnaj";
+            while (true)
+            {
+                if (internalToken.IsCancellationRequested
+                || !ReferenceEquals(_tournamentState.Tournament, original))
+                    return;
+
+                if (!ConfirmIfUnsavedChanges(openConfirmation, openTitle,
+                        out TournamentStateSnapshot? snapshot))
+                    return;
+
+                if (internalToken.IsCancellationRequested
+                || !ReferenceEquals(_tournamentState.Tournament, original))
+                    return;
+
+                TournamentStateSnapshot afterConfirmation;
+                try
+                {
+                    afterConfirmation = TournamentStateSnapshot.Create(_tournamentState.Tournament);
+                }
+                catch (Exception ex)
+                {
+                    ShowError("Nepodarilo sa overiť aktuálny turnaj pred jeho nahradením!\n\n" + ex.Message);
+                    return;
+                }
+
+                if (snapshot is not null && !snapshot.Equals(afterConfirmation))
+                    continue;
+
+                break;
+            }
+
+            if (internalToken.IsCancellationRequested
+                || !ReferenceEquals(_tournamentState.Tournament, original))
                 return;
 
             try
@@ -342,16 +376,21 @@ public partial class PersistenceViewModel : ObservableObject
     private void OnTournamentStateChanged(object? sender, TournamentStateChangedEventArgs e)
         => OnPropertyChanged(nameof(HasUnsavedChanges));
 
-    private bool ConfirmIfUnsavedChanges(string message, string title)
+    private bool ConfirmIfUnsavedChanges(
+        string message,
+        string title,
+        out TournamentStateSnapshot? snapshot)
     {
         bool hasUnsavedChanges;
         try
         {
-            hasUnsavedChanges = HasUnsavedChanges;
+            snapshot = TournamentStateSnapshot.Create(_tournamentState.Tournament);
+            hasUnsavedChanges = !snapshot.Equals(_cleanBaseline);
         }
         catch (Exception ex)
         {
             Trace.TraceError("Comparing the tournament with its clean baseline failed: {0}", ex);
+            snapshot = null;
             hasUnsavedChanges = true;
         }
 
